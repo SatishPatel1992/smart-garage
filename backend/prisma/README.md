@@ -1,6 +1,6 @@
 # Smart Garage – Database Schema
 
-PostgreSQL schema via Prisma, aligned with the mobile app domain (FR-020–FR-082).
+MySQL schema via Prisma, aligned with the mobile app domain (FR-020–FR-082).
 
 ## Design principles
 
@@ -51,5 +51,5 @@ npx prisma migrate dev --name init
 ## Env
 
 ```env
-DATABASE_URL="postgresql://user:password@localhost:5432/smart_garage?schema=public"
+DATABASE_URL="mysql://user:password@localhost:3306/smart_garage"
 ```

@@ -11,7 +11,10 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.smartgarage.app"
+      "bundleIdentifier": "com.smartgarage.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -19,6 +22,17 @@
       },
       "package": "com.smartgarage.app",
       "usesCleartextTraffic": true
-    }
+    },
+    "plugins": [
+      "expo-asset",
+      "expo-sharing",
+      "expo-status-bar"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "28c2bd04-58fd-452d-928f-0983ac83c37e"
+      }
+    },
+    "owner": "satishpatel04011992"
   }
 }

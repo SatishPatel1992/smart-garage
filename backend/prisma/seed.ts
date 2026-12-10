@@ -107,11 +107,11 @@ async function main() {
     Array<{ organizationId: string; make: string; model: string }>
   >`
     SELECT
-      c.organization_id AS "organizationId",
+      c.organization_id AS organizationId,
       v.make AS make,
       v.model AS model
-    FROM "vehicles" v
-    INNER JOIN "customers" c
+    FROM vehicles v
+    INNER JOIN customers c
       ON c.id = v.customer_id
     WHERE
       c.organization_id IS NOT NULL
@@ -191,7 +191,7 @@ async function main() {
     for (const s of starter) {
       const makeName = s.name.trim();
       const existingMake = await prisma.vehicleMake.findFirst({
-        where: { organizationId: org.id, name: { equals: makeName, mode: 'insensitive' } },
+        where: { organizationId: org.id, name: makeName },
         select: { id: true },
       });
 
@@ -207,7 +207,7 @@ async function main() {
       for (const modelNameRaw of s.models) {
         const modelName = modelNameRaw.trim();
         const existingModel = await prisma.vehicleModel.findFirst({
-          where: { vehicleMakeId: make.id, name: { equals: modelName, mode: 'insensitive' } },
+          where: { vehicleMakeId: make.id, name: modelName },
           select: { id: true },
         });
 

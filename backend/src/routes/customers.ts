@@ -33,12 +33,12 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
 
   if (q) {
     const or = [
-      { name: { contains: q, mode: 'insensitive' as const } },
-      { phone: { contains: q, mode: 'insensitive' as const } },
-      { email: { contains: q, mode: 'insensitive' as const } },
-      { vehicles: { some: { registrationNo: { contains: q, mode: 'insensitive' as const } } } },
-      { vehicles: { some: { make: { contains: q, mode: 'insensitive' as const } } } },
-      { vehicles: { some: { model: { contains: q, mode: 'insensitive' as const } } } },
+      { name: { contains: q } },
+      { phone: { contains: q } },
+      { email: { contains: q } },
+      { vehicles: { some: { registrationNo: { contains: q } } } },
+      { vehicles: { some: { make: { contains: q } } } },
+      { vehicles: { some: { model: { contains: q } } } },
     ];
     Object.assign(where, { OR: or });
   }

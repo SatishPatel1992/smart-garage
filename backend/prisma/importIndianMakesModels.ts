@@ -277,7 +277,7 @@ async function main() {
     const existing = await prisma.vehicleMake.findFirst({
       where: {
         organizationId: org.id,
-        name: { equals: row.make, mode: 'insensitive' },
+        name: row.make,
       },
       select: { id: true },
     });
@@ -304,7 +304,7 @@ async function main() {
     const existing = await prisma.vehicleModel.findFirst({
       where: {
         vehicleMakeId: makeDbId,
-        name: { equals: row.model, mode: 'insensitive' },
+        name: row.model,
       },
       select: { id: true },
     });

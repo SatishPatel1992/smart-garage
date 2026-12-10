@@ -17,8 +17,8 @@ const createBody = z.object({
 router.get('/', async (req: Request, res: Response): Promise<void> => {
   const q = (req.query.q as string)?.trim() ?? '';
   const type = req.query.type as string | undefined;
-  const where: { isActive: true; name?: { contains: string; mode: 'insensitive' }; type?: string } = { isActive: true };
-  if (q) where.name = { contains: q, mode: 'insensitive' };
+  const where: { isActive: true; name?: { contains: string }; type?: string } = { isActive: true };
+  if (q) where.name = { contains: q };
   if (type === 'part' || type === 'labour') where.type = type;
   const items = await prisma.serviceItem.findMany({
     where,

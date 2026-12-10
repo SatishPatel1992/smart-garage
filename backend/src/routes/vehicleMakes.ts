@@ -64,7 +64,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
 
   // Prevent duplicates (case-insensitive).
   const existing = await prisma.vehicleMake.findFirst({
-    where: { organizationId: orgId, name: { equals: name, mode: 'insensitive' } },
+    where: { organizationId: orgId, name },
     select: { id: true },
   });
   if (existing) {
@@ -113,7 +113,7 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
   const existing = await prisma.vehicleMake.findFirst({
     where: {
       organizationId: orgId,
-      name: { equals: name, mode: 'insensitive' },
+      name,
       id: { not: make.id },
     },
     select: { id: true },
@@ -183,7 +183,7 @@ router.post('/:makeId/models', async (req: Request, res: Response): Promise<void
   const existing = await prisma.vehicleModel.findFirst({
     where: {
       vehicleMakeId: make.id,
-      name: { equals: name, mode: 'insensitive' },
+      name,
     },
     select: { id: true },
   });
@@ -242,7 +242,7 @@ router.patch('/:makeId/models/:modelId', async (req: Request, res: Response): Pr
   const existing = await prisma.vehicleModel.findFirst({
     where: {
       vehicleMakeId: make.id,
-      name: { equals: name, mode: 'insensitive' },
+      name,
       id: { not: model.id },
     },
     select: { id: true },
