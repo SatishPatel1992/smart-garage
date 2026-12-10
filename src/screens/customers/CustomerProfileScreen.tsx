@@ -10,16 +10,11 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useRoute, useNavigation, RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import type { MoreStackParamList } from '../../navigation/MoreStack';
-import {
-  getJobsByCustomerId,
-  getEstimatesByCustomerId,
-  getInvoicesByCustomerId,
-  getPaymentsByCustomerId,
-  getRemindersByCustomerId,
-} from '../../data/mockCrm';
-import { customers as customersApi } from '../../api/client';
+import { customers as customersApi, jobs as jobsApi, estimates as estimatesApi, invoices as invoicesApi, publicEstimateUrl } from '../../api/client';
+import type { JobCardDto, EstimateListItemDto, InvoiceListItemDto } from '../../api/client';
 import type { CustomerWithVehicles } from '../../types/models';
 
 function mapDtoToCustomer(d: {
@@ -79,10 +74,13 @@ function openTel(phone: string) {
 
 export default function CustomerProfileScreen() {
   const route = useRoute<ProfileRoute>();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<MoreStackParamList>>();
   const { customerId } = route.params;
 
   const [customer, setCustomer] = useState<CustomerWithVehicles | null>(null);
+  const [jobs, setJobs] = useState<JobCardDto[]>([]);
+  const [estimates, setEstimates] = useState<EstimateListItemDto[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceListItemDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -90,9 +88,20 @@ export default function CustomerProfileScreen() {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    customersApi.get(customerId)
-      .then((d) => {
-        if (!cancelled) setCustomer(mapDtoToCustomer(d));
+    Promise.all([
+      customersApi.get(customerId),
+      jobsApi.list(),
+      estimatesApi.list(),
+      invoicesApi.list(),
+    ])
+      .then(([d, jobRes, estRes, invRes]) => {
+        if (cancelled) return;
+        const mapped = mapDtoToCustomer(d);
+        const vehicleIds = new Set(mapped.vehicles.map((v) => v.id));
+        setCustomer(mapped);
+        setJobs(jobRes.jobs.filter((j) => j.customer.id === customerId));
+        setEstimates(estRes.estimates.filter((e) => jobRes.jobs.some((j) => j.id === e.jobCardId && j.customer.id === customerId)));
+        setInvoices(invRes.invoices.filter((i) => jobRes.jobs.some((j) => j.id === i.jobCardId && (j.customer.id === customerId || vehicleIds.has(j.vehicle.id)))));
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load customer');
@@ -103,16 +112,12 @@ export default function CustomerProfileScreen() {
     return () => { cancelled = true; };
   }, [customerId]);
 
-  const jobs = customer ? getJobsByCustomerId(customer.id) : [];
-  const estimates = customer ? getEstimatesByCustomerId(customer.id) : [];
-  const invoices = customer ? getInvoicesByCustomerId(customer.id) : [];
-  const payments = customer ? getPaymentsByCustomerId(customer.id) : [];
-  const reminders = customer ? getRemindersByCustomerId(customer.id) : [];
+  const payments = invoices.filter((i) => i.paidAmount > 0);
 
   const sendEstimateLink = useCallback(() => {
     const lastEst = estimates[0];
     const msg = lastEst
-      ? `Hi, here is your estimate: ${lastEst.estimateNumber}. View: https://garage.example.com/estimate/${lastEst.id}`
+      ? `Hi, here is your estimate: ${lastEst.estimateNumber}. View: ${publicEstimateUrl(lastEst.id)}`
       : 'Hi, here is your estimate link. (Generate one from the job first.)';
     openWhatsApp(customer?.phone ?? '', msg);
   }, [customer?.phone, estimates]);
@@ -120,18 +125,18 @@ export default function CustomerProfileScreen() {
   const sendInvoiceLink = useCallback(() => {
     const lastInv = invoices[0];
     const msg = lastInv
-      ? `Hi, here is your invoice: ${lastInv.invoiceNumber}. Pay: https://garage.example.com/invoice/${lastInv.id}`
+      ? `Hi, here is your invoice: ${lastInv.invoiceNumber}. Amount ₹${lastInv.totalAmount.toLocaleString('en-IN')}.`
       : 'Hi, here is your invoice link. (Generate one from the job first.)';
     openWhatsApp(customer?.phone ?? '', msg);
   }, [customer?.phone, invoices]);
 
   const sendReminder = useCallback(() => {
-    const next = reminders[0];
-    const msg = next
-      ? `Reminder: ${next.title}${next.description ? ` – ${next.description}` : ''}. Due: ${new Date(next.dueDate).toLocaleDateString()}. Contact us to book.`
+    const latest = jobs[0];
+    const msg = latest
+      ? `Reminder from the garage about job ${latest.jobNumber} for ${latest.vehicle.registrationNo}. Please contact us to book the next service.`
       : 'Reminder: your next service is due. Contact us to book an appointment.';
     openWhatsApp(customer?.phone ?? '', msg);
-  }, [customer?.phone, reminders]);
+  }, [customer?.phone, jobs]);
 
   if (loading) {
     return (
@@ -215,24 +220,6 @@ export default function CustomerProfileScreen() {
         ))
       )}
 
-      <Text style={styles.sectionTitle}>Reminders & follow-ups</Text>
-      {reminders.length === 0 ? (
-        <Text style={styles.muted}>No reminders</Text>
-      ) : (
-        reminders.map((r) => (
-          <View key={r.id} style={styles.reminderRow}>
-            <View style={styles.reminderIcon}>
-              <Ionicons name={r.type === 'recall' ? 'warning' : r.type === 'warranty_expiry' ? 'shield-checkmark' : 'calendar'} size={18} color="#f59e0b" />
-            </View>
-            <View style={styles.reminderBody}>
-              <Text style={styles.reminderTitle}>{r.title}</Text>
-              {r.description ? <Text style={styles.reminderDesc}>{r.description}</Text> : null}
-              <Text style={styles.reminderDate}>Due: {new Date(r.dueDate).toLocaleDateString()}</Text>
-            </View>
-          </View>
-        ))
-      )}
-
       <Text style={styles.sectionTitle}>Recent jobs</Text>
       {jobs.length === 0 ? (
         <Text style={styles.muted}>No jobs yet</Text>
@@ -294,8 +281,8 @@ export default function CustomerProfileScreen() {
             <View style={styles.rowLeft}>
               <Ionicons name="card" size={20} color="#64748b" />
               <View style={styles.rowText}>
-                <Text style={styles.rowTitle}>₹{p.amount.toLocaleString()}</Text>
-                <Text style={styles.rowSub}>{p.method} · {p.status}</Text>
+                <Text style={styles.rowTitle}>{p.invoiceNumber}</Text>
+                <Text style={styles.rowSub}>Paid ₹{p.paidAmount.toLocaleString('en-IN')} of ₹{p.totalAmount.toLocaleString('en-IN')}</Text>
               </View>
             </View>
           </View>

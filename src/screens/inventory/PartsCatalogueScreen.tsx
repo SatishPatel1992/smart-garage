@@ -11,8 +11,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { MoreStackParamList } from '../../navigation/MoreStack';
-import { MOCK_PARTS } from '../../data/mockInventory';
-import type { Part } from '../../types/models';
+import { parts as partsApi } from '../../api/client';
+import type { PartDto } from '../../api/client';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'PartsCatalogue'>;
 
@@ -20,25 +20,27 @@ type Props = { navigation: Nav };
 
 export default function PartsCatalogueScreen({ navigation }: Props) {
   const [query, setQuery] = useState('');
-  const [refresh, setRefresh] = useState(0);
+  const [parts, setParts] = useState<PartDto[]>([]);
 
   useFocusEffect(
     useCallback(() => {
-      setRefresh((r) => r + 1);
+      let cancelled = false;
+      partsApi.list().then((res) => { if (!cancelled) setParts(res.parts); }).catch(() => { if (!cancelled) setParts([]); });
+      return () => { cancelled = true; };
     }, [])
   );
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return MOCK_PARTS;
-    return MOCK_PARTS.filter(
+    if (!q) return parts;
+    return parts.filter(
       (p) =>
         p.code.toLowerCase().includes(q) ||
         p.name.toLowerCase().includes(q)
     );
-  }, [query, refresh]);
+  }, [query, parts]);
 
-  const renderItem = ({ item }: { item: Part }) => {
+  const renderItem = ({ item }: { item: PartDto }) => {
     const isLow = item.quantity < item.minQuantity;
     return (
       <TouchableOpacity

@@ -34,28 +34,28 @@ function NavIcon({ name }: { name: string }) {
 }
 
 const mainNav: Array<{ to: string; end: boolean; label: string; icon: string; section: AppSection }> = [
-  { to: '/', end: true, label: 'Dashboard', icon: 'dashboard', section: 'dashboard' },
-  { to: '/jobs', end: false, label: 'Jobs', icon: 'jobs', section: 'jobs' },
-  { to: '/billing', end: true, label: 'Billing', icon: 'billing', section: 'billing' },
-  { to: '/customers', end: false, label: 'Customers', icon: 'customers', section: 'customers' },
-  { to: '/estimates', end: true, label: 'Estimates', icon: 'estimates', section: 'estimates' },
-  { to: '/inventory', end: true, label: 'Inventory', icon: 'inventory', section: 'inventory' },
-  { to: '/procurement', end: true, label: 'Procurement', icon: 'procurement', section: 'procurement' },
-  { to: '/payments',           end: true,  label: 'Payments',           icon: 'payments',         section: 'payments' },
-  { to: '/credit-notes',       end: true,  label: 'Credit Notes',       icon: 'creditnotes',      section: 'creditNotes' },
-  { to: '/reports',            end: true,  label: 'Reports',            icon: 'reports',          section: 'reports' },
-  { to: '/communications',     end: true,  label: 'Communications',     icon: 'communications',   section: 'communications' },
-  { to: '/service-reminders',  end: true,  label: 'Service Reminders',  icon: 'servicereminders', section: 'serviceReminders' },
+  { to: '/app/dashboard', end: true, label: 'Dashboard', icon: 'dashboard', section: 'dashboard' },
+  { to: '/app/jobs', end: false, label: 'Jobs', icon: 'jobs', section: 'jobs' },
+  { to: '/app/billing', end: true, label: 'Billing', icon: 'billing', section: 'billing' },
+  { to: '/app/customers', end: false, label: 'Customers', icon: 'customers', section: 'customers' },
+  { to: '/app/estimates', end: true, label: 'Estimates', icon: 'estimates', section: 'estimates' },
+  { to: '/app/inventory', end: true, label: 'Inventory', icon: 'inventory', section: 'inventory' },
+  { to: '/app/procurement', end: true, label: 'Procurement', icon: 'procurement', section: 'procurement' },
+  { to: '/app/payments',      end: true,  label: 'Payments',           icon: 'payments',         section: 'payments' },
+  { to: '/app/credit-notes',  end: true,  label: 'Credit Notes',       icon: 'creditnotes',      section: 'creditNotes' },
+  { to: '/app/reports',       end: true,  label: 'Reports',            icon: 'reports',          section: 'reports' },
+  { to: '/app/communications',end: true,  label: 'Communications',     icon: 'communications',   section: 'communications' },
+  { to: '/app/service-reminders', end: true,  label: 'Service Reminders',  icon: 'servicereminders', section: 'serviceReminders' },
 ];
 
 const adminNav: Array<{ to: string; end: boolean; label: string; icon: string; section: AppSection }> = [
-  { to: '/users', end: true, label: 'Users', icon: 'users', section: 'users' },
-  { to: '/vehicle-makes', end: true, label: 'Vehicle Makes', icon: 'vehiclemakes', section: 'vehicleMakes' },
+  { to: '/app/users', end: true, label: 'Users', icon: 'users', section: 'users' },
+  { to: '/app/vehicle-makes', end: true, label: 'Vehicle Makes', icon: 'vehiclemakes', section: 'vehicleMakes' },
 ];
 
 const accountNav: Array<{ to: string; end: boolean; label: string; icon: string; section: AppSection }> = [
-  { to: '/settings', end: true, label: 'Settings', icon: 'settings', section: 'settings' },
-  { to: '/profile', end: true, label: 'My Profile', icon: 'profile', section: 'profile' },
+  { to: '/app/settings', end: true, label: 'Settings', icon: 'settings', section: 'settings' },
+  { to: '/app/profile', end: true, label: 'My Profile', icon: 'profile', section: 'profile' },
 ];
 
 export default function Layout() {
@@ -78,7 +78,7 @@ export default function Layout() {
       <aside className="sidebar">
         {/* Brand */}
         <div className="sidebar-brand">
-          <a href="/">
+          <a href="/app/dashboard">
             <div className="sidebar-brand-icon">🔧</div>
             <div className="sidebar-brand-text">
               <span className="sidebar-brand-name">Smart Garage</span>

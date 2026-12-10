@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
@@ -20,7 +21,7 @@ export default function Login() {
     setLoading(true);
     try {
       await login(trimmedEmail, password);
-      navigate('/', { replace: true });
+      navigate('/app', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed. Please try again.');
     } finally {
@@ -100,6 +101,9 @@ export default function Login() {
             <button type="submit" className="login-btn" disabled={loading}>
               {loading ? 'Signing in…' : 'Sign in →'}
             </button>
+            <p className="auth-switch-text">
+              New garage? <Link to="/signup">Create your account</Link>
+            </p>
           </form>
         </div>
       </div>

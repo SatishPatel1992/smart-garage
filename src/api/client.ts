@@ -132,6 +132,7 @@ export type JobCardDto = {
   photos: string[];
   stage: string;
   assignedMechanicId?: string;
+  assignedMechanicName?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -149,6 +150,7 @@ export type CreateJobBody = {
 export type UpdateJobBody = {
   stage?: 'pending' | 'work_in_progress' | 'delivered';
   insuranceCompanyId?: string | null;
+  assignedMechanicId?: string | null;
 };
 
 export const jobs = {
@@ -316,7 +318,22 @@ export type AddRevisionBody = {
   note?: string;
 };
 
+export type EstimateListItemDto = {
+  id: string;
+  estimateNumber: string;
+  jobCardId: string;
+  jobNumber: string;
+  customerName?: string;
+  vehicleRegistrationNo?: string;
+  status: string;
+  totalAmount: number;
+  validUntil?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export const estimates = {
+  list: () => request<{ estimates: EstimateListItemDto[]; total?: number }>('/estimates'),
   create: (body: CreateEstimateBody) => request<EstimateDto>('/estimates', { method: 'POST', body }),
   getByJobId: (jobCardId: string) =>
     request<EstimateDto>(`/estimates?jobCardId=${encodeURIComponent(jobCardId)}`),
@@ -432,3 +449,84 @@ export const creditNotes = {
   create: (body: CreateCreditNoteBody) =>
     request<CreditNoteDto>('/credit-notes', { method: 'POST', body }),
 };
+
+export type SupplierDto = {
+  id: string;
+  name: string;
+  contactPerson?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  gstin?: string | null;
+  createdAt: string;
+};
+
+export type PartDto = {
+  id: string;
+  code: string;
+  name: string;
+  quantity: number;
+  minQuantity: number;
+  unit: string;
+  price: number;
+  costPrice?: number | null;
+  vendorId?: string | null;
+  vendorName?: string | null;
+  createdAt: string;
+};
+
+export const suppliers = {
+  list: () => request<{ suppliers: SupplierDto[] }>('/suppliers'),
+  create: (body: { name: string; contactPerson?: string; phone?: string; email?: string; address?: string; gstin?: string }) =>
+    request<SupplierDto>('/suppliers', { method: 'POST', body }),
+};
+
+export const parts = {
+  list: () => request<{ parts: PartDto[] }>('/parts'),
+  create: (body: { code: string; name: string; quantity?: number; minQuantity?: number; unit?: string; price: number; costPrice?: number; vendorId?: string }) =>
+    request<PartDto>('/parts', { method: 'POST', body }),
+  update: (id: string, body: { name?: string; quantity?: number; minQuantity?: number; unit?: string; price?: number; costPrice?: number | null; vendorId?: string | null }) =>
+    request<PartDto>(`/parts/${id}`, { method: 'PATCH', body }),
+};
+
+export type StockMovementDto = {
+  id: string;
+  partId: string;
+  partCode?: string;
+  partName?: string;
+  type: string;
+  quantity: number;
+  referenceId?: string | null;
+  referenceLabel?: string | null;
+  unitCost?: number | null;
+  createdAt: string;
+};
+
+export const stockMovements = {
+  list: () => request<{ movements: StockMovementDto[] }>('/stock-movements'),
+  create: (body: { partId: string; type: 'purchase' | 'issue_to_job' | 'return'; quantity: number; referenceId?: string; referenceLabel?: string; unitCost?: number }) =>
+    request<StockMovementDto>('/stock-movements', { method: 'POST', body }),
+};
+
+export type RecurringContractDto = {
+  id: string;
+  customerId: string;
+  customerName?: string;
+  vehicleId?: string | null;
+  description: string;
+  amount: number;
+  frequency: 'monthly' | 'quarterly' | 'yearly' | string;
+  nextDueDate: string;
+  createdAt: string;
+};
+
+export const recurringContracts = {
+  list: () => request<{ contracts: RecurringContractDto[] }>('/recurring-contracts'),
+  create: (body: { customerId: string; description: string; amount: number; frequency: 'monthly' | 'quarterly' | 'yearly'; nextDueDate: string }) =>
+    request<RecurringContractDto>('/recurring-contracts', { method: 'POST', body }),
+};
+
+export function publicEstimateUrl(estimateId: string): string {
+  const base = process.env.EXPO_PUBLIC_WEB_URL?.trim().replace(/\/$/, '');
+  return base ? `${base}/public/estimate/${estimateId}` : `/public/estimate/${estimateId}`;
+}

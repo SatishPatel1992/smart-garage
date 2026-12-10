@@ -22,6 +22,7 @@ const settingsBody = z.object({
     invoiceDefaultFormat: z.enum(['proforma', 'tax']).optional(),
     logoUrl: z.string().max(500).optional().nullable(),
     gstEnabled: z.boolean().optional(),
+    onboardingCompleted: z.boolean().optional(),
   }).optional(),
 });
 

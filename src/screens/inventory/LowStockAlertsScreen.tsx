@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { MoreStackParamList } from '../../navigation/MoreStack';
-import { getLowStockParts } from '../../data/mockInventory';
-import type { Part } from '../../types/models';
+import { parts as partsApi } from '../../api/client';
+import type { PartDto } from '../../api/client';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'LowStockAlerts'>;
 
@@ -15,9 +16,19 @@ type Props = { navigation: Nav };
  * Notifications (push) can be wired later to backend.
  */
 export default function LowStockAlertsScreen({ navigation }: Props) {
-  const list = getLowStockParts();
+  const [list, setList] = useState<PartDto[]>([]);
 
-  const renderItem = ({ item }: { item: Part }) => (
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      partsApi.list()
+        .then((res) => { if (!cancelled) setList(res.parts.filter((p) => p.quantity < p.minQuantity)); })
+        .catch(() => { if (!cancelled) setList([]); });
+      return () => { cancelled = true; };
+    }, [])
+  );
+
+  const renderItem = ({ item }: { item: PartDto }) => (
     <TouchableOpacity
       style={styles.row}
       onPress={() => navigation.navigate('PartForm', { partId: item.id })}

@@ -14,6 +14,7 @@ import {
   Platform,
   ActionSheetIOS,
   ActivityIndicator,
+  ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -29,11 +30,9 @@ import type {
   InvoiceFormat,
   PaymentMethod,
 } from '../../types/models';
-import { jobs as jobsApi, serviceItems as serviceItemsApi, insurance as insuranceApi, estimates as estimatesApi, invoices as invoicesApi } from '../../api/client';
-import type { ServiceItemDto, InsuranceCompanyDto, EstimateDto, InvoiceDto, JobCardDto } from '../../api/client';
-import { MOCK_MECHANICS } from '../../data/mockJobs';
+import { jobs as jobsApi, serviceItems as serviceItemsApi, insurance as insuranceApi, estimates as estimatesApi, invoices as invoicesApi, users as usersApi, publicEstimateUrl } from '../../api/client';
+import type { ServiceItemDto, InsuranceCompanyDto, EstimateDto, InvoiceDto, JobCardDto, UserDto } from '../../api/client';
 import { useSettings } from '../../context/SettingsContext';
-import { getViewEstimateLink, isEstimateExpired } from '../../data/mockEstimates';
 import { buildInvoiceHtml as buildInvoiceHtmlPdf } from '../../utils/invoicePdf';
 
 type Props = NativeStackScreenProps<JobsStackParamList, 'JobDetail'>;
@@ -84,6 +83,7 @@ function mapDtoToJobCard(d: JobCardDto): JobCard {
     photos: d.photos ?? [],
     stage: d.stage as JobCard['stage'],
     assignedMechanicId: d.assignedMechanicId,
+    assignedMechanicName: d.assignedMechanicName,
     createdAt: d.createdAt,
     updatedAt: d.updatedAt,
   };
@@ -109,7 +109,7 @@ function mapDtoToEstimate(d: EstimateDto): Estimate {
     approvedAt: d.approvedAt,
     rejectedAt: d.rejectedAt,
     validUntil: d.validUntil,
-    revisions: d.revisions?.map((r) => ({
+    revisions: (d.revisions ?? []).map((r) => ({
       id: r.id,
       estimateId: r.estimateId,
       version: r.version,
@@ -117,7 +117,7 @@ function mapDtoToEstimate(d: EstimateDto): Estimate {
       totalAmount: r.totalAmount,
       note: r.note,
       createdAt: r.createdAt,
-    })),
+    })) as Estimate['revisions'],
     createdAt: d.createdAt,
     updatedAt: d.updatedAt,
   };
@@ -146,6 +146,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   const { jobId } = route.params;
   const settings = useSettings();
   const [job, setJob] = useState<JobCard | null>(null);
+  const [mechanics, setMechanics] = useState<UserDto[]>([]);
   const [jobLoading, setJobLoading] = useState(true);
   const [jobError, setJobError] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
@@ -167,6 +168,12 @@ export default function JobDetailScreen({ route, navigation }: Props) {
       });
     return () => { cancelled = true; };
   }, [jobId]);
+
+  useEffect(() => {
+    usersApi.list()
+      .then((res) => setMechanics(res.users.filter((u) => u.role === 'mechanic' && u.isActive)))
+      .catch(() => setMechanics([]));
+  }, []);
   const [searchQuery, setSearchQuery] = useState('');
   const [showItemsDropdown, setShowItemsDropdown] = useState(false);
   const [includeGST, setIncludeGST] = useState(true);
@@ -298,7 +305,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   }
 
   const currentStageIndex = STAGE_ORDER.indexOf(job.stage);
-  const estimateExpired = jobEstimate ? isEstimateExpired(jobEstimate) : false;
+  const estimateExpired = jobEstimate?.validUntil ? new Date(jobEstimate.validUntil) < new Date() : false;
   const gstEnabled = settings.isGstEnabled();
   const taxRates = gstEnabled ? settings.getTaxRates() : [0];
 
@@ -446,7 +453,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
 
   const doSendEstimate = () => {
     if (!jobEstimate) return;
-    const link = getViewEstimateLink(jobEstimate.id);
+    const link = publicEstimateUrl(jobEstimate.id);
     const message = `Hi, please view and approve/reject your estimate: ${link}`;
     const options = ['WhatsApp', 'Email', 'Copy link', 'Cancel'];
     const cancelButtonIndex = 3;
@@ -740,9 +747,16 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
   };
 
   const assignMechanic = (mechanicId: string) => {
-    // TODO FR-030: API to assign job to mechanic
-    setJob((prev) => ({ ...prev, assignedMechanicId: mechanicId }));
-    Alert.alert('Assigned', 'Mechanic assigned (API integration pending).');
+    const mechanic = mechanics.find((m) => m.id === mechanicId);
+    setUpdating(true);
+    jobsApi
+      .update(job.id, { assignedMechanicId: mechanicId })
+      .then((d) => {
+        setJob(mapDtoToJobCard(d));
+        Alert.alert('Assigned', `${mechanic?.name ?? d.assignedMechanicName ?? 'Mechanic'} assigned.`);
+      })
+      .catch((e) => Alert.alert('Error', e instanceof Error ? e.message : 'Failed to assign mechanic.'))
+      .finally(() => setUpdating(false));
   };
 
   const addPhoto = () => {
@@ -750,9 +764,9 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
     Alert.alert('Photos', 'Photo upload will be integrated with API.');
   };
 
-  const assignedMechanic = job.assignedMechanicId
-    ? MOCK_MECHANICS.find((m) => m.id === job.assignedMechanicId)
-    : null;
+  const assignedMechanicName = job.assignedMechanicName
+    ?? mechanics.find((m) => m.id === job.assignedMechanicId)?.name
+    ?? null;
 
   return (
     <ScrollView
@@ -843,21 +857,21 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Mechanic assignment (FR-030)</Text>
-        {assignedMechanic ? (
+        {assignedMechanicName ? (
           <View style={styles.assignedRow}>
             <Ionicons name="person" size={20} color="#22c55e" />
-            <Text style={styles.assignedName}>{assignedMechanic.name}</Text>
+            <Text style={styles.assignedName}>{assignedMechanicName}</Text>
           </View>
         ) : (
           <>
             <Text style={styles.hint}>Assign to mechanic:</Text>
-            {MOCK_MECHANICS.map((m) => (
+            {mechanics.map((m) => (
               <TouchableOpacity
                 key={m.id}
                 style={styles.mechanicChip}
                 onPress={() => assignMechanic(m.id)}
               >
-                <Text style={styles.mechanicChipText}>{m.name}</Text>
+                <Text style={styles.mechanicChipText}>{m.name ?? m.email}</Text>
               </TouchableOpacity>
             ))}
           </>
@@ -1236,7 +1250,7 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
                   <View style={styles.flowStatusRow}>
                     <Text style={styles.flowLabel}>{jobEstimate.estimateNumber}</Text>
                     <View style={styles.flowBadgeRow}>
-                      <View style={[styles.flowBadge, styles[`flowBadge_${jobEstimate.status}` as keyof typeof styles]]}>
+                      <View style={[styles.flowBadge, styles[`flowBadge_${jobEstimate.status}` as keyof typeof styles] as ViewStyle]}>
                         <Text style={styles.flowBadgeText}>{jobEstimate.status.toUpperCase()}</Text>
                       </View>
                       {estimateExpired && (

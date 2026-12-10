@@ -12,6 +12,13 @@ type AuthState = {
 
 type AuthContextValue = AuthState & {
   login: (email: string, password: string) => Promise<void>;
+  registerGarage: (body: {
+    garageName: string;
+    ownerName: string;
+    email: string;
+    phone: string;
+    password: string;
+  }) => Promise<void>;
   logout: () => void;
   isAuthenticated: boolean;
 };
@@ -65,6 +72,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const registerGarage = useCallback(async (body: {
+    garageName: string;
+    ownerName: string;
+    email: string;
+    phone: string;
+    password: string;
+  }) => {
+    setState((s) => ({ ...s, isLoading: true }));
+    try {
+      const res = await apiAuth.registerGarage({
+        garageName: body.garageName.trim(),
+        ownerName: body.ownerName.trim(),
+        email: body.email.trim(),
+        phone: body.phone.trim(),
+        password: body.password,
+      });
+      setAccessToken(res.accessToken);
+      setState({
+        user: res.user,
+        accessToken: res.accessToken,
+        refreshToken: res.refreshToken,
+        isLoading: false,
+      });
+    } finally {
+      setState((s) => ({ ...s, isLoading: false }));
+    }
+  }, []);
+
   const logout = useCallback(() => {
     setAccessToken(null);
     setState({
@@ -78,6 +113,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value: AuthContextValue = {
     ...state,
     login,
+    registerGarage,
     logout,
     isAuthenticated: !!state.accessToken,
   };

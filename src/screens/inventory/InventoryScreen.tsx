@@ -1,15 +1,18 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { MoreStackParamList } from '../../navigation/MoreStack';
-import { getLowStockParts } from '../../data/mockInventory';
+import { parts as partsApi } from '../../api/client';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'Inventory'>;
 
 type Props = { navigation: Nav };
 
-const MENU_ITEMS: { key: keyof MoreStackParamList; label: string; icon: string; desc: string }[] = [
+type MenuKey = 'ServiceItems' | 'PartsCatalogue' | 'StockInOut' | 'LowStockAlerts' | 'Vendors' | 'InventoryReports';
+
+const MENU_ITEMS: { key: MenuKey; label: string; icon: string; desc: string }[] = [
   { key: 'ServiceItems', label: 'Parts & labour (estimates)', icon: 'pricetags', desc: 'Catalogue of parts and labour for job estimates; search and add from job card' },
   { key: 'PartsCatalogue', label: 'Parts catalogue', icon: 'list', desc: 'Add/edit parts, SKU, cost, selling price, reorder level' },
   { key: 'StockInOut', label: 'Stock in/out', icon: 'swap-horizontal', desc: 'Purchase entries, issue to job, returns' },
@@ -19,7 +22,19 @@ const MENU_ITEMS: { key: keyof MoreStackParamList; label: string; icon: string; 
 ];
 
 export default function InventoryScreen({ navigation }: Props) {
-  const lowCount = getLowStockParts().length;
+  const [lowCount, setLowCount] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      partsApi.list()
+        .then((res) => {
+          if (!cancelled) setLowCount(res.parts.filter((p) => p.quantity < p.minQuantity).length);
+        })
+        .catch(() => { if (!cancelled) setLowCount(0); });
+      return () => { cancelled = true; };
+    }, [])
+  );
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>

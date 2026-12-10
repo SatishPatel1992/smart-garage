@@ -79,9 +79,27 @@ export type RefreshResponse = {
   user: { id: string; email: string; name: string | null; role: string | null };
 };
 
+export type RegisterGarageBody = {
+  garageName: string;
+  ownerName: string;
+  email: string;
+  phone: string;
+  password: string;
+};
+
+export type RegisterGarageResponse = {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: string;
+  user: { id: string; email: string; name: string | null; role: string | null };
+  organization: { id: string; name: string; slug: string | null };
+};
+
 export const auth = {
   login: (email: string, password: string) =>
     request<LoginResponse>('/auth/login', { method: 'POST', body: { email, password } }),
+  registerGarage: (body: RegisterGarageBody) =>
+    request<RegisterGarageResponse>('/auth/register-garage', { method: 'POST', body }),
   refresh: (refreshToken: string) =>
     request<RefreshResponse>('/auth/refresh', { method: 'POST', body: { refreshToken } }),
 };
@@ -144,6 +162,7 @@ export type JobCardDto = {
   photos: string[];
   stage: string;
   assignedMechanicId?: string;
+  assignedMechanicName?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -161,6 +180,7 @@ export type CreateJobBody = {
 export type UpdateJobBody = {
   stage?: 'pending' | 'work_in_progress' | 'delivered';
   insuranceCompanyId?: string | null;
+  assignedMechanicId?: string | null;
 };
 
 export const jobs = {
@@ -193,6 +213,7 @@ export type OrgSettings = {
   invoiceDefaultFormat?: 'proforma' | 'tax';
   logoUrl?: string | null;
   gstEnabled?: boolean;
+  onboardingCompleted?: boolean;
 };
 
 export const me = {
@@ -522,6 +543,43 @@ export const creditNotes = {
   list: () => request<{ creditNotes: CreditNoteDto[] }>('/credit-notes'),
   create: (body: CreateCreditNoteBody) =>
     request<CreditNoteDto>('/credit-notes', { method: 'POST', body }),
+};
+
+export type StockMovementDto = {
+  id: string;
+  partId: string;
+  partCode?: string;
+  partName?: string;
+  type: string;
+  quantity: number;
+  referenceId?: string | null;
+  referenceLabel?: string | null;
+  unitCost?: number | null;
+  createdAt: string;
+};
+
+export const stockMovements = {
+  list: () => request<{ movements: StockMovementDto[] }>('/stock-movements'),
+  create: (body: { partId: string; type: 'purchase' | 'issue_to_job' | 'return'; quantity: number; referenceId?: string; referenceLabel?: string; unitCost?: number }) =>
+    request<StockMovementDto>('/stock-movements', { method: 'POST', body }),
+};
+
+export type RecurringContractDto = {
+  id: string;
+  customerId: string;
+  customerName?: string;
+  vehicleId?: string | null;
+  description: string;
+  amount: number;
+  frequency: string;
+  nextDueDate: string;
+  createdAt: string;
+};
+
+export const recurringContracts = {
+  list: () => request<{ contracts: RecurringContractDto[] }>('/recurring-contracts'),
+  create: (body: { customerId: string; description: string; amount: number; frequency: 'monthly' | 'quarterly' | 'yearly'; nextDueDate: string }) =>
+    request<RecurringContractDto>('/recurring-contracts', { method: 'POST', body }),
 };
 
 export type SupplierDto = {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { me as meApi, organizations as orgApi } from '../api/client';
 import type { MeResponse, OrgSettings } from '../api/client';
 import { getAppPreferences, saveAppPreferences } from '../utils/appPreferences';
+import { setOnboardingCompleted } from '../utils/onboardingStatus';
 
 export default function Settings() {
   const [orgId, setOrgId] = useState<string | null>(null);
@@ -79,8 +80,10 @@ export default function Settings() {
           invoiceDefaultFormat: orgForm.invoiceDefaultFormat,
           logoUrl: orgForm.logoUrl.trim() || null,
           defaultTaxRates: parsedRates.length > 0 ? parsedRates : [0, 5, 12, 18, 28],
+          onboardingCompleted: true,
         },
       });
+      setOnboardingCompleted(true);
       setMsg('Organization settings saved.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to save organization settings');

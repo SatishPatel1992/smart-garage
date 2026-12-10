@@ -15,8 +15,8 @@ import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { JobsStackParamList } from '../../navigation/JobsStack';
 import type { CustomerWithVehicles, Vehicle } from '../../types/models';
-import { customers as customersApi, jobs as jobsApi } from '../../api/client';
-import { MOCK_MECHANICS } from '../../data/mockJobs';
+import { customers as customersApi, jobs as jobsApi, users as usersApi } from '../../api/client';
+import type { UserDto } from '../../api/client';
 import AddCustomerModal from '../../components/AddCustomerModal';
 
 type CreateJobNav = NativeStackNavigationProp<JobsStackParamList, 'CreateJobCard'>;
@@ -54,6 +54,7 @@ export default function CreateJobCardScreen({ navigation }: Props) {
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
   const [odometer, setOdometer] = useState('');
   const [assignedMechanicId, setAssignedMechanicId] = useState<string | null>(null);
+  const [mechanics, setMechanics] = useState<UserDto[]>([]);
   const [complaints, setComplaints] = useState('');
   const [photoUris, setPhotoUris] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -73,6 +74,12 @@ export default function CreateJobCardScreen({ navigation }: Props) {
       });
     return () => { cancelled = true; };
   }, [searchQuery]);
+
+  useEffect(() => {
+    usersApi.list()
+      .then((res) => setMechanics(res.users.filter((u) => u.role === 'mechanic' && u.isActive)))
+      .catch(() => setMechanics([]));
+  }, []);
 
   const saveCustomerViaApi = useCallback(async (body: import('../../api/client').CreateCustomerBody) => {
     const created = await customersApi.create(body);
@@ -277,7 +284,7 @@ export default function CreateJobCardScreen({ navigation }: Props) {
 
           <Text style={styles.label}>Mechanic</Text>
           <View style={styles.mechanicRow}>
-            {MOCK_MECHANICS.map((m) => (
+            {mechanics.map((m) => (
               <TouchableOpacity
                 key={m.id}
                 style={[
@@ -292,7 +299,7 @@ export default function CreateJobCardScreen({ navigation }: Props) {
                     assignedMechanicId === m.id && styles.mechanicChipTextSelected,
                   ]}
                 >
-                  {m.name}
+                  {m.name ?? m.email}
                 </Text>
               </TouchableOpacity>
             ))}

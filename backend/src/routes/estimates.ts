@@ -338,6 +338,8 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
             id: true,
             jobNumber: true,
             customerId: true,
+            customer: { select: { name: true } },
+            vehicle: { select: { registrationNo: true } },
           },
         },
         lines: { select: { id: true }, take: 1 },
@@ -349,19 +351,25 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     prisma.estimate.count({ where }),
   ]);
 
+  const items = estimates.map((est) => ({
+    id: est.id,
+    estimateNumber: est.estimateNumber,
+    jobCardId: est.jobCardId,
+    jobNumber: est.jobCard.jobNumber,
+    customerName: est.jobCard.customer.name,
+    vehicleRegistrationNo: est.jobCard.vehicle.registrationNo,
+    status: est.status,
+    totalAmount: Number(est.totalAmount),
+    validUntil: est.validUntil?.toISOString().split('T')[0],
+    lineCount: est.lines.length,
+    createdAt: est.createdAt.toISOString(),
+    updatedAt: est.updatedAt.toISOString(),
+  }));
+
   res.json({
-    data: estimates.map((est) => ({
-      id: est.id,
-      estimateNumber: est.estimateNumber,
-      jobCardId: est.jobCardId,
-      jobNumber: est.jobCard.jobNumber,
-      status: est.status,
-      totalAmount: Number(est.totalAmount),
-      validUntil: est.validUntil?.toISOString().split('T')[0],
-      lineCount: est.lines.length,
-      createdAt: est.createdAt.toISOString(),
-      updatedAt: est.updatedAt.toISOString(),
-    })),
+    estimates: items,
+    total,
+    data: items,
     pagination: {
       limit,
       offset,

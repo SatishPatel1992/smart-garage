@@ -28,7 +28,7 @@ export default function ProtectedRoute({
   }
 
   if (section && !canAccess(user?.role, section)) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/app/dashboard" replace />;
   }
 
   return <>{children}</>;

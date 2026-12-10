@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ViewStyle } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import type { CompositeNavigationProp } from '@react-navigation/native';
@@ -7,9 +7,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { MoreStackParamList } from '../../navigation/MoreStack';
 import type { MainTabParamList } from '../../navigation/MainTabs';
-import { getAllEstimates, isEstimateExpired } from '../../data/mockEstimates';
-import { getJobById } from '../../data/mockJobs';
-import type { Estimate } from '../../types/models';
+import { estimates as estimatesApi } from '../../api/client';
+import type { EstimateListItemDto } from '../../api/client';
 
 type Nav = CompositeNavigationProp<
   NativeStackNavigationProp<MoreStackParamList, 'Estimates'>,
@@ -18,12 +17,22 @@ type Nav = CompositeNavigationProp<
 
 type Props = { navigation: Nav };
 
+function isExpired(validUntil?: string) {
+  if (!validUntil) return false;
+  return new Date(validUntil) < new Date();
+}
+
 export default function EstimatesScreen({ navigation }: Props) {
-  const [list, setList] = React.useState<Estimate[]>([]);
+  const [list, setList] = React.useState<EstimateListItemDto[]>([]);
+  const [error, setError] = React.useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
-      setList(getAllEstimates());
+      let cancelled = false;
+      estimatesApi.list()
+        .then((res) => { if (!cancelled) { setList(res.estimates ?? []); setError(null); } })
+        .catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load estimates'); });
+      return () => { cancelled = true; };
     }, [])
   );
 
@@ -32,9 +41,8 @@ export default function EstimatesScreen({ navigation }: Props) {
     (tabNav as any)?.navigate('Jobs', { screen: 'JobDetail', params: { jobId: jobCardId } });
   };
 
-  const renderItem = ({ item }: { item: Estimate }) => {
-    const job = getJobById(item.jobCardId);
-    const expired = isEstimateExpired(item);
+  const renderItem = ({ item }: { item: EstimateListItemDto }) => {
+    const expired = isExpired(item.validUntil);
     return (
       <TouchableOpacity
         style={[styles.row, expired && styles.rowExpired]}
@@ -47,12 +55,12 @@ export default function EstimatesScreen({ navigation }: Props) {
         <View style={styles.info}>
           <Text style={styles.estimateNumber}>{item.estimateNumber}</Text>
           <Text style={styles.meta}>
-            {job?.jobNumber ?? item.jobCardId} · {job?.customer.name ?? '—'}
+            {item.jobNumber} · {item.customerName ?? '—'}
           </Text>
           <Text style={styles.amount}>₹{item.totalAmount.toLocaleString('en-IN')}</Text>
         </View>
         <View style={styles.badgeRow}>
-          <View style={[styles.badge, styles[`badge_${item.status}` as keyof typeof styles]]}>
+          <View style={[styles.badge, styles[`badge_${item.status}` as keyof typeof styles] as ViewStyle]}>
             <Text style={styles.badgeText}>{item.status}</Text>
           </View>
           {expired && (
@@ -79,7 +87,7 @@ export default function EstimatesScreen({ navigation }: Props) {
         ListEmptyComponent={
           <View style={styles.empty}>
             <Ionicons name="document-text-outline" size={48} color="#cbd5e1" />
-            <Text style={styles.emptyText}>No estimates yet</Text>
+            <Text style={styles.emptyText}>{error ?? 'No estimates yet'}</Text>
             <Text style={styles.emptyHint}>Create an estimate from a job card (Jobs → Job detail → Add items → Create estimate).</Text>
           </View>
         }

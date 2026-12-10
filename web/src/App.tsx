@@ -1,4 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
@@ -23,6 +24,10 @@ import Communications from './pages/Communications';
 import ServiceReminders from './pages/ServiceReminders';
 import VehicleMakes from './pages/VehicleMakes';
 import PublicEstimate from './pages/PublicEstimate';
+import SignupGarage from './pages/SignupGarage';
+import Landing from './pages/Landing';
+import { me as meApi } from './api/client';
+import { getOnboardingCompleted, setOnboardingCompleted } from './utils/onboardingStatus';
 
 /** Static hosts (Render, Vercel, etc.) do not run the Vite /api proxy; without VITE_API_URL, fetch hits the wrong origin and often returns 200 with an empty body. */
 function MissingApiUrlConfig() {
@@ -60,17 +65,20 @@ export default function App() {
 
   return (
     <Routes>
+      <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/signup" element={<SignupGarage />} />
       <Route path="/public/estimate/:estimateId" element={<PublicEstimate />} />
       <Route
-        path="/"
+        path="/app"
         element={
           <ProtectedRoute>
             <Layout />
           </ProtectedRoute>
         }
       >
-        <Route index element={<Dashboard />} />
+        <Route index element={<HomeRedirect />} />
+        <Route path="dashboard" element={<ProtectedRoute section="dashboard"><Dashboard /></ProtectedRoute>} />
         <Route path="jobs" element={<ProtectedRoute section="jobs"><JobList /></ProtectedRoute>} />
         <Route path="jobs/new" element={<ProtectedRoute section="jobs"><CreateJob /></ProtectedRoute>} />
         <Route path="jobs/:jobId" element={<ProtectedRoute section="jobs"><JobDetail /></ProtectedRoute>} />
@@ -91,7 +99,73 @@ export default function App() {
         <Route path="users" element={<ProtectedRoute section="users"><Users /></ProtectedRoute>} />
         <Route path="vehicle-makes" element={<ProtectedRoute section="vehicleMakes"><VehicleMakes /></ProtectedRoute>} />
       </Route>
+      <Route path="/jobs" element={<Navigate to="/app/jobs" replace />} />
+      <Route path="/jobs/new" element={<Navigate to="/app/jobs/new" replace />} />
+      <Route path="/billing" element={<Navigate to="/app/billing" replace />} />
+      <Route path="/customers" element={<Navigate to="/app/customers" replace />} />
+      <Route path="/customers/new" element={<Navigate to="/app/customers/new" replace />} />
+      <Route path="/estimates" element={<Navigate to="/app/estimates" replace />} />
+      <Route path="/inventory" element={<Navigate to="/app/inventory" replace />} />
+      <Route path="/procurement" element={<Navigate to="/app/procurement" replace />} />
+      <Route path="/payments" element={<Navigate to="/app/payments" replace />} />
+      <Route path="/credit-notes" element={<Navigate to="/app/credit-notes" replace />} />
+      <Route path="/reports" element={<Navigate to="/app/reports" replace />} />
+      <Route path="/communications" element={<Navigate to="/app/communications" replace />} />
+      <Route path="/service-reminders" element={<Navigate to="/app/service-reminders" replace />} />
+      <Route path="/settings" element={<Navigate to="/app/settings" replace />} />
+      <Route path="/profile" element={<Navigate to="/app/profile" replace />} />
+      <Route path="/users" element={<Navigate to="/app/users" replace />} />
+      <Route path="/vehicle-makes" element={<Navigate to="/app/vehicle-makes" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
+}
+
+function HomeRedirect() {
+  const [loading, setLoading] = useState(true);
+  const [target, setTarget] = useState<'dashboard' | 'settings'>('dashboard');
+
+  useEffect(() => {
+    if (getOnboardingCompleted()) {
+      setTarget('dashboard');
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoading(true);
+    meApi
+      .get()
+      .then((res) => {
+        if (cancelled) return;
+        const onboardingDone = res.organization?.settings?.onboardingCompleted === true;
+        setOnboardingCompleted(onboardingDone);
+        setTarget(onboardingDone ? 'dashboard' : 'settings');
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setTarget('dashboard');
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="loading" style={{ minHeight: '45vh' }}>
+        <div className="spinner" />
+      </div>
+    );
+  }
+
+  if (target === 'settings') {
+    return <Navigate to="/app/settings" replace />;
+  }
+  return <Navigate to="/app/dashboard" replace />;
 }

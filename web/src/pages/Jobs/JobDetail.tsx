@@ -1220,13 +1220,13 @@ function LineTable({
 }) {
   const allSelected = lines.length > 0 && selectedLineIds.size === lines.length;
 
-  // Grid template: cb | # | item | qty | unit | gst% | tax | [ins%] | [cust] | total | del
+  // Grid template: cb | # | item | qty | unit | [ins%] | [cust%] | [cust₹] | gst% | tax | total | del
   const cols = [
     '28px', '28px',                            // cb, #
     'minmax(160px,1fr)',                        // item
     '64px',                                    // qty
     '100px',                                   // unit price
-    ...(hasInsurance ? ['76px', '90px'] : []), // ins%, cust₹  ← BEFORE tax
+    ...(hasInsurance ? ['76px', '76px', '90px'] : []), // ins%, cust%, cust₹
     ...(includeGST ? ['72px', '80px'] : []),   // gst%, tax₹   ← tax on cust share
     '100px',                                   // total
     '32px',                                    // del
@@ -1244,6 +1244,7 @@ function LineTable({
         <HeaderCell center>Qty</HeaderCell>
         <HeaderCell right>Unit Price (₹)</HeaderCell>
         {hasInsurance && <HeaderCell center style={{ color: '#0369a1', background: '#f0f9ff' }}>Ins %</HeaderCell>}
+        {hasInsurance && <HeaderCell center style={{ color: '#0369a1', background: '#f0f9ff' }}>Cust %</HeaderCell>}
         {hasInsurance && <HeaderCell right style={{ color: '#0369a1', background: '#f0f9ff' }}>Customer ₹</HeaderCell>}
         {includeGST && <HeaderCell center>GST %</HeaderCell>}
         {includeGST && <HeaderCell right>Tax (₹)</HeaderCell>}
@@ -1254,6 +1255,11 @@ function LineTable({
       {/* Rows */}
       {lines.map((line, idx) => {
         const isSelected = selectedLineIds.has(line.id);
+        const insurancePct =
+          line.insurancePayableMode === 'percent' && line.insurancePayableValue > 0
+            ? Math.min(100, Math.max(0, line.insurancePayableValue))
+            : 0;
+        const customerPct = Math.max(0, 100 - insurancePct);
         return (
           <div
             key={line.id}
@@ -1354,6 +1360,21 @@ function LineTable({
 
             {/* Customer ₹ — pre-tax customer share (read-only) */}
             {/* Customer ₹ — their share of the full line total (incl. tax) */}
+            {hasInsurance && (
+              <Cell center>
+                <span
+                  style={{
+                    fontSize: '0.8125rem',
+                    fontWeight: 600,
+                    color: customerPct < 100 ? '#0369a1' : 'var(--text-secondary)',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {customerPct.toFixed(customerPct % 1 === 0 ? 0 : 2)}%
+                </span>
+              </Cell>
+            )}
+
             {hasInsurance && (
               <Cell right>
                 <span style={{
@@ -1586,6 +1607,8 @@ function EstimateView({
                 <th>Type</th>
                 <th style={{ textAlign: 'right' }}>Qty</th>
                 <th style={{ textAlign: 'right' }}>Unit (₹)</th>
+                {hasInsurance && <th style={{ textAlign: 'right' }}>Ins %</th>}
+                {hasInsurance && <th style={{ textAlign: 'right' }}>Cust %</th>}
                 {includeGST && <th style={{ textAlign: 'right' }}>Tax %</th>}
                 {includeGST && <th style={{ textAlign: 'right' }}>Tax (₹)</th>}
                 <th style={{ textAlign: 'right' }}>Amount</th>
@@ -1596,12 +1619,26 @@ function EstimateView({
                 const subtotalLine = round2(l.quantity * l.unitPrice);
                 const taxAmt       = round2(l.amount - subtotalLine);
                 const taxPct       = subtotalLine > 0 ? round2((taxAmt / subtotalLine) * 100) : 0;
+                const insurancePct = l.insurancePayableMode === 'percent'
+                  ? Math.min(100, Math.max(0, l.insurancePayableValue ?? 0))
+                  : 0;
+                const customerPct = Math.max(0, 100 - insurancePct);
                 return (
                   <tr key={l.id}>
                     <td style={{ fontWeight: 500 }}>{l.description}</td>
                     <td><span className={`badge ${l.type === 'part' ? 'badge-draft' : 'badge-progress'}`} style={{ fontSize: '0.625rem' }}>{l.type.toUpperCase()}</span></td>
                     <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{l.quantity}</td>
                     <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>₹{l.unitPrice.toLocaleString('en-IN')}</td>
+                    {hasInsurance && (
+                      <td style={{ textAlign: 'right', color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
+                        {insurancePct > 0 ? `${insurancePct}%` : '—'}
+                      </td>
+                    )}
+                    {hasInsurance && (
+                      <td style={{ textAlign: 'right', color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
+                        {`${customerPct}%`}
+                      </td>
+                    )}
                     {includeGST && (
                       <td style={{ textAlign: 'right', color: 'var(--text-muted)', fontSize: '0.8125rem' }}>
                         {taxPct > 0 ? `${taxPct}%` : '—'}

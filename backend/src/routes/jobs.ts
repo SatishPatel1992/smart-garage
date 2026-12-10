@@ -207,6 +207,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     photos: job.photos.map((p) => p.filePath),
     stage: job.stage,
     assignedMechanicId: job.assignedMechanicId ?? undefined,
+    assignedMechanicName: job.mechanic?.name ?? undefined,
     createdAt: job.createdAt.toISOString(),
     updatedAt: job.updatedAt.toISOString(),
   });
@@ -258,6 +259,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
       photos: j.photos.map((p) => p.filePath),
       stage: j.stage,
       assignedMechanicId: j.assignedMechanicId ?? undefined,
+      assignedMechanicName: j.mechanic?.name ?? undefined,
       createdAt: j.createdAt.toISOString(),
       updatedAt: j.updatedAt.toISOString(),
     })),
@@ -316,6 +318,7 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
     photos: job.photos.map((p) => p.filePath),
     stage: job.stage,
     assignedMechanicId: job.assignedMechanicId ?? undefined,
+    assignedMechanicName: job.mechanic?.name ?? undefined,
     createdAt: job.createdAt.toISOString(),
     updatedAt: job.updatedAt.toISOString(),
   });
@@ -328,6 +331,7 @@ const updateStageBody = z.object({
 const updateJobBody = z.object({
   stage: z.enum(['pending', 'work_in_progress', 'delivered']).optional(),
   insuranceCompanyId: z.string().uuid().nullable().optional(),
+  assignedMechanicId: z.string().uuid().nullable().optional(),
 });
 
 /** PATCH /jobs/:id – update job stage and/or insurance company */
@@ -339,7 +343,7 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
     res.status(400).json({ error: 'Validation failed', details: parsed.error.flatten() });
     return;
   }
-  const { stage, insuranceCompanyId } = parsed.data;
+  const { stage, insuranceCompanyId, assignedMechanicId } = parsed.data;
 
   const job = await prisma.jobCard.findFirst({
     where: {
@@ -361,8 +365,48 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  const data: { stage?: string; insuranceCompanyId?: string | null } = {};
+  const data: { stage?: string; insuranceCompanyId?: string | null; assignedMechanicId?: string | null } = {};
   if (stage !== undefined) data.stage = stage;
+  if (assignedMechanicId !== undefined) {
+    if (assignedMechanicId === null) {
+      data.assignedMechanicId = null;
+    } else {
+      let mechanic = await prisma.mechanic.findFirst({
+        where: {
+          id: assignedMechanicId,
+          ...(user.organizationId ? { organizationId: user.organizationId } : {}),
+        },
+        select: { id: true, isActive: true },
+      });
+      if (!mechanic) {
+        const mechanicUser = await prisma.user.findFirst({
+          where: {
+            id: assignedMechanicId,
+            role: 'mechanic',
+            isActive: true,
+            ...(user.organizationId ? { organizationId: user.organizationId } : {}),
+          },
+          select: { id: true, name: true, email: true },
+        });
+        if (mechanicUser) {
+          mechanic = await prisma.mechanic.create({
+            data: {
+              id: mechanicUser.id,
+              organizationId: user.organizationId ?? undefined,
+              name: mechanicUser.name?.trim() || mechanicUser.email,
+              isActive: true,
+            },
+            select: { id: true, isActive: true },
+          });
+        }
+      }
+      if (!mechanic || !mechanic.isActive) {
+        res.status(400).json({ error: 'Validation failed', message: 'Assigned mechanic is invalid for this organization.' });
+        return;
+      }
+      data.assignedMechanicId = mechanic.id;
+    }
+  }
   if (insuranceCompanyId !== undefined) {
     if (insuranceCompanyId) {
       const company = await prisma.insuranceCompany.findUnique({
@@ -417,6 +461,7 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
     photos: updated.photos.map((p) => p.filePath),
     stage: updated.stage,
     assignedMechanicId: updated.assignedMechanicId ?? undefined,
+    assignedMechanicName: updated.mechanic?.name ?? undefined,
     createdAt: updated.createdAt.toISOString(),
     updatedAt: updated.updatedAt.toISOString(),
   });

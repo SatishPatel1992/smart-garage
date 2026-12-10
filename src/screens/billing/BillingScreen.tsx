@@ -15,19 +15,11 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { MainTabParamList } from '../../navigation/MainTabs';
-import { getJobById } from '../../data/mockJobs';
-import { getEstimateByJobId } from '../../data/mockEstimates';
-import {
-  getAllRecurringContracts,
-  generateInvoiceFromRecurring,
-  addRecurringContract,
-} from '../../data/mockInvoices';
 import { buildInvoiceHtml } from '../../utils/invoicePdf';
 import { useSettings } from '../../context/SettingsContext';
-import type { Invoice, RecurringContract, InvoiceFormat, RecurringFrequency } from '../../types/models';
-import { MOCK_CUSTOMERS } from '../../data/mockCustomers';
-import { invoices as invoicesApi, creditNotes as creditNotesApi } from '../../api/client';
-import type { InvoiceListItemDto, CreditNoteDto } from '../../api/client';
+import type { Invoice, InvoiceFormat, RecurringFrequency } from '../../types/models';
+import { invoices as invoicesApi, creditNotes as creditNotesApi, customers as customersApi, recurringContracts as recurringApi } from '../../api/client';
+import type { InvoiceListItemDto, CreditNoteDto, RecurringContractDto, CustomerWithVehiclesDto } from '../../api/client';
 import { jobs as jobsApi } from '../../api/client';
 import { estimates as estimatesApi } from '../../api/client';
 import type { JobCard } from '../../types/models';
@@ -89,7 +81,7 @@ function dtoToEstimate(d: EstimateDto): Estimate {
     lines: d.lines.map((l) => ({ ...l, type: l.type as 'part' | 'labour' })),
     totalAmount: d.totalAmount,
     validUntil: d.validUntil,
-    revisions: d.revisions ?? [],
+    revisions: (d.revisions ?? []) as Estimate['revisions'],
   };
 }
 
@@ -101,7 +93,8 @@ export default function BillingScreen({ navigation }: Props) {
   const [invoicesError, setInvoicesError] = useState<string | null>(null);
   const [creditNotes, setCreditNotes] = useState<CreditNoteDto[]>([]);
   const [creditNotesLoading, setCreditNotesLoading] = useState(false);
-  const [recurring, setRecurring] = useState<RecurringContract[]>([]);
+  const [recurring, setRecurring] = useState<RecurringContractDto[]>([]);
+  const [customers, setCustomers] = useState<CustomerWithVehiclesDto[]>([]);
   const [creditNoteModal, setCreditNoteModal] = useState<InvoiceWithJobNumber | null>(null);
   const [cnAmount, setCnAmount] = useState('');
   const [cnReason, setCnReason] = useState('');
@@ -130,11 +123,16 @@ export default function BillingScreen({ navigation }: Props) {
       .finally(() => setCreditNotesLoading(false));
   }, []);
 
+  const refreshRecurring = useCallback(() => {
+    recurringApi.list().then((res) => setRecurring(res.contracts)).catch(() => setRecurring([]));
+  }, []);
+
   const refresh = useCallback(() => {
     refreshInvoices();
     refreshCreditNotes();
-    setRecurring(getAllRecurringContracts());
-  }, [refreshInvoices, refreshCreditNotes]);
+    refreshRecurring();
+    customersApi.list().then((res) => setCustomers(res.customers)).catch(() => setCustomers([]));
+  }, [refreshInvoices, refreshCreditNotes, refreshRecurring]);
 
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
@@ -147,9 +145,9 @@ export default function BillingScreen({ navigation }: Props) {
     try {
       const { printToFileAsync } = await import('expo-print');
       const { shareAsync } = await import('expo-sharing');
-      let job: JobCard | undefined = getJobById(inv.jobCardId) ?? undefined;
-      let est: Estimate | undefined = getEstimateByJobId(inv.jobCardId) ?? undefined;
-      if (!job && !inv.jobCardId.startsWith('amc-')) {
+      let job: JobCard | undefined;
+      let est: Estimate | undefined;
+      if (!inv.jobCardId.startsWith('amc-')) {
         try {
           const [jobRes, estRes] = await Promise.all([
             jobsApi.get(inv.jobCardId),
@@ -179,9 +177,9 @@ export default function BillingScreen({ navigation }: Props) {
     try {
       const { printToFileAsync } = await import('expo-print');
       const { shareAsync } = await import('expo-sharing');
-      let job: JobCard | undefined = getJobById(inv.jobCardId) ?? undefined;
-      let est: Estimate | undefined = getEstimateByJobId(inv.jobCardId) ?? undefined;
-      if (!job && !inv.jobCardId.startsWith('amc-')) {
+      let job: JobCard | undefined;
+      let est: Estimate | undefined;
+      if (!inv.jobCardId.startsWith('amc-')) {
         try {
           const [jobRes, estRes] = await Promise.all([
             jobsApi.get(inv.jobCardId),
@@ -230,15 +228,11 @@ export default function BillingScreen({ navigation }: Props) {
     }
   };
 
-  const handleGenerateAmc = (contractId: string) => {
-    const inv = generateInvoiceFromRecurring(contractId);
-    if (inv) {
-      refresh();
-      Alert.alert('Invoice generated', `${inv.invoiceNumber} created. Next due date updated.`);
-    }
+  const handleGenerateAmc = () => {
+    Alert.alert('Create a job', 'Open a job for this customer, then create the invoice from that job. Invoices are tied to a job card.');
   };
 
-  const submitNewRecurring = () => {
+  const submitNewRecurring = async () => {
     if (!newRecurringCustomerId || !newRecurringDesc.trim()) {
       Alert.alert('Invalid', 'Select customer and enter description.');
       return;
@@ -252,25 +246,27 @@ export default function BillingScreen({ navigation }: Props) {
     if (newRecurringFreq === 'monthly') next.setMonth(next.getMonth() + 1);
     else if (newRecurringFreq === 'quarterly') next.setMonth(next.getMonth() + 3);
     else next.setFullYear(next.getFullYear() + 1);
-    addRecurringContract({
-      id: 'amc-' + Date.now(),
-      customerId: newRecurringCustomerId,
-      description: newRecurringDesc.trim(),
-      amount,
-      frequency: newRecurringFreq,
-      nextDueDate: next.toISOString().split('T')[0],
-      createdAt: new Date().toISOString(),
-    });
-    setShowAddRecurring(false);
-    setNewRecurringCustomerId('');
-    setNewRecurringDesc('');
-    setNewRecurringAmount('');
-    setNewRecurringFreq('monthly');
-    refresh();
-    Alert.alert('Done', 'Recurring contract added.');
+    try {
+      await recurringApi.create({
+        customerId: newRecurringCustomerId,
+        description: newRecurringDesc.trim(),
+        amount,
+        frequency: newRecurringFreq,
+        nextDueDate: next.toISOString().split('T')[0],
+      });
+      setShowAddRecurring(false);
+      setNewRecurringCustomerId('');
+      setNewRecurringDesc('');
+      setNewRecurringAmount('');
+      setNewRecurringFreq('monthly');
+      refresh();
+      Alert.alert('Done', 'Recurring contract added.');
+    } catch (e) {
+      Alert.alert('Error', e instanceof Error ? e.message : 'Could not save the contract.');
+    }
   };
 
-  const customerName = (id: string) => MOCK_CUSTOMERS.find((c) => c.id === id)?.name ?? id;
+  const customerName = (id: string, fallback?: string) => customers.find((c) => c.id === id)?.name ?? fallback ?? id;
 
   const tabOptions: { key: TabType; label: string }[] = [
     { key: 'invoices', label: 'Invoices' },
@@ -406,10 +402,10 @@ export default function BillingScreen({ navigation }: Props) {
           renderItem={({ item: r }) => (
             <View style={styles.card}>
               <Text style={styles.invNumber}>{r.description}</Text>
-              <Text style={styles.jobRef}>{customerName(r.customerId)} · {r.frequency}</Text>
+              <Text style={styles.jobRef}>{customerName(r.customerId, r.customerName)} · {r.frequency}</Text>
               <Text style={styles.total}>₹{r.amount.toLocaleString('en-IN')} / {r.frequency}</Text>
               <Text style={styles.meta}>Next due: {new Date(r.nextDueDate).toLocaleDateString()}</Text>
-              <TouchableOpacity style={styles.amcButton} onPress={() => handleGenerateAmc(r.id)}>
+              <TouchableOpacity style={styles.amcButton} onPress={handleGenerateAmc}>
                 <Ionicons name="add-circle" size={20} color="#fff" />
                 <Text style={styles.amcButtonText}>Generate invoice</Text>
               </TouchableOpacity>
@@ -424,7 +420,7 @@ export default function BillingScreen({ navigation }: Props) {
             <Text style={styles.modalTitle}>Add recurring / AMC contract</Text>
             <Text style={styles.inputLabel}>Customer</Text>
             <View style={styles.customerChips}>
-              {MOCK_CUSTOMERS.map((c) => (
+              {customers.map((c) => (
                 <TouchableOpacity
                   key={c.id}
                   style={[styles.customerChip, newRecurringCustomerId === c.id && styles.customerChipActive]}

@@ -17,6 +17,36 @@ const loginBody = z.object({
   password: z.string().min(1),
 });
 
+const registerGarageBody = z.object({
+  garageName: z.string().trim().min(2).max(200),
+  ownerName: z.string().trim().min(2).max(120),
+  email: z.string().email(),
+  phone: z.string().trim().min(6).max(30),
+  password: z.string().min(8).max(128),
+});
+
+function slugifyGarageName(name: string): string {
+  const base = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+  return base || 'garage';
+}
+
+async function generateUniqueOrgSlug(garageName: string): Promise<string> {
+  const base = slugifyGarageName(garageName);
+  let attempt = 0;
+  while (attempt < 10) {
+    const suffix = attempt === 0 ? '' : `-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
+    const slug = `${base}${suffix}`;
+    const existing = await prisma.organization.findUnique({ where: { slug }, select: { id: true } });
+    if (!existing) return slug;
+    attempt += 1;
+  }
+  return `${base}-${Date.now()}`;
+}
+
 router.post('/login', async (req: Request, res: Response): Promise<void> => {
   const parsed = loginBody.safeParse(req.body);
   if (!parsed.success) {
@@ -65,6 +95,92 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
       email: user.email,
       name: user.name,
       role: user.role,
+    },
+  });
+});
+
+router.post('/register-garage', async (req: Request, res: Response): Promise<void> => {
+  const parsed = registerGarageBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Validation failed', details: parsed.error.flatten() });
+    return;
+  }
+
+  const garageName = parsed.data.garageName.trim();
+  const ownerName = parsed.data.ownerName.trim();
+  const email = parsed.data.email.trim().toLowerCase();
+  const phone = parsed.data.phone.trim();
+  const password = parsed.data.password;
+
+  const existingUser = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  if (existingUser) {
+    res.status(409).json({ error: 'Conflict', message: 'An account with this email already exists.' });
+    return;
+  }
+
+  const passwordHash = await bcrypt.hash(password, 10);
+  const slug = await generateUniqueOrgSlug(garageName);
+
+  const created = await prisma.$transaction(async (tx) => {
+    const organization = await tx.organization.create({
+      data: {
+        name: garageName,
+        slug,
+        phone,
+      },
+    });
+
+    const user = await tx.user.create({
+      data: {
+        email,
+        passwordHash,
+        name: ownerName,
+        role: 'admin',
+        organizationId: organization.id,
+      },
+    });
+
+    return { organization, user };
+  });
+
+  const accessToken = jwt.sign(
+    { sub: created.user.id, email: created.user.email },
+    ACCESS_SECRET,
+    { expiresIn: ACCESS_EXPIRY }
+  );
+
+  const refreshTokenValue = randomBytes(32).toString('hex');
+  const refreshExpires = new Date();
+  refreshExpires.setHours(refreshExpires.getHours() + 24);
+
+  await prisma.refreshToken.create({
+    data: {
+      userId: created.user.id,
+      token: refreshTokenValue,
+      expiresAt: refreshExpires,
+    },
+  });
+
+  const refreshToken = jwt.sign(
+    { sub: created.user.id, jti: refreshTokenValue },
+    REFRESH_SECRET,
+    { expiresIn: REFRESH_EXPIRY }
+  );
+
+  res.status(201).json({
+    accessToken,
+    refreshToken,
+    expiresIn: ACCESS_EXPIRY,
+    user: {
+      id: created.user.id,
+      email: created.user.email,
+      name: created.user.name,
+      role: created.user.role,
+    },
+    organization: {
+      id: created.organization.id,
+      name: created.organization.name,
+      slug: created.organization.slug,
     },
   });
 });

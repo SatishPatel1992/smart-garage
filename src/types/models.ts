@@ -57,6 +57,7 @@ export interface JobCard {
   photos: string[];
   stage: JobStage;
   assignedMechanicId?: string;
+  assignedMechanicName?: string;
   createdAt: string;
   updatedAt: string;
 }

@@ -17,6 +17,8 @@ import supplierRoutes from './routes/suppliers.js';
 import partRoutes from './routes/parts.js';
 import purchaseOrderRoutes from './routes/purchaseOrders.js';
 import vehicleMakeRoutes from './routes/vehicleMakes.js';
+import stockMovementRoutes from './routes/stockMovements.js';
+import recurringContractRoutes from './routes/recurringContracts.js';
 
 const app = express();
 const PORT = process.env.PORT ?? 3000;
@@ -57,6 +59,8 @@ app.use('/suppliers', supplierRoutes);
 app.use('/parts', partRoutes);
 app.use('/purchase-orders', purchaseOrderRoutes);
 app.use('/vehicle-makes', vehicleMakeRoutes);
+app.use('/stock-movements', stockMovementRoutes);
+app.use('/recurring-contracts', recurringContractRoutes);
 
 app.get('/health', (_req, res) => {
   res.json({ ok: true });
