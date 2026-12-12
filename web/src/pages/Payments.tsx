@@ -329,8 +329,8 @@ export default function Payments() {
           </div>
         )}
 
-        <div className="card">
-          <div className="card-header" style={{ marginBottom: 16 }}>
+        <div className="card list-card">
+          <div className="card-header">
             <div>
               <div className="card-title">Payment Records</div>
               <div className="card-subtitle">All payments across invoices</div>
@@ -343,7 +343,7 @@ export default function Payments() {
           </div>
 
           {/* Toolbar */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
+          <div className="list-toolbar">
             <div className="filter-tabs">
               {PAY_FILTERS.map((f) => (
                 <button

@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+import { rejectIfDelivered } from '../lib/deliveredLock.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
@@ -66,13 +67,15 @@ router.get('/public/:id', async (req: Request, res: Response): Promise<void> => 
 router.post('/public/:id/approve', async (req: Request, res: Response): Promise<void> => {
   const estimate = await prisma.estimate.findUnique({
     where: { id: req.params.id },
-    include: { jobCard: { select: { deletedAt: true } } },
+    include: { jobCard: { select: { deletedAt: true, stage: true } } },
   });
 
   if (!estimate || estimate.jobCard.deletedAt) {
     res.status(404).json({ error: 'Not found', message: 'Estimate not found.' });
     return;
   }
+
+  if (rejectIfDelivered(res, estimate.jobCard.stage)) return;
 
   if (estimate.status === 'approved') {
     res.json({ ok: true, status: 'approved' });
@@ -188,6 +191,8 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     res.status(404).json({ error: 'Not found', message: 'Job card not found.' });
     return;
   }
+
+  if (rejectIfDelivered(res, job.stage)) return;
 
   const existing = await prisma.estimate.findFirst({
     where: { jobCardId },
@@ -400,6 +405,7 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
     include: {
       lines: { orderBy: { sortOrder: 'asc' } },
       revisions: { orderBy: { version: 'asc' } },
+      jobCard: { select: { stage: true } },
     },
   });
 
@@ -407,6 +413,8 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
     res.status(404).json({ error: 'Not found', message: 'Estimate not found.' });
     return;
   }
+
+  if (rejectIfDelivered(res, estimate.jobCard.stage)) return;
 
   const now = new Date();
   const data: { status: string; sentAt?: Date | null; approvedAt?: Date | null; rejectedAt?: Date | null } = { status };
@@ -483,13 +491,15 @@ router.post('/:id/revisions', async (req: Request, res: Response): Promise<void>
         ...(user.organizationId ? { organizationId: user.organizationId } : {}),
       },
     },
-    include: { revisions: true },
+    include: { revisions: true, jobCard: { select: { stage: true } } },
   });
 
   if (!estimate) {
     res.status(404).json({ error: 'Not found', message: 'Estimate not found.' });
     return;
   }
+
+  if (rejectIfDelivered(res, estimate.jobCard.stage)) return;
 
   const version = (estimate.revisions?.length ?? 0) + 1;
   const linesSnapshot = lines.map((l) => ({

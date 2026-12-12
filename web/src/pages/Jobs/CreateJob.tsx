@@ -46,7 +46,8 @@ export default function CreateJob() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   });
   const [assignedMechanicId, setAssignedMechanicId] = useState('');
-  const [serviceAdvisorId, setServiceAdvisorId] = useState('');
+  const [intakeMode, setIntakeMode] = useState<'walk_in' | 'booking'>('walk_in');
+  const [bookingTime, setBookingTime] = useState('10:00');
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -84,7 +85,6 @@ export default function CreateJob() {
   }, [customerId, selectedCustomerData, vehicles, vehicleId]);
 
   const mechanics = users.filter((u) => u.role === 'mechanic' && u.isActive);
-  const advisors = users.filter((u) => u.role === 'advisor' && u.isActive);
 
   const addComplaintPreset = (text: string) => {
     setComplaints((prev) => {
@@ -100,14 +100,30 @@ export default function CreateJob() {
     setError('');
     const odometer = parseInt(odometerReading, 10);
     if (!customerId || !vehicleId) { setError('Please select a customer and vehicle.'); return; }
+    if (!complaints.trim()) { setError('Add the customer complaint or the reason for the visit.'); return; }
     if (isNaN(odometer) || odometer < 0) { setError('Please enter a valid odometer reading.'); return; }
     setSubmitting(true);
     try {
+      let scheduledAt: string | null = null;
+      if (intakeMode === 'booking') {
+        const when = new Date(`${expectedDeliveryDate}T${bookingTime}:00`);
+        if (Number.isNaN(when.getTime())) {
+          setError('Enter a valid booking date and time.');
+          setSubmitting(false);
+          return;
+        }
+        scheduledAt = when.toISOString();
+      } else if (expectedDeliveryDate) {
+        const when = new Date(`${expectedDeliveryDate}T18:00:00`);
+        if (!Number.isNaN(when.getTime())) scheduledAt = when.toISOString();
+      }
       const job = await jobsApi.create({
         customerId, vehicleId,
         complaints: complaints.trim(),
         odometerReading: odometer,
         assignedMechanicId: assignedMechanicId || undefined,
+        intakeMode,
+        scheduledAt,
       });
       navigate(`/jobs/${job.id}`);
     } catch (err) {
@@ -136,6 +152,16 @@ export default function CreateJob() {
 
       <div className="jobcard-content">
         <form onSubmit={handleSubmit}>
+          <div className="intake-choice">
+            <button type="button" className={`intake-card${intakeMode === 'walk_in' ? ' on' : ''}`} onClick={() => setIntakeMode('walk_in')}>
+              <strong>Walk-in job card</strong>
+              <span>The vehicle is already here. Create the job card now.</span>
+            </button>
+            <button type="button" className={`intake-card${intakeMode === 'booking' ? ' on' : ''}`} onClick={() => setIntakeMode('booking')}>
+              <strong>Book a visit</strong>
+              <span>Reserve a date and time. A pending job card is opened for that slot.</span>
+            </button>
+          </div>
 
           {/* Customer search row */}
           <div className="jobcard-search-row">
@@ -228,12 +254,6 @@ export default function CreateJob() {
             </div>
           </div>
 
-          {/* Tabs */}
-          <div className="jobcard-tabs">
-            <button type="button" className="jobcard-tab active">📋 Job Item</button>
-            <button type="button" className="jobcard-tab" disabled title="Available after creating job">🔄 Service History</button>
-          </div>
-
           {/* Form fields */}
           <div className="jobcard-form-card jobcard-form-card-full">
             <div className="jobcard-form-row jobcard-form-row-full">
@@ -246,13 +266,22 @@ export default function CreateJob() {
                 <input className="form-control" readOnly value={today} />
               </div>
               <div className="jobcard-form-group">
-                <label>Expected Delivery Date</label>
+                <label>{intakeMode === 'booking' ? 'Arrival date' : 'Expected delivery'}</label>
                 <input
                   type="date"
                   className="form-control"
                   value={expectedDeliveryDate}
                   onChange={(e) => setExpectedDeliveryDate(e.target.value)}
                 />
+                {intakeMode === 'booking' && (
+                  <input
+                    type="time"
+                    className="form-control"
+                    style={{ marginTop: 8 }}
+                    value={bookingTime}
+                    onChange={(e) => setBookingTime(e.target.value)}
+                  />
+                )}
               </div>
             </div>
             <div className="jobcard-form-row jobcard-form-row-full" style={{ marginTop: 16 }}>
@@ -277,20 +306,6 @@ export default function CreateJob() {
                 >
                   <option value="">— Select mechanic</option>
                   {mechanics.map((u) => (
-                    <option key={u.id} value={u.id}>{u.name || u.email}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="jobcard-form-group">
-                <label>Service Advisor</label>
-                <select
-                  className="form-control"
-                  value={serviceAdvisorId}
-                  onChange={(e) => setServiceAdvisorId(e.target.value)}
-                  disabled={advisors.length === 0}
-                >
-                  <option value="">— Select advisor</option>
-                  {advisors.map((u) => (
                     <option key={u.id} value={u.id}>{u.name || u.email}</option>
                   ))}
                 </select>
@@ -336,7 +351,7 @@ export default function CreateJob() {
 
           <div className="jobcard-actions">
             <button type="submit" className="jobcard-btn-primary" disabled={submitting}>
-              {submitting ? 'Creating…' : '✓ Create Job Card'}
+              {submitting ? 'Saving…' : intakeMode === 'booking' ? 'Confirm booking' : 'Create job card'}
             </button>
             <button type="button" className="btn btn-secondary" onClick={() => navigate('/jobs')}>
               Cancel

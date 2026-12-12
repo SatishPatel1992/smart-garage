@@ -131,8 +131,8 @@ export default function VehicleMakes() {
               <h1 className="page-title">Vehicle Makes &amp; Models</h1>
               <p className="page-subtitle">Master list of brands and models available when adding vehicles</p>
             </div>
-            <button className="btn btn-primary" onClick={() => openModal({ type: 'addMake' })}>
-              + Add Make
+            <button className="btn btn-primary btn-create" onClick={() => openModal({ type: 'addMake' })}>
+              Add make
             </button>
           </div>
         </div>
@@ -155,8 +155,8 @@ export default function VehicleMakes() {
             <div style={{ color: 'var(--text-muted)', marginBottom: 20 }}>
               Add makes and their models to populate the vehicle dropdowns.
             </div>
-            <button className="btn btn-primary" onClick={() => openModal({ type: 'addMake' })}>
-              + Add First Make
+            <button className="btn btn-primary btn-create" onClick={() => openModal({ type: 'addMake' })}>
+              Add first make
             </button>
           </div>
         ) : (

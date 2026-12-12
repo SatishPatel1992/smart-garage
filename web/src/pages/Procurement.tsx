@@ -610,11 +610,11 @@ export default function Procurement() {
             <p className="page-subtitle">Manage suppliers, purchase orders & stock replenishment</p>
           </div>
           <div className="page-header-actions">
-            <button type="button" className="btn btn-secondary" onClick={() => { setShowSupplierModal(true); }}>
-              + Add Supplier
+            <button type="button" className="btn btn-secondary btn-create" onClick={() => { setShowSupplierModal(true); }}>
+              Add supplier
             </button>
-            <button type="button" className="btn btn-primary" onClick={() => { setCreatePoInitialLines([]); setShowCreatePo(true); }}>
-              + Create PO
+            <button type="button" className="btn btn-primary btn-create" onClick={() => { setCreatePoInitialLines([]); setShowCreatePo(true); }}>
+              Create PO
             </button>
           </div>
         </div>

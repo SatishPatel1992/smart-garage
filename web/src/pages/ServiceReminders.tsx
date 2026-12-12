@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { customers as customersApi, jobs as jobsApi } from '../api/client';
-import type { CustomerWithVehiclesDto, JobCardDto } from '../api/client';
+import { customers as customersApi, jobs as jobsApi, reminders as remindersApi } from '../api/client';
+import type { CustomerWithVehiclesDto, JobCardDto, ReminderDto } from '../api/client';
 
 // ─── types ───────────────────────────────────────────────────────────────────
 
@@ -17,6 +17,8 @@ type ServiceType = {
 };
 
 type ReminderRecord = {
+  id?: string;
+  customerId?: string;
   vehicleId: string;
   serviceTypeId: string;
   lastServiceDate: string; // ISO
@@ -36,13 +38,41 @@ type ReminderRow = {
   ss: { label: string; bg: string; color: string; dot: string };
 };
 
-const REMINDER_KEY = 'sg_service_reminders';
-
-function loadReminders(): ReminderRecord[] {
-  try { return JSON.parse(localStorage.getItem(REMINDER_KEY) ?? '[]'); } catch { return []; }
+function recordFromDto(dto: ReminderDto): ReminderRecord | null {
+  if (!dto.vehicleId) return null;
+  let extra: { kind?: string; serviceTypeId?: string; lastServiceDate?: string; lastServiceOdometer?: number; nextDueOdometerOverride?: number } = {};
+  try { extra = JSON.parse(dto.description ?? ''); } catch { extra = {}; }
+  const serviceTypeId = extra.serviceTypeId ?? SERVICE_TYPES.find((s) => s.label === dto.title)?.id;
+  if (!serviceTypeId) return null;
+  return {
+    id: dto.id,
+    customerId: dto.customerId,
+    vehicleId: dto.vehicleId,
+    serviceTypeId,
+    lastServiceDate: extra.lastServiceDate ?? dto.createdAt,
+    lastServiceOdometer: extra.lastServiceOdometer ?? 0,
+    nextDueDateOverride: dto.dueDate,
+    nextDueOdometerOverride: extra.nextDueOdometerOverride,
+  };
 }
-function saveReminders(r: ReminderRecord[]) {
-  localStorage.setItem(REMINDER_KEY, JSON.stringify(r));
+
+function dtoBody(record: ReminderRecord, customerId: string) {
+  const svc = SERVICE_TYPES.find((s) => s.id === record.serviceTypeId);
+  const due = (record.nextDueDateOverride ?? addDays(record.lastServiceDate, svc?.defaultIntervalDays ?? 90)).slice(0, 10);
+  return {
+    customerId,
+    vehicleId: record.vehicleId,
+    type: 'service_due' as const,
+    dueDate: due,
+    title: svc?.label ?? record.serviceTypeId,
+    description: JSON.stringify({
+      kind: 'service_interval',
+      serviceTypeId: record.serviceTypeId,
+      lastServiceDate: record.lastServiceDate,
+      lastServiceOdometer: record.lastServiceOdometer,
+      nextDueOdometerOverride: record.nextDueOdometerOverride,
+    }),
+  };
 }
 
 function normalizeIndianPhone(raw: string) {
@@ -144,6 +174,8 @@ function AddReminderModal({
 
   const handleSave = () => {
     const record: ReminderRecord = {
+      id: existing?.id,
+      customerId: customer.id,
       vehicleId: vehicle.id,
       serviceTypeId,
       lastServiceDate: lastDate,
@@ -355,7 +387,7 @@ export default function ServiceReminders() {
   const [allJobs, setAllJobs] = useState<JobCardDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [reminders, setReminders] = useState<ReminderRecord[]>(loadReminders);
+  const [reminders, setReminders] = useState<ReminderRecord[]>([]);
   const [modal, setModal] = useState<ModalState>(null);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<FilterStatus>('all');
@@ -364,12 +396,14 @@ export default function ServiceReminders() {
     setLoading(true);
     setError(null);
     try {
-      const [custRes, jobRes] = await Promise.all([
+      const [custRes, jobRes, reminderRes] = await Promise.all([
         customersApi.list('', true),
         jobsApi.list(),
+        remindersApi.list(),
       ]);
       setCustomers(custRes.customers);
       setAllJobs(jobRes.jobs);
+      setReminders(reminderRes.reminders.map(recordFromDto).filter((r): r is ReminderRecord => r !== null));
     } catch {
       setError('Failed to load data');
     } finally {
@@ -459,24 +493,28 @@ export default function ServiceReminders() {
     return rows;
   }, [vehicleRows, search, filterStatus, vehicleStatuses]);
 
-  const handleSaveReminder = (record: ReminderRecord) => {
-    setReminders((prev) => {
-      const filtered = prev.filter(
-        (r) => !(r.vehicleId === record.vehicleId && r.serviceTypeId === record.serviceTypeId)
-      );
-      const next = [...filtered, record];
-      saveReminders(next);
-      return next;
-    });
-    setModal(null);
+  const handleSaveReminder = async (record: ReminderRecord) => {
+    const customerId = record.customerId;
+    if (!customerId) return;
+    try {
+      if (record.id) await remindersApi.remove(record.id);
+      await remindersApi.create(dtoBody(record, customerId));
+      const fresh = await remindersApi.list();
+      setReminders(fresh.reminders.map(recordFromDto).filter((r): r is ReminderRecord => r !== null));
+      setModal(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save the reminder');
+    }
   };
 
-  const handleDeleteReminder = (rem: ReminderRecord) => {
-    setReminders((prev) => {
-      const next = prev.filter((r) => !(r.vehicleId === rem.vehicleId && r.serviceTypeId === rem.serviceTypeId));
-      saveReminders(next);
-      return next;
-    });
+  const handleDeleteReminder = async (rem: ReminderRecord) => {
+    if (!rem.id) return;
+    try {
+      await remindersApi.remove(rem.id);
+      setReminders((prev) => prev.filter((r) => r.id !== rem.id));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not remove the reminder');
+    }
   };
 
   const handleWhatsApp = (rem: ReminderRecord, customer: CustomerWithVehiclesDto, vehicle: Vehicle) => {

@@ -131,6 +131,8 @@ export type JobCardDto = {
   odometerReading: number;
   photos: string[];
   stage: string;
+  intakeMode?: 'walk_in' | 'booking' | string;
+  scheduledAt?: string | null;
   assignedMechanicId?: string;
   assignedMechanicName?: string;
   createdAt: string;
@@ -145,6 +147,8 @@ export type CreateJobBody = {
   assignedMechanicId?: string | null;
   insuranceCompanyId?: string | null;
   photoPaths?: string[];
+  intakeMode?: 'walk_in' | 'booking';
+  scheduledAt?: string | null;
 };
 
 export type UpdateJobBody = {
@@ -411,6 +415,7 @@ export type DashboardActivityDto = {
 export type DashboardDto = {
   stats: {
     todayJobs: number;
+    pending?: number;
     inProgress: number;
     awaitingApproval: number;
     readyForDelivery: number;
@@ -524,6 +529,37 @@ export const recurringContracts = {
   list: () => request<{ contracts: RecurringContractDto[] }>('/recurring-contracts'),
   create: (body: { customerId: string; description: string; amount: number; frequency: 'monthly' | 'quarterly' | 'yearly'; nextDueDate: string }) =>
     request<RecurringContractDto>('/recurring-contracts', { method: 'POST', body }),
+};
+
+export type ReminderDto = {
+  id: string;
+  customerId: string;
+  customerName: string;
+  customerPhone: string;
+  vehicleId?: string | null;
+  vehicleRegistrationNo?: string | null;
+  vehicleLabel?: string | null;
+  type: string;
+  dueDate: string;
+  title: string;
+  description?: string | null;
+  createdAt: string;
+};
+
+export type CreateReminderBody = {
+  customerId: string;
+  vehicleId?: string | null;
+  type?: 'service_due' | 'warranty_expiry' | 'recall' | 'other';
+  dueDate: string;
+  title: string;
+  description?: string | null;
+};
+
+export const reminders = {
+  list: (customerId?: string) =>
+    request<{ reminders: ReminderDto[] }>(`/reminders${customerId ? `?customerId=${encodeURIComponent(customerId)}` : ''}`),
+  create: (body: CreateReminderBody) => request<ReminderDto>('/reminders', { method: 'POST', body }),
+  remove: (id: string) => request<{ ok: boolean }>(`/reminders/${id}`, { method: 'DELETE' }),
 };
 
 export function publicEstimateUrl(estimateId: string): string {

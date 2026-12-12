@@ -114,7 +114,7 @@ export default function SignupGarage() {
         settings: { onboardingCompleted: true },
       });
       setOnboardingCompleted(true);
-      navigate('/app', { replace: true });
+      navigate('/app/subscription', { replace: true });
     } catch (err) {
       setError(
         err instanceof Error
@@ -173,7 +173,7 @@ export default function SignupGarage() {
             <p className="login-subtitle">
               {step === 'signup'
                 ? 'Set up your workspace and start today'
-                : 'Quick setup: add GST and garage details before dashboard'}
+                : 'Add your garage details, then choose a subscription to open the portal'}
             </p>
           </div>
 
@@ -331,12 +331,12 @@ export default function SignupGarage() {
               </div>
               {error && <div className="login-error">{error}</div>}
               <button type="submit" className="login-btn" disabled={loading}>
-                {loading ? 'Saving details…' : 'Save details and continue →'}
+                {loading ? 'Saving details…' : 'Save details and choose a plan →'}
               </button>
               <button
                 type="button"
                 className="login-btn login-btn-secondary"
-                onClick={() => navigate('/app/settings', { replace: true })}
+                onClick={() => navigate('/app/subscription', { replace: true })}
                 disabled={loading}
               >
                 Skip for now

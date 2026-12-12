@@ -20,6 +20,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
 
   const [
     todayJobsCount,
+    pendingCount,
     inProgressCount,
     deliveredCount,
     awaitingApprovalCount,
@@ -30,6 +31,9 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
   ] = await Promise.all([
     prisma.jobCard.count({
       where: { ...baseJobWhere, createdAt: { gte: startOfToday } },
+    }),
+    prisma.jobCard.count({
+      where: { ...baseJobWhere, stage: 'pending' },
     }),
     prisma.jobCard.count({
       where: { ...baseJobWhere, stage: 'work_in_progress' },
@@ -102,15 +106,17 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
   const activities: ActivityItem[] = [];
 
   recentJobs.forEach((j) => {
+    const stageColor = j.stage === 'delivered' ? '#16a34a' : j.stage === 'work_in_progress' ? '#2563eb' : '#d97706';
+    const stageLabel = j.stage === 'delivered' ? 'Delivered' : j.stage === 'work_in_progress' ? 'In progress' : 'Pending';
     activities.push({
       type: 'job_created',
       id: j.id,
       jobCardId: j.id,
-      title: 'Job card created',
-      detail: `${j.jobNumber} · ${j.vehicle.make} ${j.vehicle.model}`,
+      title: `${j.jobNumber} · ${stageLabel}`,
+      detail: `${j.vehicle.registrationNo} · ${j.vehicle.make} ${j.vehicle.model}`,
       createdAt: j.createdAt.toISOString(),
       icon: 'document-text',
-      iconColor: '#3b82f6',
+      iconColor: stageColor,
     });
   });
 
@@ -167,6 +173,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
   res.json({
     stats: {
       todayJobs: todayJobsCount,
+      pending: pendingCount,
       inProgress: inProgressCount,
       awaitingApproval: awaitingApprovalCount,
       readyForDelivery: deliveredCount,

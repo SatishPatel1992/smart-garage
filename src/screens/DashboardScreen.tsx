@@ -26,10 +26,10 @@ type DashboardNav = CompositeNavigationProp<
 type Props = { navigation: DashboardNav };
 
 const STAT_CONFIG = [
-  { label: 'Today Jobs', key: 'todayJobs' as const, icon: 'briefcase-outline' as const, color: '#3b82f6', bg: '#eff6ff' },
-  { label: 'In Progress', key: 'inProgress' as const, icon: 'sync-outline' as const, color: '#f59e0b', bg: '#fffbeb' },
-  { label: 'Awaiting Approval', key: 'awaitingApproval' as const, icon: 'time-outline' as const, color: '#ef4444', bg: '#fef2f2' },
-  { label: 'Ready for Delivery', key: 'readyForDelivery' as const, icon: 'checkmark-done-outline' as const, color: '#22c55e', bg: '#f0fdf4' },
+  { label: 'Pending', key: 'pending' as const, icon: 'time-outline' as const, color: '#d97706', bg: '#fffbeb' },
+  { label: 'In Progress', key: 'inProgress' as const, icon: 'sync-outline' as const, color: '#2563eb', bg: '#eff6ff' },
+  { label: 'Delivered', key: 'readyForDelivery' as const, icon: 'checkmark-done-outline' as const, color: '#16a34a', bg: '#f0fdf4' },
+  { label: 'Today', key: 'todayJobs' as const, icon: 'briefcase-outline' as const, color: '#475569', bg: '#f8fafc' },
 ];
 
 const QUICK_ACTIONS = [
@@ -117,7 +117,7 @@ export default function DashboardScreen({ navigation }: Props) {
     );
   }
 
-  const stats = data?.stats ?? { todayJobs: 0, inProgress: 0, awaitingApproval: 0, readyForDelivery: 0 };
+  const stats = data?.stats ?? { todayJobs: 0, pending: 0, inProgress: 0, awaitingApproval: 0, readyForDelivery: 0 };
   const recentActivity = data?.recentActivity ?? [];
   const attention = data?.attention ?? { awaitingApprovalCount: 0, deliveredNotBilledCount: 0 };
 
@@ -142,7 +142,7 @@ export default function DashboardScreen({ navigation }: Props) {
             <View style={[styles.statIconWrap, { backgroundColor: s.color }]}>
               <Ionicons name={s.icon} size={20} color="#fff" />
             </View>
-            <Text style={styles.statValue}>{stats[s.key]}</Text>
+            <Text style={[styles.statValue, { color: s.color }]}>{s.key === 'pending' ? (stats.pending ?? 0) : stats[s.key]}</Text>
             <Text style={styles.statLabel}>{s.label}</Text>
           </View>
         ))}

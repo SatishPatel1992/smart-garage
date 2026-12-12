@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
+import { rejectIfDelivered } from '../lib/deliveredLock.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
@@ -96,12 +97,15 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
         ...(user.organizationId ? { organizationId: user.organizationId } : {}),
       },
     },
+    include: { jobCard: { select: { stage: true } } },
   });
 
   if (!invoice) {
     res.status(404).json({ error: 'Not found', message: 'Invoice not found.' });
     return;
   }
+
+  if (rejectIfDelivered(res, invoice.jobCard.stage)) return;
 
   const totalAmount = Number(invoice.totalAmount);
   if (amount > totalAmount) {

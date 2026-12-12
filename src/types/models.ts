@@ -56,6 +56,8 @@ export interface JobCard {
   odometerReading: number;
   photos: string[];
   stage: JobStage;
+  intakeMode?: string;
+  scheduledAt?: string | null;
   assignedMechanicId?: string;
   assignedMechanicName?: string;
   createdAt: string;

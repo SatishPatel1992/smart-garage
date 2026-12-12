@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
+import { rejectIfDelivered } from '../lib/deliveredLock.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
@@ -146,6 +147,8 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     res.status(404).json({ error: 'Not found', message: 'Job card not found.' });
     return;
   }
+
+  if (rejectIfDelivered(res, job.stage)) return;
 
   const estimate = await prisma.estimate.findFirst({
     where: {
@@ -490,6 +493,7 @@ router.delete('/:id', async (req: Request, res: Response): Promise<void> => {
     },
     include: {
       _count: { select: { creditNotes: true } },
+      jobCard: { select: { stage: true } },
     },
   });
 
@@ -497,6 +501,8 @@ router.delete('/:id', async (req: Request, res: Response): Promise<void> => {
     res.status(404).json({ error: 'Not found', message: 'Invoice not found.' });
     return;
   }
+
+  if (rejectIfDelivered(res, invoice.jobCard.stage)) return;
 
   if (invoice._count.creditNotes > 0) {
     res.status(400).json({ error: 'Bad request', message: 'Cannot delete invoice that has credit notes.' });

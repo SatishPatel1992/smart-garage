@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { auth as apiAuth, setAccessToken, getAccessToken, me as meApi } from '../api/client';
+import { auth as apiAuth, setAccessToken, getAccessToken, me as meApi, subscriptions as subscriptionsApi } from '../api/client';
+import type { SubscriptionAccessDto } from '../api/client';
 
 type User = { id: string; email: string; name: string | null; role: string | null };
 
@@ -8,6 +9,8 @@ type AuthState = {
   accessToken: string | null;
   refreshToken: string | null;
   isLoading: boolean;
+  subscription: SubscriptionAccessDto | null;
+  subscriptionLoading: boolean;
 };
 
 type AuthContextValue = AuthState & {
@@ -20,6 +23,7 @@ type AuthContextValue = AuthState & {
     password: string;
   }) => Promise<void>;
   logout: () => void;
+  refreshSubscription: () => Promise<SubscriptionAccessDto | null>;
   isAuthenticated: boolean;
 };
 
@@ -31,6 +35,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     accessToken: getAccessToken(),
     refreshToken: null,
     isLoading: true,
+    subscription: null,
+    subscriptionLoading: true,
   });
 
   useEffect(() => {
@@ -40,18 +46,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     setAccessToken(token);
-    meApi.get().then(
-      (res) => {
+    Promise.all([meApi.get(), subscriptionsApi.current()]).then(
+      ([res, subscription]) => {
         setState({
           user: res.user,
           accessToken: token,
           refreshToken: null,
           isLoading: false,
+          subscription,
+          subscriptionLoading: false,
         });
       },
       () => {
         setAccessToken(null);
-        setState({ user: null, accessToken: null, refreshToken: null, isLoading: false });
+        setState({
+          user: null,
+          accessToken: null,
+          refreshToken: null,
+          isLoading: false,
+          subscription: null,
+          subscriptionLoading: false,
+        });
       }
     );
   }, []);
@@ -61,11 +76,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await apiAuth.login(email.trim(), password);
       setAccessToken(res.accessToken);
+      const subscription = await subscriptionsApi.current();
       setState({
         user: res.user,
         accessToken: res.accessToken,
         refreshToken: res.refreshToken,
         isLoading: false,
+        subscription,
+        subscriptionLoading: false,
       });
     } finally {
       setState((s) => ({ ...s, isLoading: false }));
@@ -89,15 +107,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         password: body.password,
       });
       setAccessToken(res.accessToken);
+      const subscription = await subscriptionsApi.current();
       setState({
         user: res.user,
         accessToken: res.accessToken,
         refreshToken: res.refreshToken,
         isLoading: false,
+        subscription,
+        subscriptionLoading: false,
       });
     } finally {
       setState((s) => ({ ...s, isLoading: false }));
     }
+  }, []);
+
+  const refreshSubscription = useCallback(async () => {
+    const subscription = await subscriptionsApi.current();
+    setState((s) => ({ ...s, subscription, subscriptionLoading: false }));
+    return subscription;
   }, []);
 
   const logout = useCallback(() => {
@@ -107,6 +134,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       accessToken: null,
       refreshToken: null,
       isLoading: false,
+      subscription: null,
+      subscriptionLoading: false,
     });
   }, []);
 
@@ -115,6 +144,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     login,
     registerGarage,
     logout,
+    refreshSubscription,
     isAuthenticated: !!state.accessToken,
   };
 

@@ -116,7 +116,7 @@ export default function Billing() {
         </div>
 
         {/* Invoice list */}
-        <div className="card">
+        <div className="card list-card">
           <div className="card-header">
             <div className="card-title">Invoice List</div>
             <Link to="/credit-notes" className="btn btn-sm" style={{ background: '#7c3aed', color: '#fff' }}>

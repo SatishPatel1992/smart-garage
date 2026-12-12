@@ -1,20 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { jobs as jobsApi } from '../../api/client';
 import type { JobCardDto } from '../../api/client';
 
 type JobStage = 'pending' | 'work_in_progress' | 'delivered';
 
-const STAGES: { key: JobStage; label: string }[] = [
-  { key: 'pending', label: 'Pending' },
-  { key: 'work_in_progress', label: 'In Progress' },
-  { key: 'delivered', label: 'Delivered' },
+const STAGES: { key: JobStage; label: string; tab: string; row: string }[] = [
+  { key: 'pending', label: 'Pending', tab: 'filter-tab-pending', row: 'job-row-pending' },
+  { key: 'work_in_progress', label: 'In Progress', tab: 'filter-tab-progress', row: 'job-row-progress' },
+  { key: 'delivered', label: 'Delivered', tab: 'filter-tab-delivered', row: 'job-row-delivered' },
 ];
 
-function stageBadge(stage: string): string {
-  if (stage === 'pending') return 'badge-pending';
-  if (stage === 'work_in_progress') return 'badge-progress';
-  return 'badge-delivered';
+function stageMeta(stage: string) {
+  return STAGES.find((s) => s.key === stage) ?? STAGES[0];
 }
 function stageLabel(stage: string): string {
   if (stage === 'work_in_progress') return 'In Progress';
@@ -26,7 +24,16 @@ export default function JobList() {
   const [jobs, setJobs] = useState<JobCardDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<JobStage | 'all'>('all');
+  const [params, setParams] = useSearchParams();
+  const stageParam = params.get('stage');
+  const filter: JobStage | 'all' =
+    stageParam === 'pending' || stageParam === 'work_in_progress' || stageParam === 'delivered'
+      ? stageParam
+      : 'all';
+  const setFilter = (next: JobStage | 'all') => {
+    if (next === 'all') setParams({});
+    else setParams({ stage: next });
+  };
 
   const fetchJobs = useCallback(async () => {
     setLoading(true); setError(null);
@@ -52,7 +59,7 @@ export default function JobList() {
             <p className="page-subtitle">Track and manage all workshop jobs</p>
           </div>
           <div className="page-header-actions">
-            <Link to="/jobs/new" className="btn btn-primary">+ Create Job</Link>
+            <Link to="/jobs/new" className="btn btn-primary btn-create">Create job</Link>
           </div>
         </div>
       </div>
@@ -68,16 +75,14 @@ export default function JobList() {
           </div>
         )}
 
-        <div className="card">
-          <div className="card-header" style={{ marginBottom: 16 }}>
-            <div>
-              <div className="card-title">All Jobs</div>
-              <div className="card-subtitle">{filtered.length} job{filtered.length !== 1 ? 's' : ''}</div>
-            </div>
+        <div className="card list-card">
+          <div className="list-toolbar">
+            <div className="list-count">{filtered.length} <span>{filtered.length === 1 ? 'job' : 'jobs'}</span></div>
             <div className="filter-tabs">
               <button type="button" className={`filter-tab ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>All ({jobs.length})</button>
               {STAGES.map((s) => (
-                <button key={s.key} type="button" className={`filter-tab ${filter === s.key ? 'active' : ''}`} onClick={() => setFilter(s.key)}>
+                <button key={s.key} type="button" className={`filter-tab ${s.tab} ${filter === s.key ? 'active' : ''}`} onClick={() => setFilter(s.key)}>
+                  <span className={`status-dot ${s.row}`} />
                   {s.label} ({jobs.filter(j => j.stage === s.key).length})
                 </button>
               ))}
@@ -107,7 +112,7 @@ export default function JobList() {
                   </td></tr>
                 ) : (
                   filtered.map((j) => (
-                    <tr key={j.id}>
+                    <tr key={j.id} className={`job-row ${stageMeta(j.stage).row}`}>
                       <td><span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: '0.875rem' }}>{j.jobNumber}</span></td>
                       <td style={{ fontWeight: 500 }}>{j.customer.name}</td>
                       <td>
@@ -115,7 +120,7 @@ export default function JobList() {
                         <span style={{ color: 'var(--text-muted)', marginLeft: 6 }}>{j.vehicle.make} {j.vehicle.model}</span>
                       </td>
                       <td style={{ color: 'var(--text-secondary)' }}>{j.odometerReading.toLocaleString()} km</td>
-                      <td><span className={`badge ${stageBadge(j.stage)}`}>{stageLabel(j.stage)}</span></td>
+                      <td><span className={`badge ${j.stage === 'work_in_progress' ? 'badge-progress' : j.stage === 'delivered' ? 'badge-delivered' : 'badge-pending'}`}>{stageLabel(j.stage)}</span></td>
                       <td>
                         <Link to={`/jobs/${j.id}`} className="btn btn-sm btn-secondary">View →</Link>
                       </td>

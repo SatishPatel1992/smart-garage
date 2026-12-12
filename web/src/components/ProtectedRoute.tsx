@@ -11,10 +11,11 @@ export default function ProtectedRoute({
   children: ReactNode;
   section?: AppSection;
 }) {
-  const { isAuthenticated, isLoading, user } = useAuth();
+  const { isAuthenticated, isLoading, user, subscription, subscriptionLoading } = useAuth();
   const location = useLocation();
+  const onSubscriptionPage = location.pathname.startsWith('/app/subscription');
 
-  if (isLoading) {
+  if (isLoading || (isAuthenticated && subscriptionLoading)) {
     return (
       <div className="loading" style={{ minHeight: '60vh' }}>
         <div className="spinner" />
@@ -25,6 +26,10 @@ export default function ProtectedRoute({
 
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (!onSubscriptionPage && subscription?.active !== true) {
+    return <Navigate to="/app/subscription" replace />;
   }
 
   if (section && !canAccess(user?.role, section)) {

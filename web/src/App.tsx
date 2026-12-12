@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -25,8 +25,9 @@ import ServiceReminders from './pages/ServiceReminders';
 import VehicleMakes from './pages/VehicleMakes';
 import PublicEstimate from './pages/PublicEstimate';
 import SignupGarage from './pages/SignupGarage';
+import Subscription from './pages/Subscription';
 import Landing from './pages/Landing';
-import { me as meApi } from './api/client';
+import { me as meApi, subscriptions as subscriptionsApi } from './api/client';
 import { getOnboardingCompleted, setOnboardingCompleted } from './utils/onboardingStatus';
 
 /** Static hosts (Render, Vercel, etc.) do not run the Vite /api proxy; without VITE_API_URL, fetch hits the wrong origin and often returns 200 with an empty body. */
@@ -57,6 +58,11 @@ function MissingApiUrlConfig() {
   );
 }
 
+function RedirectKeepSearch({ to }: { to: string }) {
+  const { search, hash } = useLocation();
+  return <Navigate to={`${to}${search}${hash}`} replace />;
+}
+
 export default function App() {
   const apiUrl = import.meta.env.VITE_API_URL;
   if (import.meta.env.PROD && (!apiUrl || !String(apiUrl).trim())) {
@@ -78,6 +84,7 @@ export default function App() {
         }
       >
         <Route index element={<HomeRedirect />} />
+        <Route path="subscription" element={<ProtectedRoute><Subscription /></ProtectedRoute>} />
         <Route path="dashboard" element={<ProtectedRoute section="dashboard"><Dashboard /></ProtectedRoute>} />
         <Route path="jobs" element={<ProtectedRoute section="jobs"><JobList /></ProtectedRoute>} />
         <Route path="jobs/new" element={<ProtectedRoute section="jobs"><CreateJob /></ProtectedRoute>} />
@@ -99,7 +106,7 @@ export default function App() {
         <Route path="users" element={<ProtectedRoute section="users"><Users /></ProtectedRoute>} />
         <Route path="vehicle-makes" element={<ProtectedRoute section="vehicleMakes"><VehicleMakes /></ProtectedRoute>} />
       </Route>
-      <Route path="/jobs" element={<Navigate to="/app/jobs" replace />} />
+      <Route path="/jobs" element={<RedirectKeepSearch to="/app/jobs" />} />
       <Route path="/jobs/new" element={<Navigate to="/app/jobs/new" replace />} />
       <Route path="/billing" element={<Navigate to="/app/billing" replace />} />
       <Route path="/customers" element={<Navigate to="/app/customers" replace />} />
@@ -123,7 +130,7 @@ export default function App() {
 
 function HomeRedirect() {
   const [loading, setLoading] = useState(true);
-  const [target, setTarget] = useState<'dashboard' | 'settings'>('dashboard');
+  const [target, setTarget] = useState<'dashboard' | 'settings' | 'subscription'>('dashboard');
 
   useEffect(() => {
     if (getOnboardingCompleted()) {
@@ -134,13 +141,13 @@ function HomeRedirect() {
 
     let cancelled = false;
     setLoading(true);
-    meApi
-      .get()
-      .then((res) => {
+    Promise.all([meApi.get(), subscriptionsApi.current()])
+      .then(([res, access]) => {
         if (cancelled) return;
         const onboardingDone = res.organization?.settings?.onboardingCompleted === true;
         setOnboardingCompleted(onboardingDone);
-        setTarget(onboardingDone ? 'dashboard' : 'settings');
+        if (!access.active) setTarget('subscription');
+        else setTarget(onboardingDone ? 'dashboard' : 'settings');
       })
       .catch(() => {
         if (cancelled) return;
@@ -164,6 +171,9 @@ function HomeRedirect() {
     );
   }
 
+  if (target === 'subscription') {
+    return <Navigate to="/app/subscription" replace />;
+  }
   if (target === 'settings') {
     return <Navigate to="/app/settings" replace />;
   }

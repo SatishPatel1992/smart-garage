@@ -19,6 +19,10 @@ import purchaseOrderRoutes from './routes/purchaseOrders.js';
 import vehicleMakeRoutes from './routes/vehicleMakes.js';
 import stockMovementRoutes from './routes/stockMovements.js';
 import recurringContractRoutes from './routes/recurringContracts.js';
+import reminderRoutes from './routes/reminders.js';
+import subscriptionRoutes from './routes/subscriptions.js';
+import { requireAuth } from './middleware/auth.js';
+import { isSubscriptionExempt, requireActiveSubscription } from './middleware/subscription.js';
 
 const app = express();
 const PORT = process.env.PORT ?? 3000;
@@ -43,6 +47,16 @@ app.use(
 );
 app.use(express.json());
 
+app.use((req, res, next) => {
+  if (isSubscriptionExempt(req.path)) {
+    next();
+    return;
+  }
+  void requireAuth(req, res, () => {
+    void requireActiveSubscription(req, res, next);
+  });
+});
+
 app.use('/auth', authRoutes);
 app.use('/me', meRoutes);
 app.use('/customers', customerRoutes);
@@ -61,6 +75,8 @@ app.use('/purchase-orders', purchaseOrderRoutes);
 app.use('/vehicle-makes', vehicleMakeRoutes);
 app.use('/stock-movements', stockMovementRoutes);
 app.use('/recurring-contracts', recurringContractRoutes);
+app.use('/reminders', reminderRoutes);
+app.use('/subscriptions', subscriptionRoutes);
 
 app.get('/health', (_req, res) => {
   res.json({ ok: true });

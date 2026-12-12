@@ -31,12 +31,12 @@ export default function CustomerList() {
             <p className="page-subtitle">Manage your customer base and vehicles</p>
           </div>
           <div className="page-header-actions">
-            <Link to="/customers/new" className="btn btn-primary">+ Add Customer</Link>
+            <Link to="/customers/new" className="btn btn-primary btn-create">Add customer</Link>
           </div>
         </div>
       </div>
       <div className="page-content">
-        <div className="card">
+        <div className="card list-card">
           <div className="card-header">
             <div>
               <div className="card-title">Customer List</div>

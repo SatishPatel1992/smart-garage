@@ -16,6 +16,7 @@ import ReportsScreen from '../screens/reports/ReportsScreen';
 import CustomersScreen from '../screens/customers/CustomersScreen';
 import CustomerProfileScreen from '../screens/customers/CustomerProfileScreen';
 import VehicleHistoryScreen from '../screens/customers/VehicleHistoryScreen';
+import ServiceRemindersScreen from '../screens/customers/ServiceRemindersScreen';
 import SettingsScreen from '../screens/settings/SettingsScreen';
 import UsersScreen from '../screens/settings/UsersScreen';
 import CreateUserScreen from '../screens/settings/CreateUserScreen';
@@ -40,6 +41,7 @@ export type MoreStackParamList = {
   Payments: undefined;
   Reports: undefined;
   Customers: undefined;
+  ServiceReminders: undefined;
   CustomerProfile: { customerId: string };
   VehicleHistory: { vehicleId: string };
 };
@@ -74,6 +76,7 @@ export default function MoreStack() {
       <Stack.Screen name="Payments" component={PaymentsScreen} options={{ title: 'Payments' }} />
       <Stack.Screen name="Reports" component={ReportsScreen} options={{ title: 'Reports' }} />
       <Stack.Screen name="Customers" component={CustomersScreen} options={{ title: 'Customers' }} />
+      <Stack.Screen name="ServiceReminders" component={ServiceRemindersScreen} options={{ title: 'Service reminders' }} />
       <Stack.Screen name="CustomerProfile" component={CustomerProfileScreen} options={{ title: 'Customer profile' }} />
       <Stack.Screen name="VehicleHistory" component={VehicleHistoryScreen} options={{ title: 'Vehicle history' }} />
     </Stack.Navigator>

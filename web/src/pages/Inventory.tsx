@@ -302,8 +302,8 @@ export default function Inventory() {
             <p className="page-subtitle">Parts catalogue, service items and pricing</p>
           </div>
           <div className="page-header-actions">
-            <button type="button" className="btn btn-secondary" onClick={() => { setAddType('labour'); setShowAdd(true); }}>+ Labour Item</button>
-            <button type="button" className="btn btn-primary" onClick={() => { setAddType('part'); setShowAdd(true); }}>+ Add Part</button>
+            <button type="button" className="btn btn-secondary btn-create" onClick={() => { setAddType('labour'); setShowAdd(true); }}>Labour item</button>
+            <button type="button" className="btn btn-primary btn-create" onClick={() => { setAddType('part'); setShowAdd(true); }}>Add part</button>
           </div>
         </div>
       </div>
@@ -376,9 +376,8 @@ export default function Inventory() {
 
           {/* ── Main panel ── */}
           <div>
-            <div className="card" style={{ marginBottom: 0 }}>
-              {/* Toolbar */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
+            <div className="card list-card" style={{ marginBottom: 0 }}>
+              <div className="list-toolbar">
                 {/* Search */}
                 <div className="search-wrap" style={{ flex: '1 1 200px', maxWidth: 320 }}>
                   <span className="search-icon">🔍</span>

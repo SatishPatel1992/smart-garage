@@ -53,7 +53,7 @@ function StageChip({
 }) {
   return (
     <TouchableOpacity
-      style={[styles.chip, selected && styles.chipSelected]}
+      style={[styles.chip, selected && { backgroundColor: STAGE_COLOR[stage].accent }]}
       onPress={onPress}
       activeOpacity={0.7}
     >
@@ -62,11 +62,11 @@ function StageChip({
   );
 }
 
-function getStageBg(stage: JobStage): string {
-  if (stage === 'pending') return '#fef3c7';
-  if (stage === 'work_in_progress') return '#dbeafe';
-  return '#dcfce7';
-}
+const STAGE_COLOR: Record<JobStage, { bg: string; text: string; accent: string; card: string }> = {
+  pending: { bg: '#fef3c7', text: '#92400e', accent: '#d97706', card: '#fffbeb' },
+  work_in_progress: { bg: '#dbeafe', text: '#1e40af', accent: '#2563eb', card: '#eff6ff' },
+  delivered: { bg: '#dcfce7', text: '#166534', accent: '#16a34a', card: '#f0fdf4' },
+};
 
 function JobListItem({
   item,
@@ -83,11 +83,15 @@ function JobListItem({
         : 'Pending';
 
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.7}>
+    <TouchableOpacity
+      style={[styles.card, { backgroundColor: STAGE_COLOR[item.stage].card, borderLeftColor: STAGE_COLOR[item.stage].accent }]}
+      onPress={onPress}
+      activeOpacity={0.7}
+    >
       <View style={styles.cardRow}>
         <Text style={styles.jobNumber}>{item.jobNumber}</Text>
-        <View style={[styles.badge, { backgroundColor: getStageBg(item.stage) }]}>
-          <Text style={styles.badgeText}>{stageLabel}</Text>
+        <View style={[styles.badge, { backgroundColor: STAGE_COLOR[item.stage].bg }]}>
+          <Text style={[styles.badgeText, { color: STAGE_COLOR[item.stage].text }]}>{stageLabel}</Text>
         </View>
       </View>
       <Text style={styles.vehicle}>
@@ -223,6 +227,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: '#fff',
     borderRadius: 12,
+    borderLeftWidth: 4,
     padding: 16,
     marginBottom: 12,
     shadowColor: '#000',

@@ -59,7 +59,8 @@ const accountNav: Array<{ to: string; end: boolean; label: string; icon: string;
 ];
 
 export default function Layout() {
-  const { user, logout } = useAuth();
+  const { user, logout, subscription, subscriptionLoading } = useAuth();
+  const portalLocked = !subscriptionLoading && subscription?.active !== true;
   const navigate = useNavigate();
   const visibleMainNav = mainNav.filter((item) => canAccess(user?.role, item.section));
   const visibleAdminNav = adminNav.filter((item) => canAccess(user?.role, item.section));
@@ -78,7 +79,7 @@ export default function Layout() {
       <aside className="sidebar">
         {/* Brand */}
         <div className="sidebar-brand">
-          <a href="/app/dashboard">
+          <a href={portalLocked ? '/app/subscription' : '/app/dashboard'}>
             <div className="sidebar-brand-icon">🔧</div>
             <div className="sidebar-brand-text">
               <span className="sidebar-brand-name">Smart Garage</span>
@@ -89,6 +90,16 @@ export default function Layout() {
 
         {/* Main nav */}
         <nav className="sidebar-nav">
+          {portalLocked ? (
+            <>
+              <span className="sidebar-section-label">Access</span>
+              <NavLink to="/app/subscription" className={({ isActive }) => (isActive ? 'active' : '')}>
+                <NavIcon name="payments" />
+                Subscription
+              </NavLink>
+            </>
+          ) : (
+          <>
           <span className="sidebar-section-label">Main</span>
           {visibleMainNav.map((item) => (
             <NavLink
@@ -122,6 +133,10 @@ export default function Layout() {
           {visibleAccountNav.length > 0 && (
             <>
               <span className="sidebar-section-label" style={{ marginTop: 8 }}>Account</span>
+              <NavLink to="/app/subscription" className={({ isActive }) => (isActive ? 'active' : '')}>
+                <NavIcon name="payments" />
+                Subscription
+              </NavLink>
               {visibleAccountNav.map((item) => (
                 <NavLink
                   key={item.to}
@@ -134,6 +149,8 @@ export default function Layout() {
                 </NavLink>
               ))}
             </>
+          )}
+          </>
           )}
         </nav>
 

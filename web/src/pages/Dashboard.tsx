@@ -18,11 +18,10 @@ function formatTimeAgo(iso: string): string {
   return d.toLocaleDateString();
 }
 
-const STAT_CONFIG = [
-  { label: "Today's Jobs", key: 'todayJobs' as const, icon: '📋', colorClass: 'blue', valueColor: '#1d4ed8' },
-  { label: 'In Progress', key: 'inProgress' as const, icon: '🔧', colorClass: 'amber', valueColor: '#b45309' },
-  { label: 'Awaiting Approval', key: 'awaitingApproval' as const, icon: '⏳', colorClass: 'red', valueColor: '#b91c1c' },
-  { label: 'Ready for Delivery', key: 'readyForDelivery' as const, icon: '✅', colorClass: 'green', valueColor: '#15803d' },
+const STATUS_CARDS = [
+  { label: 'Pending', key: 'pending' as const, to: '/jobs?stage=pending', tone: 'pending', hint: 'Waiting to start', icon: '⏳' },
+  { label: 'In Progress', key: 'inProgress' as const, to: '/jobs?stage=work_in_progress', tone: 'progress', hint: 'On the workshop floor', icon: '🔧' },
+  { label: 'Delivered', key: 'readyForDelivery' as const, to: '/jobs?stage=delivered', tone: 'delivered', hint: 'Handed back to the customer', icon: '✅' },
 ];
 
 export default function Dashboard() {
@@ -65,11 +64,12 @@ export default function Dashboard() {
     );
   }
 
-  const stats = data?.stats ?? { todayJobs: 0, inProgress: 0, awaitingApproval: 0, readyForDelivery: 0 };
+  const stats = data?.stats ?? { todayJobs: 0, pending: 0, inProgress: 0, awaitingApproval: 0, readyForDelivery: 0 };
+  const pendingCount = stats.pending ?? 0;
   const recentActivity = data?.recentActivity ?? [];
   const attention = data?.attention ?? { awaitingApprovalCount: 0, deliveredNotBilledCount: 0 };
   const hasAttention = attention.awaitingApprovalCount > 0 || attention.deliveredNotBilledCount > 0;
-  const pipelineTotal = Math.max(stats.todayJobs, stats.inProgress + stats.awaitingApproval + stats.readyForDelivery);
+  const pipelineTotal = pendingCount + stats.inProgress + stats.readyForDelivery;
   const deliveryRate = pipelineTotal > 0 ? Math.round((stats.readyForDelivery / pipelineTotal) * 100) : 0;
   const approvalBacklogRate = pipelineTotal > 0 ? Math.round((stats.awaitingApproval / pipelineTotal) * 100) : 0;
   const healthScore = Math.max(0, Math.min(100, 100 - approvalBacklogRate - (attention.deliveredNotBilledCount * 8)));
@@ -110,8 +110,8 @@ export default function Dashboard() {
             <Link to="/reports" className="btn btn-secondary">
               View Reports
             </Link>
-            <Link to="/jobs/new" className="btn btn-primary">
-              + New Job
+            <Link to="/jobs/new" className="btn btn-primary btn-create">
+              New job
             </Link>
           </div>
         </div>
@@ -132,17 +132,28 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Stat cards */}
-        <div className="stat-grid">
-          {STAT_CONFIG.map((s) => (
-            <div key={s.key} className="stat-card">
-              <div className="stat-card-top">
-                <div className={`stat-card-icon ${s.colorClass}`}>{s.icon}</div>
-              </div>
-              <div className="stat-card-value" style={{ color: s.valueColor }}>{stats[s.key]}</div>
-              <div className="stat-card-label">{s.label}</div>
+        <div className="status-board">
+          {STATUS_CARDS.map((s) => {
+            const value = s.key === 'pending' ? pendingCount : stats[s.key];
+            return (
+              <Link key={s.key} to={s.to} className={`status-board-card ${s.tone}`}>
+                <div className="status-board-top">
+                  <span className="status-board-icon">{s.icon}</span>
+                  <span className="status-board-label">{s.label}</span>
+                </div>
+                <div className="status-board-value">{value}</div>
+                <div className="status-board-hint">{s.hint}</div>
+              </Link>
+            );
+          })}
+          <div className="status-board-card today">
+            <div className="status-board-top">
+              <span className="status-board-icon">📋</span>
+              <span className="status-board-label">Today</span>
             </div>
-          ))}
+            <div className="status-board-value">{stats.todayJobs}</div>
+            <div className="status-board-hint">Job cards opened today</div>
+          </div>
         </div>
 
         <div className="dashboard-highlights-grid">
@@ -184,9 +195,9 @@ export default function Dashboard() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {[
+                { label: 'Pending', value: pendingCount, color: '#d97706' },
                 { label: 'In Progress', value: stats.inProgress, color: '#2563eb' },
-                { label: 'Awaiting Approval', value: stats.awaitingApproval, color: '#f59e0b' },
-                { label: 'Ready for Delivery', value: stats.readyForDelivery, color: '#16a34a' },
+                { label: 'Delivered', value: stats.readyForDelivery, color: '#16a34a' },
               ].map((row) => {
                 const pct = pipelineTotal > 0 ? Math.round((row.value / pipelineTotal) * 100) : 0;
                 return (
@@ -278,7 +289,7 @@ export default function Dashboard() {
               <ul className="activity-list">
                 {recentActivity.map((r) => (
                   <li key={`${r.type}-${r.id}`} className="activity-item">
-                    <div className="activity-dot" />
+                    <div className="activity-dot" style={{ background: r.iconColor }} />
                     <div className="activity-body">
                       {r.jobCardId ? (
                         <Link to={`/jobs/${r.jobCardId}`} style={{ color: 'inherit', textDecoration: 'none' }}>

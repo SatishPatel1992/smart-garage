@@ -188,7 +188,7 @@ export default function CustomerProfile() {
             </div>
           </div>
           <div className="page-header-actions">
-            <Link to="/jobs/new" className="btn btn-primary">+ New Job</Link>
+            <Link to="/jobs/new" className="btn btn-primary btn-create">New job</Link>
           </div>
         </div>
       </div>
@@ -361,7 +361,7 @@ export default function CustomerProfile() {
             {/* ── JOBS ── */}
             {activeTab === 'jobs' && (
               jobs.length === 0 ? (
-                <EmptyTab icon="🔧" title="No jobs yet" desc="This customer has no job cards." action={<Link to="/jobs/new" className="btn btn-primary">+ Create Job</Link>} />
+                <EmptyTab icon="🔧" title="No jobs yet" desc="This customer has no job cards." action={<Link to="/jobs/new" className="btn btn-primary btn-create">Create job</Link>} />
               ) : (
                 <div className="table-wrap">
                   <table>

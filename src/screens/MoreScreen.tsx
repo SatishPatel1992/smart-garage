@@ -10,12 +10,13 @@ type MoreNav = NativeStackNavigationProp<MoreStackParamList, 'MoreMenu'>;
 
 type Props = { navigation: MoreNav };
 
-type MenuKey = 'Profile' | 'Settings' | 'Customers' | 'Estimates' | 'Inventory' | 'Payments' | 'Reports' | 'Users';
+type MenuKey = 'Profile' | 'Settings' | 'Customers' | 'ServiceReminders' | 'Estimates' | 'Inventory' | 'Payments' | 'Reports' | 'Users';
 
 const MENU_ITEMS: { key: MenuKey; label: string; icon: string; fr: string; adminOnly?: boolean }[] = [
   { key: 'Profile', label: 'Profile', icon: 'person-outline', fr: 'Account and log out' },
   { key: 'Settings', label: 'Settings', icon: 'settings-outline', fr: 'Organization, tax, estimates, inventory' },
-  { key: 'Customers', label: 'Customers & CRM', icon: 'people-outline', fr: 'Customer list, profile, reminders' },
+  { key: 'Customers', label: 'Customers & CRM', icon: 'people-outline', fr: 'Customer list and vehicle history' },
+  { key: 'ServiceReminders', label: 'Service reminders', icon: 'notifications-outline', fr: 'Oil, service and other due dates' },
   { key: 'Estimates', label: 'Estimates & Approval', icon: 'document-text-outline', fr: 'FR-040–043' },
   { key: 'Inventory', label: 'Inventory', icon: 'cube-outline', fr: 'FR-050–053' },
   { key: 'Payments', label: 'Payments', icon: 'card-outline', fr: 'FR-070–072' },

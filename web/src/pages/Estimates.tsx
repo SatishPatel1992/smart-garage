@@ -115,7 +115,7 @@ export default function Estimates() {
             <p className="page-subtitle">All job estimates — discover, track and navigate</p>
           </div>
           <div className="page-header-actions">
-            <Link to="/jobs/new" className="btn btn-primary">+ New Job</Link>
+            <Link to="/jobs/new" className="btn btn-primary btn-create">New job</Link>
           </div>
         </div>
       </div>
@@ -138,8 +138,8 @@ export default function Estimates() {
           </div>
         )}
 
-        <div className="card">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
+        <div className="card list-card">
+          <div className="list-toolbar">
             <div className="filter-tabs">
               {STATUS_FILTERS.map((f) => (
                 <button

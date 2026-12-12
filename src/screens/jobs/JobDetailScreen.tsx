@@ -82,6 +82,8 @@ function mapDtoToJobCard(d: JobCardDto): JobCard {
     odometerReading: d.odometerReading,
     photos: d.photos ?? [],
     stage: d.stage as JobCard['stage'],
+    intakeMode: d.intakeMode,
+    scheduledAt: d.scheduledAt,
     assignedMechanicId: d.assignedMechanicId,
     assignedMechanicName: d.assignedMechanicName,
     createdAt: d.createdAt,
@@ -305,6 +307,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   }
 
   const currentStageIndex = STAGE_ORDER.indexOf(job.stage);
+  const delivered = job.stage === 'delivered';
   const estimateExpired = jobEstimate?.validUntil ? new Date(jobEstimate.validUntil) < new Date() : false;
   const gstEnabled = settings.isGstEnabled();
   const taxRates = gstEnabled ? settings.getTaxRates() : [0];
@@ -776,6 +779,9 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
     >
       <View style={styles.card}>
         <Text style={styles.jobNumber}>{job.jobNumber}</Text>
+        {job.intakeMode === 'booking' && job.scheduledAt ? (
+          <Text style={styles.hint}>Booked for {new Date(job.scheduledAt).toLocaleString()}</Text>
+        ) : null}
         <View style={styles.stageRow}>
           {STAGE_ORDER.map((stage, index) => {
             const isActive = index <= currentStageIndex;
@@ -808,6 +814,9 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
             </Text>
           </TouchableOpacity>
         )}
+        {delivered ? (
+          <Text style={styles.hint}>This job is delivered. Nothing else can be changed.</Text>
+        ) : null}
       </View>
 
       <View style={styles.card}>
@@ -837,12 +846,14 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
       <View style={styles.card}>
         <View style={styles.cardTitleRow}>
           <Text style={styles.cardTitle}>Photos (FR-023)</Text>
-          <TouchableOpacity onPress={addPhoto}>
-            <Ionicons name="add-circle-outline" size={24} color="#3b82f6" />
-          </TouchableOpacity>
+          {!delivered ? (
+            <TouchableOpacity onPress={addPhoto}>
+              <Ionicons name="add-circle-outline" size={24} color="#3b82f6" />
+            </TouchableOpacity>
+          ) : null}
         </View>
         {job.photos.length === 0 ? (
-          <TouchableOpacity style={styles.photoPlaceholder} onPress={addPhoto}>
+          <TouchableOpacity style={styles.photoPlaceholder} onPress={addPhoto} disabled={delivered}>
             <Ionicons name="images-outline" size={40} color="#94a3b8" />
             <Text style={styles.photoPlaceholderText}>Add photos</Text>
           </TouchableOpacity>
@@ -857,10 +868,10 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Mechanic assignment (FR-030)</Text>
-        {assignedMechanicName ? (
+        {assignedMechanicName || delivered ? (
           <View style={styles.assignedRow}>
             <Ionicons name="person" size={20} color="#22c55e" />
-            <Text style={styles.assignedName}>{assignedMechanicName}</Text>
+            <Text style={styles.assignedName}>{assignedMechanicName ?? 'Not assigned'}</Text>
           </View>
         ) : (
           <>
@@ -881,8 +892,14 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
       {/* Estimate items – last section */}
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Add parts & labour</Text>
-        <Text style={styles.hint}>Select insurance (if any), then search and add items.</Text>
+        <Text style={styles.hint}>
+          {delivered
+            ? 'This job is delivered. Parts, labour, and the estimate are locked.'
+            : 'Select insurance (if any), then search and add items.'}
+        </Text>
 
+        {!delivered ? (
+        <>
         <Text style={styles.insuranceLabel}>Insurance company</Text>
         <TouchableOpacity
           style={styles.insuranceDropdownTrigger}
@@ -1009,6 +1026,8 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
           <Ionicons name="add-circle-outline" size={20} color="#3b82f6" />
           <Text style={styles.addNewItemBtnText}>Add new part or labour (catalogue)</Text>
         </TouchableOpacity>
+        </>
+        ) : null}
 
         <Modal
           visible={showCreateItemModal}
@@ -1094,15 +1113,18 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
               <View key={line.id} style={styles.estimateLineCard}>
                 <View style={styles.estimateLineRow1}>
                   <Text style={styles.estimateLineName} numberOfLines={1}>{line.description}</Text>
-                  <TouchableOpacity onPress={() => removeEstimateLine(line.id)} hitSlop={8}>
-                    <Ionicons name="trash-outline" size={20} color="#ef4444" />
-                  </TouchableOpacity>
+                  {!delivered ? (
+                    <TouchableOpacity onPress={() => removeEstimateLine(line.id)} hitSlop={8}>
+                      <Ionicons name="trash-outline" size={20} color="#ef4444" />
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
                 <View style={styles.estimateLineRow2}>
                   <View style={styles.estimateLineField}>
                     <Text style={styles.estimateLineLabel}>Qty</Text>
                     <TextInput
                       style={styles.estimateLineInput}
+                      editable={!delivered}
                       value={String(line.quantity)}
                       onChangeText={(t) => {
                         const n = parseInt(t, 10);
@@ -1115,6 +1137,7 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
                     <Text style={styles.estimateLineLabel}>Unit price (₹)</Text>
                     <TextInput
                       style={styles.estimateLineInput}
+                      editable={!delivered}
                       value={String(line.unitPrice)}
                       onChangeText={(t) => {
                         const n = parseFloat(t);
@@ -1131,6 +1154,7 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
                       <View style={styles.payableInputRow}>
                         <TextInput
                           style={styles.payableInput}
+                          editable={!delivered}
                           value={String(line.insurancePayableValue ?? (line.insurancePayableMode === 'percent' ? '0' : ''))}
                           onChangeText={(t) => {
                             const num = parseFloat(t);
@@ -1187,7 +1211,7 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
                         <TouchableOpacity
                           key={r}
                           style={[styles.estimateTaxChip, line.taxRatePercent === r && styles.estimateTaxChipSelected]}
-                          onPress={() => updateEstimateLine(line.id, { taxRatePercent: r })}
+                          onPress={() => { if (!delivered) updateEstimateLine(line.id, { taxRatePercent: r }); }}
                         >
                           <Text style={[styles.estimateTaxChipText, line.taxRatePercent === r && styles.estimateTaxChipTextSelected]}>{r}%</Text>
                         </TouchableOpacity>
@@ -1240,12 +1264,12 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
             {/* Estimate: Create → Send → Approve (FR-041/042) */}
             <View style={styles.flowSection}>
               <Text style={styles.flowSectionTitle}>Estimate & approval</Text>
-              {!jobEstimate ? (
+              {!jobEstimate && !delivered ? (
                 <TouchableOpacity style={styles.flowPrimaryButton} onPress={createEstimate} activeOpacity={0.8}>
                   <Ionicons name="document-text" size={22} color="#fff" />
                   <Text style={styles.flowPrimaryButtonText}>Create estimate</Text>
                 </TouchableOpacity>
-              ) : (
+              ) : jobEstimate ? (
                 <>
                   <View style={styles.flowStatusRow}>
                     <Text style={styles.flowLabel}>{jobEstimate.estimateNumber}</Text>
@@ -1267,7 +1291,7 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
                     </Text>
                   )}
                   <View style={styles.flowActionRow}>
-                    {(jobEstimate.status === 'draft' || jobEstimate.status === 'sent') && (
+                    {!delivered && (jobEstimate.status === 'draft' || jobEstimate.status === 'sent') && (
                       <TouchableOpacity style={[styles.flowPrimaryButton, styles.flowPrimaryButtonWide]} onPress={sendEstimateToClient} activeOpacity={0.8}>
                         <Ionicons name="send" size={20} color="#fff" />
                         <Text style={styles.flowPrimaryButtonText}>Send to client</Text>
@@ -1278,10 +1302,12 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
                       <Text style={styles.flowPdfButtonText}>PDF / Share</Text>
                     </TouchableOpacity>
                   </View>
-                  <TouchableOpacity style={styles.flowRevisionButton} onPress={saveAsNewRevision}>
-                    <Ionicons name="git-branch-outline" size={18} color="#64748b" />
-                    <Text style={styles.flowRevisionButtonText}>Save as new revision</Text>
-                  </TouchableOpacity>
+                  {!delivered ? (
+                    <TouchableOpacity style={styles.flowRevisionButton} onPress={saveAsNewRevision}>
+                      <Ionicons name="git-branch-outline" size={18} color="#64748b" />
+                      <Text style={styles.flowRevisionButtonText}>Save as new revision</Text>
+                    </TouchableOpacity>
+                  ) : null}
                   {(jobEstimate.revisions?.length ?? 0) > 0 && (
                     <>
                       <TouchableOpacity onPress={() => setShowRevisions((v) => !v)} style={styles.flowRevisionsToggle}>
@@ -1305,7 +1331,7 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
                       )}
                     </>
                   )}
-                  {jobEstimate.status === 'sent' && (
+                  {!delivered && jobEstimate.status === 'sent' && (
                     <View style={styles.flowDemoRow}>
                       <Text style={styles.flowHint}>Client can view link and approve/reject. For demo:</Text>
                       <View style={styles.flowDemoButtons}>
@@ -1325,7 +1351,7 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
                     <Text style={styles.flowRejectText}>Estimate rejected by client.</Text>
                   )}
                 </>
-              )}
+              ) : null}
             </View>
 
             {/* Invoice: Create after approval */}
@@ -1333,10 +1359,12 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
               <View style={styles.flowSection}>
                 <Text style={styles.flowSectionTitle}>Invoice</Text>
                 {jobInvoices.length === 0 ? (
+                  delivered ? null : (
                   <TouchableOpacity style={styles.flowPrimaryButton} onPress={createInvoice} activeOpacity={0.8}>
                     <Ionicons name="receipt" size={22} color="#fff" />
                     <Text style={styles.flowPrimaryButtonText}>Create invoice</Text>
                   </TouchableOpacity>
+                  )
                 ) : (
                   <>
                     {jobInvoices.map((inv) => (
@@ -1380,6 +1408,7 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
                             )}
                           </>
                         )}
+                        {!delivered ? (
                         <TouchableOpacity
                           style={[styles.flowSecondaryButton, { marginTop: 12, backgroundColor: '#fef2f2' }]}
                           onPress={() => deleteInvoiceAndRevertToEstimate(inv)}
@@ -1387,6 +1416,7 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
                           <Ionicons name="arrow-undo" size={20} color="#b91c1c" />
                           <Text style={[styles.flowSecondaryButtonText, { color: '#b91c1c' }]}>Delete this invoice</Text>
                         </TouchableOpacity>
+                        ) : null}
                       </View>
                     ))}
                   </>

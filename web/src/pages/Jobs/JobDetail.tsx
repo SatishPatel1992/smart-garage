@@ -632,6 +632,7 @@ export default function JobDetail() {
             <h1 className="page-title">{job.jobNumber}</h1>
             <p className="page-subtitle">
               {job.customer.name} · {job.vehicle.registrationNo} {job.vehicle.make} {job.vehicle.model}
+              {job.intakeMode === 'booking' && job.scheduledAt ? ` · Booked ${new Date(job.scheduledAt).toLocaleString()}` : ''}
             </p>
           </div>
           <span className={`badge badge-${job.stage === 'pending' ? 'pending' : job.stage === 'work_in_progress' ? 'progress' : 'delivered'}`} style={{ fontSize: '0.8125rem', padding: '4px 12px' }}>
@@ -652,6 +653,11 @@ export default function JobDetail() {
         <div className="card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <div className="card-title">Job Progress</div>
+            {job.stage === 'delivered' && (
+              <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+                Delivered jobs cannot be changed.
+              </span>
+            )}
             {job.stage !== 'delivered' && currentStageIndex < STAGES.length - 1 && (
               <button
                 type="button"
@@ -773,7 +779,14 @@ export default function JobDetail() {
             <div className="job-parts-desktop-body">
 
               {/* ── Builder UI (always shown pre-estimate; also shown for revisions post-estimate) ── */}
-              {(!estimate || showRevisionModal) && (
+              {job.stage === 'delivered' && (
+                <div className="alert alert-warning" style={{ marginBottom: 16 }}>
+                  <div className="alert-icon">🔒</div>
+                  <div className="alert-body">This job is delivered. Parts, labour, the estimate, and the invoice are locked. You can still print, share, and record a payment.</div>
+                </div>
+              )}
+
+              {job.stage !== 'delivered' && (!estimate || showRevisionModal) && (
                 <>
                   {/* Row 1 — Insurance + Search */}
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '20px 32px', marginBottom: 16 }}>
@@ -966,6 +979,7 @@ export default function JobDetail() {
                   }}
                   onDeleteInvoice={handleDeleteInvoice}
                   org={org}
+                  locked={job.stage === 'delivered'}
                   onPrintInvoice={(inv, mode) => printInvoice({ inv, estimate, job, org, mode })}
                   onShareInvoiceWhatsApp={handleSendInvoicePdfWhatsApp}
                   whatsappLoadingKey={whatsappLoading}
@@ -976,7 +990,7 @@ export default function JobDetail() {
               )}
 
               {/* Revision editor shown inline below estimate header */}
-              {estimate && showRevisionModal && (
+              {job.stage !== 'delivered' && estimate && showRevisionModal && (
                 <div style={{ marginTop: 0 }}>
                   <div style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -1555,7 +1569,7 @@ function EstimateView({
   updating, isExpired, includeGST, hasInsurance, insuranceTotal, customerTotal,
   onMarkSent, onMarkApproved, onMarkRejected, onUndoRejection, onSendToClient,
   onPrintEstimate, onSaveRevision, onToggleVersionHistory, showVersionHistory,
-  onCreateInvoice, onRecordPayment, onDeleteInvoice,
+  onCreateInvoice, onRecordPayment, onDeleteInvoice, locked,
   org: _org, onPrintInvoice, onShareInvoiceWhatsApp, whatsappLoadingKey,
   subtotal, sgst, cgst, totalAmount,
 }: {
@@ -1584,6 +1598,7 @@ function EstimateView({
   onCreateInvoice: () => void;
   onRecordPayment: (inv: InvoiceDto) => void;
   onDeleteInvoice: (inv: InvoiceDto) => void;
+  locked?: boolean;
   org: OrgInfo;
   onPrintInvoice: (inv: InvoiceDto, mode: 'customer' | 'insurance') => void;
   onShareInvoiceWhatsApp: (inv: InvoiceDto, mode: 'customer' | 'insurance') => void;
@@ -1669,37 +1684,34 @@ function EstimateView({
 
       {/* Action buttons — visible for all non-approved statuses */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-        {/* Send to client: draft or sent */}
-        {(estimate.status === 'draft' || estimate.status === 'sent') && (
+        {!locked && (estimate.status === 'draft' || estimate.status === 'sent') && (
           <button type="button" className="btn" style={{ background: '#0d9488', color: '#fff' }} onClick={onSendToClient}>
             📤 Send to client
           </button>
         )}
-        {/* Mark sent: only when still draft */}
-        {estimate.status === 'draft' && (
+        {!locked && estimate.status === 'draft' && (
           <button type="button" className="btn btn-primary" onClick={onMarkSent}>
             ✉ Mark as sent
           </button>
         )}
-        {/* Mark approved: draft or sent */}
-        {(estimate.status === 'draft' || estimate.status === 'sent') && (
+        {!locked && (estimate.status === 'draft' || estimate.status === 'sent') && (
           <button type="button" className="btn btn-success" onClick={onMarkApproved}>
             ✓ Mark approved
           </button>
         )}
-        {/* Mark rejected: draft or sent */}
-        {(estimate.status === 'draft' || estimate.status === 'sent') && (
+        {!locked && (estimate.status === 'draft' || estimate.status === 'sent') && (
           <button type="button" className="btn btn-danger" onClick={onMarkRejected}>
             ✕ Mark rejected
           </button>
         )}
-        {/* Always available: save revision + version history */}
         <button type="button" className="btn btn-secondary" onClick={onPrintEstimate}>
           🖨️ Print Estimate
         </button>
+        {!locked && (
         <button type="button" className="btn btn-secondary" onClick={onSaveRevision}>
           ✏️ Save as revision
         </button>
+        )}
         {(estimate.revisions?.length ?? 0) > 0 && (
           <button type="button" className="btn btn-ghost" onClick={onToggleVersionHistory}>
             🕐 History ({estimate.revisions?.length})
@@ -1719,7 +1731,7 @@ function EstimateView({
           </div>
         </div>
       )}
-      {estimate.status === 'rejected' && (
+      {!locked && estimate.status === 'rejected' && (
         <div style={{
           display: 'flex', alignItems: 'flex-start', gap: 12, padding: '12px 16px',
           background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 10,
@@ -1749,7 +1761,7 @@ function EstimateView({
       )}
 
       {/* Create invoice (approved only) */}
-      {estimate.status === 'approved' && (
+      {!locked && estimate.status === 'approved' && (
         <div style={{ marginBottom: 20 }}>
           <button type="button" className="btn btn-success btn-lg"
             onClick={onCreateInvoice}
@@ -1881,10 +1893,12 @@ function EstimateView({
                     )}
                   </button>
 
+                  {!locked && (
                   <button type="button" className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }}
                     onClick={() => onDeleteInvoice(inv)}>
                     Delete
                   </button>
+                  )}
                 </div>
               </div>
             );

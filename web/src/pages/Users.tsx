@@ -127,8 +127,8 @@ export default function Users() {
             <p className="page-subtitle">Manage user accounts and roles</p>
           </div>
           <div className="page-header-actions">
-            <button type="button" className="btn btn-primary" onClick={() => setShowCreate(true)}>
-              + Create User
+            <button type="button" className="btn btn-primary btn-create" onClick={() => setShowCreate(true)}>
+              Create user
             </button>
           </div>
         </div>
@@ -244,7 +244,7 @@ export default function Users() {
             <div className="alert-body">{error} <button type="button" className="btn btn-sm btn-secondary" onClick={fetchUsers}>Retry</button></div>
           </div>
         )}
-        <div className="card">
+        <div className="card list-card">
           <div className="card-header">
             <div className="card-title">All Users</div>
           </div>

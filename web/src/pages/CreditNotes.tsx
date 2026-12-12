@@ -121,8 +121,8 @@ export default function CreditNotes() {
             <p className="page-subtitle">Issue and track credit notes against invoices</p>
           </div>
           <div className="page-header-actions">
-            <button className="btn btn-primary" onClick={() => openIssueModal()}>
-              + Issue Credit Note
+            <button className="btn btn-primary btn-create" onClick={() => openIssueModal()}>
+              Issue credit note
             </button>
           </div>
         </div>
@@ -173,7 +173,7 @@ export default function CreditNotes() {
         </div>
 
         {/* Credit notes list */}
-        <div className="card">
+        <div className="card list-card">
           <div className="card-header">
             <div>
               <div className="card-title">All Credit Notes</div>

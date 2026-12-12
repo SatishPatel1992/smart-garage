@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
+import { rejectIfDelivered } from '../lib/deliveredLock.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
@@ -15,6 +16,8 @@ const createJobBody = z.object({
   assignedMechanicId: z.string().optional().nullable(),
   insuranceCompanyId: z.string().uuid().optional().nullable(),
   photoPaths: z.array(z.string().max(500)).optional().default([]),
+  intakeMode: z.enum(['walk_in', 'booking']).optional().default('walk_in'),
+  scheduledAt: z.string().optional().nullable(),
 }).transform((data) => ({
   ...data,
   assignedMechanicId: data.assignedMechanicId && UUID_REGEX.test(data.assignedMechanicId) ? data.assignedMechanicId : undefined,
@@ -60,7 +63,19 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     res.status(400).json({ error: 'Validation failed', details: parsed.error.flatten() });
     return;
   }
-  const { customerId, vehicleId, complaints, odometerReading, assignedMechanicId, insuranceCompanyId, photoPaths } = parsed.data;
+  const { customerId, vehicleId, complaints, odometerReading, assignedMechanicId, insuranceCompanyId, photoPaths, intakeMode, scheduledAt } = parsed.data;
+  let scheduledDate: Date | null = null;
+  if (scheduledAt) {
+    scheduledDate = new Date(scheduledAt);
+    if (Number.isNaN(scheduledDate.getTime())) {
+      res.status(400).json({ error: 'Validation failed', message: 'Scheduled date is invalid.' });
+      return;
+    }
+  }
+  if (intakeMode === 'booking' && !scheduledDate) {
+    res.status(400).json({ error: 'Validation failed', message: 'A booking needs a date and time.' });
+    return;
+  }
 
   const customer = await prisma.customer.findFirst({
     where: {
@@ -158,6 +173,8 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
         vehicleId,
         complaints: complaints.trim(),
         odometerReading,
+        intakeMode,
+        scheduledAt: scheduledDate,
         assignedMechanicId: resolvedAssignedMechanicId,
         insuranceCompanyId: insuranceCompanyId ?? undefined,
         stage: 'pending',
@@ -206,6 +223,8 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     odometerReading: job.odometerReading,
     photos: job.photos.map((p) => p.filePath),
     stage: job.stage,
+    intakeMode: job.intakeMode,
+    scheduledAt: job.scheduledAt?.toISOString() ?? null,
     assignedMechanicId: job.assignedMechanicId ?? undefined,
     assignedMechanicName: job.mechanic?.name ?? undefined,
     createdAt: job.createdAt.toISOString(),
@@ -258,6 +277,8 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
       odometerReading: j.odometerReading,
       photos: j.photos.map((p) => p.filePath),
       stage: j.stage,
+      intakeMode: j.intakeMode,
+      scheduledAt: j.scheduledAt?.toISOString() ?? null,
       assignedMechanicId: j.assignedMechanicId ?? undefined,
       assignedMechanicName: j.mechanic?.name ?? undefined,
       createdAt: j.createdAt.toISOString(),
@@ -317,6 +338,8 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
     odometerReading: job.odometerReading,
     photos: job.photos.map((p) => p.filePath),
     stage: job.stage,
+    intakeMode: job.intakeMode,
+    scheduledAt: job.scheduledAt?.toISOString() ?? null,
     assignedMechanicId: job.assignedMechanicId ?? undefined,
     assignedMechanicName: job.mechanic?.name ?? undefined,
     createdAt: job.createdAt.toISOString(),
@@ -364,6 +387,8 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
     res.status(404).json({ error: 'Not found', message: 'Job card not found.' });
     return;
   }
+
+  if (rejectIfDelivered(res, job.stage)) return;
 
   const data: { stage?: string; insuranceCompanyId?: string | null; assignedMechanicId?: string | null } = {};
   if (stage !== undefined) data.stage = stage;
@@ -460,6 +485,8 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
     odometerReading: updated.odometerReading,
     photos: updated.photos.map((p) => p.filePath),
     stage: updated.stage,
+    intakeMode: updated.intakeMode,
+    scheduledAt: updated.scheduledAt?.toISOString() ?? null,
     assignedMechanicId: updated.assignedMechanicId ?? undefined,
     assignedMechanicName: updated.mechanic?.name ?? undefined,
     createdAt: updated.createdAt.toISOString(),
