@@ -1,13 +1,15 @@
 {
   "expo": {
-    "name": "Smart Garage",
+    "name": "AutoCare",
     "slug": "smart-garage",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "splash": {
+      "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0f172a"
+      "backgroundColor": "#071833"
     },
     "ios": {
       "supportsTablet": true,
@@ -18,7 +20,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0f172a"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#071833"
       },
       "package": "com.smartgarage.app",
       "usesCleartextTraffic": true
@@ -28,6 +31,9 @@
       "expo-sharing",
       "expo-status-bar"
     ],
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
     "extra": {
       "eas": {
         "projectId": "28c2bd04-58fd-452d-928f-0983ac83c37e"

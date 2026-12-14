@@ -114,7 +114,7 @@ export default function JobDetail() {
   const [estimate,          setEstimate]          = useState<EstimateDto | null>(null);
   const [invoices,          setInvoices]          = useState<InvoiceDto[]>([]);
   const [insuranceCompanies,setInsuranceCompanies]= useState<InsuranceCompanyDto[]>([]);
-  const [org,               setOrg]               = useState<OrgInfo>({ name: 'Smart Garage' });
+  const [org,               setOrg]               = useState<OrgInfo>({ name: 'AutoCare' });
   const [orgSettings,       setOrgSettings]       = useState<OrgSettings>({});
   const [serviceItems,      setServiceItems]      = useState<ServiceItemDto[]>([]);
   const [loading,           setLoading]           = useState(true);
@@ -611,7 +611,7 @@ export default function JobDetail() {
       <div className="page-content">
         <div className="card">
           <p className="error-msg">{error}</p>
-          <Link to="/jobs" className="btn btn-secondary">← Back to Jobs</Link>
+          <Link to="/app/jobs" className="btn btn-secondary">← Back to Jobs</Link>
         </div>
       </div>
     );
@@ -628,7 +628,7 @@ export default function JobDetail() {
       <div className="page-header">
         <div className="page-header-inner">
           <div>
-            <Link to="/jobs" className="btn btn-ghost btn-sm" style={{ marginBottom: 6 }}>← Jobs</Link>
+            <Link to="/app/jobs" className="btn btn-ghost btn-sm" style={{ marginBottom: 6 }}>← Jobs</Link>
             <h1 className="page-title">{job.jobNumber}</h1>
             <p className="page-subtitle">
               {job.customer.name} · {job.vehicle.registrationNo} {job.vehicle.make} {job.vehicle.model}

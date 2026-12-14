@@ -31,7 +31,7 @@ export default function CustomerList() {
             <p className="page-subtitle">Manage your customer base and vehicles</p>
           </div>
           <div className="page-header-actions">
-            <Link to="/customers/new" className="btn btn-primary btn-create">Add customer</Link>
+            <Link to="/app/customers/new" className="btn btn-primary btn-create">Add customer</Link>
           </div>
         </div>
       </div>
@@ -94,7 +94,7 @@ export default function CustomerList() {
                           <span className="badge badge-draft">{c.vehicles.length} vehicle{c.vehicles.length !== 1 ? 's' : ''}</span>
                         </td>
                         <td>
-                          <Link to={`/customers/${c.id}`} className="btn btn-sm btn-secondary">View →</Link>
+                          <Link to={`/app/customers/${c.id}`} className="btn btn-sm btn-secondary">View →</Link>
                         </td>
                       </tr>
                     ))

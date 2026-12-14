@@ -19,9 +19,9 @@ function formatTimeAgo(iso: string): string {
 }
 
 const STATUS_CARDS = [
-  { label: 'Pending', key: 'pending' as const, to: '/jobs?stage=pending', tone: 'pending', hint: 'Waiting to start', icon: '⏳' },
-  { label: 'In Progress', key: 'inProgress' as const, to: '/jobs?stage=work_in_progress', tone: 'progress', hint: 'On the workshop floor', icon: '🔧' },
-  { label: 'Delivered', key: 'readyForDelivery' as const, to: '/jobs?stage=delivered', tone: 'delivered', hint: 'Handed back to the customer', icon: '✅' },
+  { label: 'Pending', key: 'pending' as const, to: '/app/jobs?stage=pending', tone: 'pending', hint: 'Waiting to start', icon: '⏳' },
+  { label: 'In Progress', key: 'inProgress' as const, to: '/app/jobs?stage=work_in_progress', tone: 'progress', hint: 'On the workshop floor', icon: '🔧' },
+  { label: 'Delivered', key: 'readyForDelivery' as const, to: '/app/jobs?stage=delivered', tone: 'delivered', hint: 'Handed back to the customer', icon: '✅' },
 ];
 
 export default function Dashboard() {
@@ -107,10 +107,10 @@ export default function Dashboard() {
             <p className="page-subtitle">Owner summary of workshop performance and daily priorities</p>
           </div>
           <div className="page-header-actions">
-            <Link to="/reports" className="btn btn-secondary">
+            <Link to="/app/reports" className="btn btn-secondary">
               View Reports
             </Link>
-            <Link to="/jobs/new" className="btn btn-primary btn-create">
+            <Link to="/app/jobs/new" className="btn btn-primary btn-create">
               New job
             </Link>
           </div>
@@ -249,23 +249,23 @@ export default function Dashboard() {
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <Link to="/jobs/new" className="quick-action-btn">
+              <Link to="/app/jobs/new" className="quick-action-btn">
                 <div className="quick-action-icon">📋</div>
                 Create New Job Card
               </Link>
-              <Link to="/jobs" className="quick-action-btn">
+              <Link to="/app/jobs" className="quick-action-btn">
                 <div className="quick-action-icon">🔍</div>
                 View All Jobs
               </Link>
-              <Link to="/customers/new" className="quick-action-btn">
+              <Link to="/app/customers/new" className="quick-action-btn">
                 <div className="quick-action-icon">👤</div>
                 Add New Customer
               </Link>
-              <Link to="/billing" className="quick-action-btn">
+              <Link to="/app/billing" className="quick-action-btn">
                 <div className="quick-action-icon">🧾</div>
                 View Invoices
               </Link>
-              <Link to="/reports" className="quick-action-btn">
+              <Link to="/app/reports" className="quick-action-btn">
                 <div className="quick-action-icon">📊</div>
                 Open Reports
               </Link>
@@ -292,7 +292,7 @@ export default function Dashboard() {
                     <div className="activity-dot" style={{ background: r.iconColor }} />
                     <div className="activity-body">
                       {r.jobCardId ? (
-                        <Link to={`/jobs/${r.jobCardId}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+                        <Link to={`/app/jobs/${r.jobCardId}`} style={{ color: 'inherit', textDecoration: 'none' }}>
                           <div className="activity-title">{r.title}</div>
                           <div className="activity-detail">{r.detail}</div>
                         </Link>

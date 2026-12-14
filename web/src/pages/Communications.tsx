@@ -51,7 +51,7 @@ const TEMPLATES: Record<TemplateId, { label: string; icon: string; build: (c: Te
     label: 'Job received',
     icon: '📋',
     build: (c) =>
-      `Hi ${c.customerName} 👋\n\nWe've received your *${c.vehicleLabel}* at Smart Garage.\n\nJob No: *${c.jobNumber}*\n\nOur team will inspect your vehicle and share an estimate shortly. We'll keep you updated at every step.\n\nThank you for choosing us! 🔧`,
+      `Hi ${c.customerName} 👋\n\nWe've received your *${c.vehicleLabel}* at AutoCare.\n\nJob No: *${c.jobNumber}*\n\nOur team will inspect your vehicle and share an estimate shortly. We'll keep you updated at every step.\n\nThank you for choosing us! 🔧`,
   },
   work_started: {
     label: 'Work started',
@@ -69,7 +69,7 @@ const TEMPLATES: Record<TemplateId, { label: string; icon: string; build: (c: Te
     label: 'Ready for delivery',
     icon: '✅',
     build: (c) =>
-      `Hi ${c.customerName},\n\nGreat news! Your *${c.vehicleLabel}* is ready for pickup! ✅\n\nJob No: *${c.jobNumber}*\n\nPlease visit us at your convenience. Kindly carry a valid ID for vehicle handover.\n\nThank you for trusting Smart Garage! 🙏`,
+      `Hi ${c.customerName},\n\nGreat news! Your *${c.vehicleLabel}* is ready for pickup! ✅\n\nJob No: *${c.jobNumber}*\n\nPlease visit us at your convenience. Kindly carry a valid ID for vehicle handover.\n\nThank you for trusting AutoCare! 🙏`,
   },
   payment_reminder: {
     label: 'Payment reminder',
@@ -554,7 +554,7 @@ export default function Communications() {
                       return (
                         <tr key={job.id} style={{ borderBottom: idx < filtered.length - 1 ? '1px solid var(--color-border-tertiary)' : 'none' }}>
                           <td style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>
-                            <Link to={`/jobs/${job.id}`} style={{ fontWeight: 500, color: 'var(--color-text-info)', fontFamily: 'var(--font-mono)', textDecoration: 'none' }}>
+                            <Link to={`/app/jobs/${job.id}`} style={{ fontWeight: 500, color: 'var(--color-text-info)', fontFamily: 'var(--font-mono)', textDecoration: 'none' }}>
                               {job.jobNumber}
                             </Link>
                           </td>

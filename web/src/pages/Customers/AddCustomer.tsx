@@ -90,7 +90,7 @@ export default function AddCustomer() {
     try {
       const created = await customersApi.create(body);
       if (returnTo) navigate(returnTo);
-      else navigate(`/customers/${created.id}`);
+      else navigate(`/app/customers/${created.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save customer.');
     } finally {
@@ -103,7 +103,7 @@ export default function AddCustomer() {
       <div className="page-header">
         <div className="page-header-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate(returnTo || '/customers')}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate(returnTo || '/app/customers')}>
               ← Back
             </button>
             <div>
@@ -230,7 +230,7 @@ export default function AddCustomer() {
             <button type="submit" className="btn btn-primary btn-lg" disabled={submitting}>
               {submitting ? 'Saving…' : '✓ Save Customer'}
             </button>
-            <button type="button" className="btn btn-secondary btn-lg" onClick={() => navigate(returnTo || '/customers')}>
+            <button type="button" className="btn btn-secondary btn-lg" onClick={() => navigate(returnTo || '/app/customers')}>
               Cancel
             </button>
           </div>

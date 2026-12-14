@@ -293,7 +293,7 @@ export default function Payments() {
             <p className="page-subtitle">Payment history and recording</p>
           </div>
           <div className="page-header-actions">
-            <Link to="/billing" className="btn btn-secondary">🧾 View Invoices</Link>
+            <Link to="/app/billing" className="btn btn-secondary">🧾 View Invoices</Link>
           </div>
         </div>
       </div>
@@ -410,8 +410,8 @@ export default function Payments() {
                 </div>
                 {invoices.length === 0 && (
                   <div style={{ display: 'flex', gap: 10, marginTop: 16, justifyContent: 'center' }}>
-                    <Link to="/billing" className="btn btn-primary">Go to Billing</Link>
-                    <Link to="/jobs" className="btn btn-secondary">View Jobs</Link>
+                    <Link to="/app/billing" className="btn btn-primary">Go to Billing</Link>
+                    <Link to="/app/jobs" className="btn btn-secondary">View Jobs</Link>
                   </div>
                 )}
                 {invoices.length > 0 && (
@@ -457,7 +457,7 @@ export default function Payments() {
                           <td>
                             {inv.jobNumber ? (
                               <Link
-                                to={`/jobs/${inv.jobCardId}`}
+                                to={`/app/jobs/${inv.jobCardId}`}
                                 style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: '0.875rem', color: 'var(--accent)', textDecoration: 'none' }}
                               >
                                 {inv.jobNumber}

@@ -95,7 +95,7 @@ export default function Estimates() {
   const countByStatus = (s: StatusFilter) =>
     s === 'all' ? allItems.length : allItems.filter((e) => e.status === s).length;
 
-  const openJob = (jobCardId: string) => navigate(`/jobs/${jobCardId}#estimate`);
+  const openJob = (jobCardId: string) => navigate(`/app/jobs/${jobCardId}#estimate`);
 
   const approvedValue = allItems.filter((e) => e.status === 'approved').reduce((s, e) => s + e.totalAmount, 0);
 
@@ -115,7 +115,7 @@ export default function Estimates() {
             <p className="page-subtitle">All job estimates — discover, track and navigate</p>
           </div>
           <div className="page-header-actions">
-            <Link to="/jobs/new" className="btn btn-primary btn-create">New job</Link>
+            <Link to="/app/jobs/new" className="btn btn-primary btn-create">New job</Link>
           </div>
         </div>
       </div>
@@ -315,8 +315,8 @@ function EmptyState({ hasAny, statusFilter, search, onClearFilters }: {
         Estimates are built inside job cards. Open any job, add parts &amp; labour, then create the estimate from there.
       </div>
       <div style={{ display: 'flex', gap: 10, marginTop: 16, justifyContent: 'center' }}>
-        <Link to="/jobs" className="btn btn-primary">Go to Jobs</Link>
-        <Link to="/jobs/new" className="btn btn-secondary">Create New Job</Link>
+        <Link to="/app/jobs" className="btn btn-primary">Go to Jobs</Link>
+        <Link to="/app/jobs/new" className="btn btn-secondary">Create New Job</Link>
       </div>
     </div>
   );

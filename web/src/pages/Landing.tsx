@@ -10,8 +10,7 @@ export default function Landing() {
     <div className="landing-page">
       <nav>
         <a className="nav-logo" href="#top">
-          <div className="nav-logo-icon">🔧</div>
-          Smart Garage
+          <img src="/logo-full.png" alt="AutoCare" className="brand-wordmark" />
         </a>
         <ul className="nav-links">
           <li><a href="#features">Features</a></li>
@@ -76,7 +75,7 @@ export default function Landing() {
               <div className="mockup-dot" style={{ background: '#ff5f57' }} />
               <div className="mockup-dot" style={{ background: '#febc2e' }} />
               <div className="mockup-dot" style={{ background: '#28c840' }} />
-              <div className="mockup-url">app.smartgarage.io/dashboard</div>
+              <div className="mockup-url">app.autocare.io/app/dashboard</div>
             </div>
             <div className="mockup-dash">
               <div className="mockup-sidebar">
@@ -112,7 +111,7 @@ export default function Landing() {
       <section className="section" id="features">
         <div className="section-label">Features</div>
         <h2 className="section-title">Everything your garage needs</h2>
-        <p className="section-sub">From job intake to final invoice — Smart Garage handles every step of your workflow.</p>
+        <p className="section-sub">From job intake to final invoice — AutoCare handles every step of your workflow.</p>
       </section>
 
       <section className="section" id="how-it-works" style={{ paddingTop: 0 }}>
@@ -137,7 +136,7 @@ export default function Landing() {
       <section className="cta-strip">
         <div className="cta-glow" />
         <h2 className="cta-title">Ready to modernise your garage?</h2>
-        <p className="cta-sub">Join workshops across India using Smart Garage to run faster, smarter operations every day.</p>
+        <p className="cta-sub">Join workshops across India using AutoCare to run faster, smarter operations every day.</p>
         <div className="cta-actions">
           <Link to="/signup" className="btn-hero">Create free account →</Link>
           <Link to="/login" className="btn-hero-outline">Sign in →</Link>
@@ -148,14 +147,13 @@ export default function Landing() {
         <div className="footer-inner">
           <div>
             <a className="footer-brand" href="#top">
-              <div className="nav-logo-icon">🔧</div>
-              Smart Garage
+              <img src="/logo-full.png" alt="AutoCare" className="brand-wordmark" />
             </a>
             <p className="footer-tagline">Modern garage management software built for Indian workshops.</p>
           </div>
           <div className="footer-bottom">
-            <span>© 2025 Smart Garage. All rights reserved.</span>
-            <span>Built for modern garages 🔧</span>
+            <span>© 2026 AutoCare. All rights reserved.</span>
+            <span>Built for modern garages</span>
           </div>
         </div>
       </footer>

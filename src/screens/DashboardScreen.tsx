@@ -132,7 +132,7 @@ export default function DashboardScreen({ navigation }: Props) {
     >
       <View style={styles.header}>
         <Text style={styles.title}>Dashboard</Text>
-        <Text style={styles.subtitle}>Welcome to GarageFlow</Text>
+        <Text style={styles.subtitle}>Welcome to AutoCare</Text>
       </View>
 
       {/* Stats – 2x2 grid with icons */}

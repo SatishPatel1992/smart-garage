@@ -267,7 +267,7 @@ async function main() {
   const org =
     (await prisma.organization.findUnique({ where: { slug: 'smart-garage' } })) ??
     (await prisma.organization.findFirst()) ??
-    (await prisma.organization.create({ data: { name: 'Smart Garage', slug: 'smart-garage' } }));
+    (await prisma.organization.create({ data: { name: 'AutoCare', slug: 'smart-garage' } }));
 
   const makeIdToDbId = new Map<number, string>();
   let createdMakes = 0;

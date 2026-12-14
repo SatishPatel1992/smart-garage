@@ -20,7 +20,7 @@ function fmtDate(iso?: string) {
 export default function CreditNotes() {
   const [creditNotesList, setCreditNotesList] = useState<CreditNoteDto[]>([]);
   const [invoices,        setInvoices]        = useState<InvoiceListItemDto[]>([]);
-  const [org,             setOrg]             = useState<OrgInfo>({ name: 'Smart Garage' });
+  const [org,             setOrg]             = useState<OrgInfo>({ name: 'AutoCare' });
   const [loading,         setLoading]         = useState(true);
   const [error,           setError]           = useState<string | null>(null);
 

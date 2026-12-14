@@ -40,7 +40,7 @@ async function main() {
   const org = await prisma.organization.upsert({
     where: { slug: 'smart-garage' },
     create: {
-      name: 'Smart Garage',
+      name: 'AutoCare',
       slug: 'smart-garage',
       address: null,
       phone: null,

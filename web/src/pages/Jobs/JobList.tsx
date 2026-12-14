@@ -59,7 +59,7 @@ export default function JobList() {
             <p className="page-subtitle">Track and manage all workshop jobs</p>
           </div>
           <div className="page-header-actions">
-            <Link to="/jobs/new" className="btn btn-primary btn-create">Create job</Link>
+            <Link to="/app/jobs/new" className="btn btn-primary btn-create">Create job</Link>
           </div>
         </div>
       </div>
@@ -122,7 +122,7 @@ export default function JobList() {
                       <td style={{ color: 'var(--text-secondary)' }}>{j.odometerReading.toLocaleString()} km</td>
                       <td><span className={`badge ${j.stage === 'work_in_progress' ? 'badge-progress' : j.stage === 'delivered' ? 'badge-delivered' : 'badge-pending'}`}>{stageLabel(j.stage)}</span></td>
                       <td>
-                        <Link to={`/jobs/${j.id}`} className="btn btn-sm btn-secondary">View →</Link>
+                        <Link to={`/app/jobs/${j.id}`} className="btn btn-sm btn-secondary">View →</Link>
                       </td>
                     </tr>
                   ))

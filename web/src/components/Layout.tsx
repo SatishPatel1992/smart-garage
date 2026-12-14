@@ -80,11 +80,7 @@ export default function Layout() {
         {/* Brand */}
         <div className="sidebar-brand">
           <a href={portalLocked ? '/app/subscription' : '/app/dashboard'}>
-            <div className="sidebar-brand-icon">🔧</div>
-            <div className="sidebar-brand-text">
-              <span className="sidebar-brand-name">Smart Garage</span>
-              <span className="sidebar-brand-sub">Management System</span>
-            </div>
+            <img src="/logo-full.png" alt="AutoCare" className="brand-wordmark" />
           </a>
         </div>
 

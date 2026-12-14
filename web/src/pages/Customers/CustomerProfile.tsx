@@ -145,7 +145,7 @@ export default function CustomerProfile() {
       <div className="page-content">
         <div className="card">
           <p className="error-msg">{error || 'Customer not found'}</p>
-          <Link to="/customers" className="btn btn-secondary">← Back to Customers</Link>
+          <Link to="/app/customers" className="btn btn-secondary">← Back to Customers</Link>
         </div>
       </div>
     );
@@ -173,7 +173,7 @@ export default function CustomerProfile() {
       <div className="page-header">
         <div className="page-header-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <Link to="/customers" className="btn btn-secondary btn-sm">← Back</Link>
+            <Link to="/app/customers" className="btn btn-secondary btn-sm">← Back</Link>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div className="customer-avatar" style={{ width: 52, height: 52, fontSize: 20 }}>{initials}</div>
               <div>
@@ -188,7 +188,7 @@ export default function CustomerProfile() {
             </div>
           </div>
           <div className="page-header-actions">
-            <Link to="/jobs/new" className="btn btn-primary btn-create">New job</Link>
+            <Link to="/app/jobs/new" className="btn btn-primary btn-create">New job</Link>
           </div>
         </div>
       </div>
@@ -343,7 +343,7 @@ export default function CustomerProfile() {
                             <span style={{ flex: 1, color: 'var(--text-secondary)', fontSize: '0.8125rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{j.complaints}</span>
                             <span className={`badge ${cls}`}>{label}</span>
                             <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{fmtDate(j.createdAt)}</span>
-                            <Link to={`/jobs/${j.id}`} className="btn btn-sm btn-secondary">View →</Link>
+                            <Link to={`/app/jobs/${j.id}`} className="btn btn-sm btn-secondary">View →</Link>
                           </div>
                         );
                       })}
@@ -361,7 +361,7 @@ export default function CustomerProfile() {
             {/* ── JOBS ── */}
             {activeTab === 'jobs' && (
               jobs.length === 0 ? (
-                <EmptyTab icon="🔧" title="No jobs yet" desc="This customer has no job cards." action={<Link to="/jobs/new" className="btn btn-primary btn-create">Create job</Link>} />
+                <EmptyTab icon="🔧" title="No jobs yet" desc="This customer has no job cards." action={<Link to="/app/jobs/new" className="btn btn-primary btn-create">Create job</Link>} />
               ) : (
                 <div className="table-wrap">
                   <table>
@@ -394,7 +394,7 @@ export default function CustomerProfile() {
                             <td><span className={`badge ${cls}`}>{label}</span></td>
                             <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>{j.odometerReading.toLocaleString()} km</td>
                             <td style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>{fmtDate(j.createdAt)}</td>
-                            <td><Link to={`/jobs/${j.id}`} className="btn btn-sm btn-secondary">View →</Link></td>
+                            <td><Link to={`/app/jobs/${j.id}`} className="btn btn-sm btn-secondary">View →</Link></td>
                           </tr>
                         );
                       })}
@@ -430,7 +430,7 @@ export default function CustomerProfile() {
                           <tr key={e.id}>
                             <td><span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: '0.875rem' }}>{e.estimateNumber}</span></td>
                             <td>
-                              <Link to={`/jobs/${e.jobCardId}`} style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: '0.875rem', color: 'var(--accent)', textDecoration: 'none' }}>
+                              <Link to={`/app/jobs/${e.jobCardId}`} style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: '0.875rem', color: 'var(--accent)', textDecoration: 'none' }}>
                                 {e.jobNumber}
                               </Link>
                             </td>
@@ -445,7 +445,7 @@ export default function CustomerProfile() {
                             <td style={{ fontSize: '0.8125rem', color: showExpired ? 'var(--danger)' : 'var(--text-muted)', fontWeight: showExpired ? 600 : 400 }}>
                               {fmtDate(e.validUntil)}
                             </td>
-                            <td><Link to={`/jobs/${e.jobCardId}`} className="btn btn-sm btn-secondary">Open Job →</Link></td>
+                            <td><Link to={`/app/jobs/${e.jobCardId}`} className="btn btn-sm btn-secondary">Open Job →</Link></td>
                           </tr>
                         );
                       })}
@@ -492,7 +492,7 @@ export default function CustomerProfile() {
                               <td><span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: '0.875rem' }}>{inv.invoiceNumber}</span></td>
                               <td>
                                 {inv.jobNumber
-                                  ? <Link to={`/jobs/${inv.jobCardId}`} style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: '0.875rem', color: 'var(--accent)', textDecoration: 'none' }}>{inv.jobNumber}</Link>
+                                  ? <Link to={`/app/jobs/${inv.jobCardId}`} style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: '0.875rem', color: 'var(--accent)', textDecoration: 'none' }}>{inv.jobNumber}</Link>
                                   : <span style={{ color: 'var(--text-muted)' }}>—</span>}
                               </td>
                               <td style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtCurrency(inv.partsAmount)}</td>

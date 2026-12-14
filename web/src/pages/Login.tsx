@@ -36,8 +36,8 @@ export default function Login() {
         <div className="login-left-bg" />
         <div className="login-left-content">
           <div className="login-left-badge">
-            <span>🔧</span>
-            Smart Garage v1.0
+            <img src="/logo-symbol.png" alt="" width={18} height={18} />
+            AutoCare
           </div>
           <h2 className="login-left-heading">
             Run your garage<br /><span>smarter, faster.</span>
@@ -62,8 +62,7 @@ export default function Login() {
         <div className="login-card">
           <div className="login-header">
             <div className="login-brand">
-              <div className="login-brand-icon">🔧</div>
-              <span className="login-brand-name">Smart Garage</span>
+              <img src="/logo-full.png" alt="AutoCare" className="brand-wordmark" />
             </div>
             <h1 className="login-title">Welcome back</h1>
             <p className="login-subtitle">Sign in to your workspace</p>

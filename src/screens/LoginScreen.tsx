@@ -9,6 +9,7 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
+  Image,
 } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
@@ -60,8 +61,7 @@ export default function LoginScreen({ navigation }: Props) {
     >
       <View style={styles.content}>
         <View style={styles.header}>
-          <Text style={styles.logo}>🔧</Text>
-          <Text style={styles.title}>Smart Garage</Text>
+          <Image source={require('../../assets/logo-full.png')} style={styles.logo} accessibilityLabel="AutoCare" />
           <Text style={styles.subtitle}>
             Job cards, estimates, invoices & billing
           </Text>
@@ -139,7 +139,11 @@ const styles = StyleSheet.create({
     marginBottom: 40,
   },
   logo: {
-    fontSize: 48,
+    width: 220,
+    height: 64,
+    resizeMode: 'contain',
+    backgroundColor: '#fff',
+    borderRadius: 12,
     marginBottom: 12,
   },
   title: {

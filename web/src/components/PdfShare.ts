@@ -20,7 +20,7 @@ export async function buildEstimatePdfFile(params: {
   const { estimate, job, org } = params;
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   doc.setFontSize(14);
-  doc.text(org.name || 'Smart Garage', 40, 40);
+  doc.text(org.name || 'AutoCare', 40, 40);
   doc.setFontSize(10);
   doc.text(`Estimate: ${estimate.estimateNumber}`, 40, 58);
   doc.text(`Customer: ${job.customer.name}`, 40, 74);

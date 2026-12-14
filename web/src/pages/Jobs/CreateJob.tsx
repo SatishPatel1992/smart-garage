@@ -125,7 +125,7 @@ export default function CreateJob() {
         intakeMode,
         scheduledAt,
       });
-      navigate(`/jobs/${job.id}`);
+      navigate(`/app/jobs/${job.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create job');
     } finally {
@@ -146,7 +146,7 @@ export default function CreateJob() {
       <div className="page-header">
         <div className="jobcard-header-inner">
           <h1 className="jobcard-title">New Job Card</h1>
-          <Link to="/jobs" className="jobcard-back">← Back to Jobs</Link>
+          <Link to="/app/jobs" className="jobcard-back">← Back to Jobs</Link>
         </div>
       </div>
 
@@ -214,7 +214,7 @@ export default function CreateJob() {
               )}
             </div>
             <span className="jobcard-or">OR</span>
-            <Link to="/customers/new" state={{ returnTo: '/jobs/new' }} className="jobcard-add-customer">+ Add New Customer</Link>
+            <Link to="/app/customers/new" state={{ returnTo: '/app/jobs/new' }} className="jobcard-add-customer">+ Add New Customer</Link>
           </div>
 
           {/* Info grid */}
@@ -353,7 +353,7 @@ export default function CreateJob() {
             <button type="submit" className="jobcard-btn-primary" disabled={submitting}>
               {submitting ? 'Saving…' : intakeMode === 'booking' ? 'Confirm booking' : 'Create job card'}
             </button>
-            <button type="button" className="btn btn-secondary" onClick={() => navigate('/jobs')}>
+            <button type="button" className="btn btn-secondary" onClick={() => navigate('/app/jobs')}>
               Cancel
             </button>
           </div>

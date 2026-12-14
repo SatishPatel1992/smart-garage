@@ -261,7 +261,7 @@ function AddReminderModal({
 function buildReminderMsg(customer: CustomerWithVehiclesDto, vehicle: Vehicle, svc: ServiceType, daysLeft: number | null): string {
   const vLabel = `${vehicle.make} ${vehicle.model} (${vehicle.registrationNo})`;
   const urgency = daysLeft !== null && daysLeft < 0 ? 'is now overdue' : daysLeft !== null && daysLeft <= 14 ? 'is coming up soon' : 'is due';
-  return `Hi ${customer.name} 👋\n\nThis is a friendly reminder that your *${svc.label}* for *${vLabel}* ${urgency}.\n\nRegular servicing keeps your vehicle running smoothly and prevents costly repairs. 🔧\n\nPlease book an appointment at your earliest convenience.\n\nCall us or reply here to schedule. We look forward to seeing you at Smart Garage! 🙏`;
+  return `Hi ${customer.name} 👋\n\nThis is a friendly reminder that your *${svc.label}* for *${vLabel}* ${urgency}.\n\nRegular servicing keeps your vehicle running smoothly and prevents costly repairs. 🔧\n\nPlease book an appointment at your earliest convenience.\n\nCall us or reply here to schedule. We look forward to seeing you at AutoCare! 🙏`;
 }
 
 // ─── VehicleReminderRow ───────────────────────────────────────────────────────
@@ -315,7 +315,7 @@ function VehicleReminderCard({
               {vehicle.fuel && <span style={{ marginLeft: 8 }}>· {vehicle.fuel}</span>}
               {currentOdo > 0 && <span style={{ marginLeft: 8 }}>· {currentOdo.toLocaleString('en-IN')} km (last recorded)</span>}
             </div>
-            <Link to={`/customers/${customer.id}`} style={{ fontSize: '0.8125rem', color: '#0d9488', textDecoration: 'none' }}>
+            <Link to={`/app/customers/${customer.id}`} style={{ fontSize: '0.8125rem', color: '#0d9488', textDecoration: 'none' }}>
               {customer.name} · {customer.phone}
             </Link>
           </div>

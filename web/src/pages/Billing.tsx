@@ -81,7 +81,7 @@ export default function Billing() {
             <p className="page-subtitle">Invoices, payments and credit notes</p>
           </div>
           <div className="page-header-actions">
-            <Link to="/credit-notes" className="btn btn-secondary">
+            <Link to="/app/credit-notes" className="btn btn-secondary">
               📋 Credit Notes
             </Link>
           </div>
@@ -119,7 +119,7 @@ export default function Billing() {
         <div className="card list-card">
           <div className="card-header">
             <div className="card-title">Invoice List</div>
-            <Link to="/credit-notes" className="btn btn-sm" style={{ background: '#7c3aed', color: '#fff' }}>
+            <Link to="/app/credit-notes" className="btn btn-sm" style={{ background: '#7c3aed', color: '#fff' }}>
               + Issue Credit Note
             </Link>
           </div>
@@ -195,7 +195,7 @@ export default function Billing() {
           <div className="card">
             <div className="card-header">
               <div className="card-title">Recent Credit Notes</div>
-              <Link to="/credit-notes" className="btn btn-sm btn-secondary">View All →</Link>
+              <Link to="/app/credit-notes" className="btn btn-sm btn-secondary">View All →</Link>
             </div>
             <div className="table-wrap">
               <table>

@@ -133,7 +133,7 @@ export default function SignupGarage() {
         <div className="login-left-content">
           <div className="login-left-badge">
             <span>🚀</span>
-            Start Smart Garage
+            Start AutoCare
           </div>
           <h2 className="login-left-heading">
             Launch your garage
@@ -164,11 +164,10 @@ export default function SignupGarage() {
         <div className="login-card">
           <div className="login-header">
             <div className="login-brand">
-              <div className="login-brand-icon">🔧</div>
-              <span className="login-brand-name">Smart Garage</span>
+              <img src="/logo-full.png" alt="AutoCare" className="brand-wordmark" />
             </div>
             <h1 className="login-title">
-              {step === 'signup' ? 'Create your garage account' : 'Welcome to Smart Garage'}
+              {step === 'signup' ? 'Create your garage account' : 'Welcome to AutoCare'}
             </h1>
             <p className="login-subtitle">
               {step === 'signup'
