@@ -15,7 +15,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { MainTabParamList } from '../../navigation/MainTabs';
-import { buildInvoiceHtml } from '../../utils/invoicePdf';
+import { A4_PDF, buildInvoiceHtml } from '../../utils/invoicePdf';
 import { useSettings } from '../../context/SettingsContext';
 import type { Invoice, InvoiceFormat, RecurringFrequency } from '../../types/models';
 import { invoices as invoicesApi, creditNotes as creditNotesApi, customers as customersApi, recurringContracts as recurringApi } from '../../api/client';
@@ -165,7 +165,7 @@ export default function BillingScreen({ navigation }: Props) {
           ? { name: job.insuranceCompany.name, address: null, phone: null, gstin: null }
           : undefined;
       const html = buildInvoiceHtml(inv, format, job ?? undefined, est ?? undefined, company, isGstEnabled(), billToOverride);
-      const { uri } = await printToFileAsync({ html });
+      const { uri } = await printToFileAsync({ html, ...A4_PDF });
       await shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `Invoice ${inv.invoiceNumber}` });
     } catch (e) {
       Alert.alert('PDF', e instanceof Error ? e.message : 'Install: npx expo install expo-print expo-sharing');
@@ -197,7 +197,7 @@ export default function BillingScreen({ navigation }: Props) {
           ? { name: job.insuranceCompany.name, address: null, phone: null, gstin: null }
           : undefined;
       const html = buildInvoiceHtml(inv, format, job ?? undefined, est ?? undefined, company, isGstEnabled(), billToOverride);
-      const { uri } = await printToFileAsync({ html });
+      const { uri } = await printToFileAsync({ html, ...A4_PDF });
       await shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `Send invoice ${inv.invoiceNumber} (e.g. via WhatsApp)` });
     } catch (e) {
       Alert.alert('Error', e instanceof Error ? e.message : 'Could not generate or share PDF. Install: npx expo install expo-print expo-sharing');

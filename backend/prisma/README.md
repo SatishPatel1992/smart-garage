@@ -48,6 +48,18 @@ npx prisma generate
 npx prisma migrate dev --name init
 ```
 
+## Vehicle catalog on organization registration
+
+When a garage is registered, the backend copies the shared sample catalog into
+that organization's `vehicle_makes` and `vehicle_models` records as part of the
+registration transaction. The database must contain these source tables:
+
+- `make_sample(make_id, name)`
+- `model_sample(model_id, make_id, name)`, where `make_id` references `make_sample.make_id`
+
+The source tables are read-only to the application and are not managed by the
+Prisma schema or migrations.
+
 ## Env
 
 ```env

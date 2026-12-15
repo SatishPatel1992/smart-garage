@@ -33,7 +33,8 @@ import type {
 import { jobs as jobsApi, serviceItems as serviceItemsApi, insurance as insuranceApi, estimates as estimatesApi, invoices as invoicesApi, users as usersApi, publicEstimateUrl } from '../../api/client';
 import type { ServiceItemDto, InsuranceCompanyDto, EstimateDto, InvoiceDto, JobCardDto, UserDto } from '../../api/client';
 import { useSettings } from '../../context/SettingsContext';
-import { buildInvoiceHtml as buildInvoiceHtmlPdf } from '../../utils/invoicePdf';
+import { A4_PDF, buildInvoiceHtml as buildInvoiceHtmlPdf } from '../../utils/invoicePdf';
+import { buildEstimateHtml } from '../../utils/estimatePdf';
 
 type Props = NativeStackScreenProps<JobsStackParamList, 'JobDetail'>;
 
@@ -525,8 +526,16 @@ export default function JobDetailScreen({ route, navigation }: Props) {
     try {
       const { printToFileAsync } = await import('expo-print');
       const { shareAsync } = await import('expo-sharing');
-      const html = buildEstimateHtml(jobEstimate, job);
-      const { uri } = await printToFileAsync({ html });
+      const org = settings.organization
+        ? {
+            name: settings.organization.name,
+            address: settings.organization.address,
+            phone: settings.organization.phone,
+            gstin: settings.organization.gstin,
+          }
+        : { name: 'AutoCare' };
+      const html = buildEstimateHtml(jobEstimate, job, org);
+      const { uri } = await printToFileAsync({ html, ...A4_PDF });
       await shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `Estimate ${jobEstimate.estimateNumber}` });
     } catch (e) {
       Alert.alert(
@@ -536,36 +545,6 @@ export default function JobDetailScreen({ route, navigation }: Props) {
       );
     }
   };
-
-  function buildEstimateHtml(est: Estimate, j: JobCard): string {
-    const rows = est.lines
-      .map(
-        (l) =>
-          `<tr><td>${escapeHtml(l.description)}</td><td>${l.type}</td><td>${l.quantity}</td><td>₹${l.unitPrice}</td><td>₹${l.amount}</td></tr>`
-      )
-      .join('');
-    return `
-<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-body{font-family:system-ui;padding:20px;color:#1e293b;}
-h1{font-size:18px;} .meta{color:#64748b;font-size:14px;margin-bottom:16px;}
-table{width:100%;border-collapse:collapse;} th,td{border:1px solid #e2e8f0;padding:8px;text-align:left;}
-th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
-</style></head><body>
-<h1>Estimate ${escapeHtml(est.estimateNumber)}</h1>
-<div class="meta">Job: ${escapeHtml(j.jobNumber)} | Customer: ${escapeHtml(j.customer.name)} | Vehicle: ${j.vehicle.registrationNo}</div>
-<table><thead><tr><th>Item</th><th>Type</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead><tbody>${rows}</tbody></table>
-<div class="total">Total: ₹${est.totalAmount.toLocaleString('en-IN')}</div>
-<div class="meta" style="margin-top:12px;">Valid until: ${est.validUntil ?? '—'}</div>
-</body></html>`;
-  }
-
-  function escapeHtml(s: string): string {
-    return String(s)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
 
   const shareInvoiceAsPdf = async (inv: Invoice, format: InvoiceFormat) => {
     if (!jobEstimate) return;
@@ -577,7 +556,7 @@ th{background:#f1f5f9;} .total{font-weight:700;font-size:16px;margin-top:12px;}
           ? { name: job.insuranceCompany.name, address: null, phone: null, gstin: null }
           : null;
       const html = buildInvoiceHtml(inv, job, jobEstimate, format, billToOverride);
-      const { uri } = await printToFileAsync({ html });
+      const { uri } = await printToFileAsync({ html, ...A4_PDF });
       await shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `Invoice ${inv.invoiceNumber}` });
     } catch (e) {
       Alert.alert('PDF', 'Install: npx expo install expo-print expo-sharing', undefined);
