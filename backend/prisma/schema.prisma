@@ -125,6 +125,17 @@ model Sequence {
   @@map("sequences")
 }
 
+model DocumentNumberSequence {
+  id        String   @id @default(uuid())
+  name      String
+  year      Int
+  value     Int      @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([name, year])
+  @@map("document_number_sequences")
+}
+
 // =============================================================================
 // CRM: CUSTOMERS & VEHICLES
 // =============================================================================

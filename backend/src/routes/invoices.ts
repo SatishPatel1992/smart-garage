@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
+import { getNextDocumentNumber } from '../lib/documentNumber.js';
 import { rejectIfDelivered } from '../lib/deliveredLock.js';
 import { requireAuth } from '../middleware/auth.js';
 
@@ -30,38 +31,6 @@ const createBody = z.object({
 const recordPaymentBody = z.object({
   paidAmount: z.number().min(0),
 });
-
-async function getNextInvoiceNumber(organizationId: string | null): Promise<string> {
-  const year = new Date().getFullYear();
-  return prisma.$transaction(async (tx) => {
-    const existing = await tx.sequence.findFirst({
-      where: {
-        organizationId: organizationId ?? null,
-        name: 'invoice_number',
-        year,
-      },
-    });
-    let num: number;
-    if (existing) {
-      const updated = await tx.sequence.update({
-        where: { id: existing.id },
-        data: { value: { increment: 1 } },
-      });
-      num = updated.value;
-    } else {
-      const created = await tx.sequence.create({
-        data: {
-          organizationId: organizationId ?? undefined,
-          name: 'invoice_number',
-          year,
-          value: 1,
-        },
-      });
-      num = created.value;
-    }
-    return `INV-${year}-${String(num).padStart(4, '0')}`;
-  });
-}
 
 function toNum(v: unknown): number {
   if (typeof v === 'number' && !isNaN(v)) return v;
@@ -280,8 +249,8 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     const insuranceTotal = totalInsurance + insuranceTax - insuranceDiscount;
     const customerTotal = totalCustomer + customerTax - customerDiscount;
 
-    const invNum1 = await getNextInvoiceNumber(user.organizationId);
-    const invNum2 = await getNextInvoiceNumber(user.organizationId);
+    const invNum1 = await getNextDocumentNumber('invoice_number', 'INV');
+    const invNum2 = await getNextDocumentNumber('invoice_number', 'INV');
 
     const created = await prisma.$transaction(async (tx) => {
       const invCustomer = await tx.invoice.create({
@@ -351,7 +320,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  const invoiceNumber = await getNextInvoiceNumber(user.organizationId);
+  const invoiceNumber = await getNextDocumentNumber('invoice_number', 'INV');
 
   const invoice = await prisma.$transaction(async (tx) => {
     const inv = await tx.invoice.create({

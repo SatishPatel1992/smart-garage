@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+import { getNextDocumentNumber } from '../lib/documentNumber.js';
 import { rejectIfDelivered } from '../lib/deliveredLock.js';
 import { requireAuth } from '../middleware/auth.js';
 
@@ -131,38 +132,6 @@ const addRevisionBody = z.object({
   note: z.string().max(1000).optional(),
 });
 
-async function getNextEstimateNumber(organizationId: string | null): Promise<string> {
-  const year = new Date().getFullYear();
-  return prisma.$transaction(async (tx) => {
-    const existing = await tx.sequence.findFirst({
-      where: {
-        organizationId: organizationId ?? null,
-        name: 'estimate_number',
-        year,
-      },
-    });
-    let num: number;
-    if (existing) {
-      const updated = await tx.sequence.update({
-        where: { id: existing.id },
-        data: { value: { increment: 1 } },
-      });
-      num = updated.value;
-    } else {
-      const created = await tx.sequence.create({
-        data: {
-          organizationId: organizationId ?? undefined,
-          name: 'estimate_number',
-          year,
-          value: 1,
-        },
-      });
-      num = created.value;
-    }
-    return `EST-${year}-${String(num).padStart(4, '0')}`;
-  });
-}
-
 function defaultValidUntil(): Date {
   const d = new Date();
   d.setDate(d.getDate() + 14);
@@ -202,7 +171,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  const estimateNumber = await getNextEstimateNumber(user.organizationId);
+  const estimateNumber = await getNextDocumentNumber('estimate_number', 'EST');
   const validUntilDate = validUntil
     ? new Date(validUntil + 'T00:00:00.000Z')
     : defaultValidUntil();
