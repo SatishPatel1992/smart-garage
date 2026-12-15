@@ -67,6 +67,7 @@ model Organization {
   reminders Reminder[]
   recurringContracts RecurringContract[]
   sequences Sequence[]
+  serviceItems ServiceItem[]
   purchaseOrders PurchaseOrder[]
   vehicleMakes VehicleMake[]
   subscription Subscription?
@@ -614,6 +615,8 @@ model InsuranceCompany {
 /// Parts/labour catalogue for estimate line items (default price & tax). Distinct from inventory Part.
 model ServiceItem {
   id                   String  @id @default(uuid())
+  organizationId       String  @map("organization_id")
+  organization         Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   name                 String
   type                 String  // part | labour
   defaultUnitPrice     Decimal @map("default_unit_price") @db.Decimal(12, 2)
@@ -622,6 +625,7 @@ model ServiceItem {
   createdAt            DateTime @default(now()) @map("created_at")
   updatedAt            DateTime @updatedAt @map("updated_at")
 
+  @@index([organizationId])
   @@index([type])
   @@index([name])
   @@map("service_items")

@@ -131,9 +131,13 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
 
 router.post('/import-service-items', async (req: Request, res: Response): Promise<void> => {
   const user = (req as Request & { user: { organizationId: string | null } }).user;
+  if (!user.organizationId) {
+    res.status(400).json({ error: 'No organization', message: 'User has no organization.' });
+    return;
+  }
 
   const serviceItems = await prisma.serviceItem.findMany({
-    where: { type: 'part', isActive: true },
+    where: { organizationId: user.organizationId, type: 'part', isActive: true },
     orderBy: { name: 'asc' },
   });
   const existing = await prisma.part.findMany({

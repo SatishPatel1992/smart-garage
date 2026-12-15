@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import fs from 'fs';
 import path from 'path';
 import https from 'https';
+import { ensureDefaultServiceItemCatalog } from '../src/lib/serviceItemCatalog.js';
 
 const prisma = new PrismaClient();
 
@@ -71,32 +72,7 @@ async function main() {
     }
   }
 
-  const serviceItems = [
-    { name: 'EGR Service', type: 'labour' as const, defaultUnitPrice: 2850, defaultTaxRatePercent: 18 },
-    { name: 'Scanning', type: 'labour' as const, defaultUnitPrice: 800, defaultTaxRatePercent: 18 },
-    { name: 'Oil Change', type: 'labour' as const, defaultUnitPrice: 600, defaultTaxRatePercent: 18 },
-    { name: 'Brake Pad Set', type: 'part' as const, defaultUnitPrice: 2500, defaultTaxRatePercent: 18 },
-    { name: 'Air Filter', type: 'part' as const, defaultUnitPrice: 450, defaultTaxRatePercent: 18 },
-    { name: 'AC Gas Refill', type: 'labour' as const, defaultUnitPrice: 1200, defaultTaxRatePercent: 18 },
-    { name: 'Wheel Alignment', type: 'labour' as const, defaultUnitPrice: 400, defaultTaxRatePercent: 18 },
-    { name: 'Engine Oil (1L)', type: 'part' as const, defaultUnitPrice: 550, defaultTaxRatePercent: 18 },
-    { name: 'Coolant', type: 'part' as const, defaultUnitPrice: 380, defaultTaxRatePercent: 18 },
-    { name: 'Tyre Replacement', type: 'labour' as const, defaultUnitPrice: 200, defaultTaxRatePercent: 18 },
-  ];
-  const count = await prisma.serviceItem.count();
-  if (count === 0) {
-    for (const item of serviceItems) {
-      await prisma.serviceItem.create({
-        data: {
-          name: item.name,
-          type: item.type,
-          defaultUnitPrice: item.defaultUnitPrice,
-          defaultTaxRatePercent: item.defaultTaxRatePercent,
-          isActive: true,
-        },
-      });
-    }
-  }
+  await ensureDefaultServiceItemCatalog(prisma.serviceItem, org.id);
 
   // ---------------------------------------------------------------------------
   // Backfill Vehicle Makes/Models from existing customer vehicles.

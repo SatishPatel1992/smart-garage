@@ -4,6 +4,7 @@ import jwt, { type SignOptions } from 'jsonwebtoken';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { copySampleVehicleCatalog } from '../lib/vehicleCatalog.js';
+import { ensureDefaultServiceItemCatalog } from '../lib/serviceItemCatalog.js';
 import { randomBytes } from 'crypto';
 
 const router = Router();
@@ -132,6 +133,7 @@ router.post('/register-garage', async (req: Request, res: Response): Promise<voi
     });
 
     await copySampleVehicleCatalog(tx, organization.id);
+    await ensureDefaultServiceItemCatalog(tx.serviceItem, organization.id);
 
     const user = await tx.user.create({
       data: {
