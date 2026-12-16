@@ -625,11 +625,13 @@ export default function JobDetail() {
   return (
     <>
       {/* ── Page header ── */}
-      <div className="page-header">
+      <div className="page-header job-detail-header">
         <div className="page-header-inner">
-          <div>
-            <Link to="/app/jobs" className="btn btn-ghost btn-sm" style={{ marginBottom: 6 }}>← Jobs</Link>
-            <h1 className="page-title">{job.jobNumber}</h1>
+          <div className="job-detail-header-copy">
+            <div className="job-detail-heading">
+              <Link to="/app/jobs" className="btn btn-ghost btn-sm">← Jobs</Link>
+              <h1 className="page-title">{job.jobNumber}</h1>
+            </div>
             <p className="page-subtitle">
               {job.customer.name} · {job.vehicle.registrationNo} {job.vehicle.make} {job.vehicle.model}
               {job.intakeMode === 'booking' && job.scheduledAt ? ` · Booked ${new Date(job.scheduledAt).toLocaleString()}` : ''}
@@ -874,11 +876,6 @@ export default function JobDetail() {
                       </button>
                     </div>
                   </div>
-
-                  {/* Add new to catalogue link */}
-                  <button type="button" className="job-parts-add-catalog" onClick={() => setShowCreateItem(true)}>
-                    ⊕ Add new part or labour (catalogue)
-                  </button>
 
                   {/* ── Compact line-items table ── */}
                   {estimateLines.length > 0 && (

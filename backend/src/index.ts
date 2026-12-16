@@ -82,6 +82,12 @@ app.get('/health', (_req, res) => {
   res.json({ ok: true });
 });
 
+app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error(err);
+  if (res.headersSent) return;
+  res.status(500).json({ error: 'Server error', message: 'The request failed. Check the API logs.' });
+});
+
 app.listen(PORT, () => {
   console.log(`Server listening on http://localhost:${PORT}`);
 });

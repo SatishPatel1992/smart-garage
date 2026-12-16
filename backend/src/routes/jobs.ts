@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { rejectIfDelivered } from '../lib/deliveredLock.js';
 import { requireAuth } from '../middleware/auth.js';
+import { asyncHandler, describeDbError, isUniqueConflict } from '../lib/dbError.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -26,7 +27,16 @@ const createJobBody = z.object({
 
 async function getNextJobNumber(organizationId: string | null): Promise<string> {
   const year = new Date().getFullYear();
+  const prefix = `JC-${year}-`;
   return prisma.$transaction(async (tx) => {
+    const taken = await tx.jobCard.findMany({
+      where: { jobNumber: { startsWith: prefix } },
+      select: { jobNumber: true },
+    });
+    const highest = taken.reduce((max, job) => {
+      const n = Number(job.jobNumber.slice(prefix.length));
+      return Number.isInteger(n) && n > max ? n : max;
+    }, 0);
     const existing = await tx.sequence.findFirst({
       where: {
         organizationId: organizationId ?? null,
@@ -34,29 +44,27 @@ async function getNextJobNumber(organizationId: string | null): Promise<string> 
         year,
       },
     });
-    let num: number;
+    const next = Math.max(existing?.value ?? 0, highest) + 1;
     if (existing) {
-      const updated = await tx.sequence.update({
+      await tx.sequence.update({
         where: { id: existing.id },
-        data: { value: { increment: 1 } },
+        data: { value: next },
       });
-      num = updated.value;
     } else {
-      const created = await tx.sequence.create({
+      await tx.sequence.create({
         data: {
           organizationId: organizationId ?? undefined,
           name: 'job_number',
           year,
-          value: 1,
+          value: next,
         },
       });
-      num = created.value;
     }
-    return `JC-${year}-${String(num).padStart(3, '0')}`;
+    return `${prefix}${String(next).padStart(3, '0')}`;
   });
 }
 
-router.post('/', async (req: Request, res: Response): Promise<void> => {
+router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void> => {
   const user = (req as Request & { user: { id: string; organizationId: string | null } }).user;
   const parsed = createJobBody.safeParse(req.body);
   if (!parsed.success) {
@@ -161,7 +169,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     }
   }
 
-  const jobNumber = await getNextJobNumber(user.organizationId);
+  let jobNumber = await getNextJobNumber(user.organizationId);
 
   let job;
   try {
@@ -191,9 +199,44 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
       },
     });
   } catch (error) {
-    // Guard against FK/constraint errors so the server never crashes for bad input.
-    res.status(400).json({ error: 'Validation failed', message: 'Invalid linked record in job creation request.' });
-    return;
+    console.error('Create job failed', error);
+    if (isUniqueConflict(error)) {
+      try {
+        jobNumber = await getNextJobNumber(user.organizationId);
+        job = await prisma.jobCard.create({
+          data: {
+            organizationId: user.organizationId ?? undefined,
+            jobNumber,
+            customerId,
+            vehicleId,
+            complaints: complaints.trim(),
+            odometerReading,
+            intakeMode,
+            scheduledAt: scheduledDate,
+            assignedMechanicId: resolvedAssignedMechanicId,
+            insuranceCompanyId: insuranceCompanyId ?? undefined,
+            stage: 'pending',
+            photos: {
+              create: (photoPaths ?? []).map((filePath, i) => ({ filePath, sortOrder: i })),
+            },
+          },
+          include: {
+            customer: true,
+            vehicle: true,
+            mechanic: true,
+            insuranceCompany: true,
+            photos: { orderBy: { sortOrder: 'asc' } },
+          },
+        });
+      } catch (retryError) {
+        console.error('Create job retry failed', retryError);
+        res.status(400).json({ error: 'Validation failed', message: describeDbError(retryError) });
+        return;
+      }
+    } else {
+      res.status(400).json({ error: 'Validation failed', message: describeDbError(error) });
+      return;
+    }
   }
 
   res.status(201).json({
@@ -230,7 +273,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     createdAt: job.createdAt.toISOString(),
     updatedAt: job.updatedAt.toISOString(),
   });
-});
+}));
 
 router.get('/', async (req: Request, res: Response): Promise<void> => {
   const user = (req as Request & { user: { organizationId: string | null } }).user;

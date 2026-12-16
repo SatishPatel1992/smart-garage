@@ -5,6 +5,7 @@ import { prisma } from '../lib/prisma.js';
 import { getNextDocumentNumber } from '../lib/documentNumber.js';
 import { rejectIfDelivered } from '../lib/deliveredLock.js';
 import { requireAuth } from '../middleware/auth.js';
+import { asyncHandler } from '../lib/dbError.js';
 
 const router = Router();
 
@@ -140,7 +141,7 @@ function defaultValidUntil(): Date {
 }
 
 /** POST /estimates – create estimate for a job */
-router.post('/', async (req: Request, res: Response): Promise<void> => {
+router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void> => {
   const user = (req as Request & { user: { id: string; organizationId: string | null } }).user;
   const parsed = createBody.safeParse(req.body);
   if (!parsed.success) {
@@ -225,7 +226,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     createdAt: estimate.createdAt.toISOString(),
     updatedAt: estimate.updatedAt.toISOString(),
   });
-});
+}));
 
 /** GET /estimates – list all estimates or get by jobCardId */
 router.get('/', async (req: Request, res: Response): Promise<void> => {
