@@ -250,12 +250,7 @@ export default function Inventory() {
   const fetchItems = useCallback(async () => {
     setLoading(true); setError(null);
     try {
-      const res = await api.list();
-      const raw = res as unknown;
-      const items: ServiceItemDto[] = Array.isArray(raw)
-        ? (raw as ServiceItemDto[])
-        : (raw as { items?: ServiceItemDto[] }).items ?? [];
-      setAllItems(items);
+      setAllItems(await api.loadCatalogue(true));
     } catch {
       setError('Failed to load inventory items.');
     } finally {

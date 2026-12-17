@@ -31,7 +31,15 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
   if (type === 'part' || type === 'labour') where.type = type;
   const items = await prisma.serviceItem.findMany({
     where,
-    orderBy: [{ type: 'asc' }, { name: 'asc' }],
+    orderBy: [{ name: 'asc' }],
+    take: q ? 20 : undefined,
+    select: {
+      id: true,
+      name: true,
+      type: true,
+      defaultUnitPrice: true,
+      defaultTaxRatePercent: true,
+    },
   });
   res.json({
     items: items.map((i) => ({

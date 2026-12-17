@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -17,7 +17,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { MoreStackParamList } from '../../navigation/MoreStack';
-import { serviceItems as serviceItemsApi } from '../../api/client';
+import { serviceItems as serviceItemsApi, filterServiceItems } from '../../api/client';
 import type { ServiceItemDto } from '../../api/client';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'ServiceItems'>;
@@ -27,7 +27,7 @@ type Props = { navigation: Nav };
 export default function ServiceItemsScreen({ navigation }: Props) {
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<'part' | 'labour' | ''>('');
-  const [items, setItems] = useState<ServiceItemDto[]>([]);
+  const [catalogue, setCatalogue] = useState<ServiceItemDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [createName, setCreateName] = useState('');
@@ -38,23 +38,22 @@ export default function ServiceItemsScreen({ navigation }: Props) {
 
   const fetchItems = useCallback(() => {
     setLoading(true);
-    const type = typeFilter === 'part' || typeFilter === 'labour' ? typeFilter : undefined;
-    serviceItemsApi.list(query, type)
-      .then((res) => setItems(res.items))
-      .catch(() => setItems([]))
+    serviceItemsApi.loadCatalogue(true)
+      .then((rows) => setCatalogue(rows))
+      .catch(() => setCatalogue([]))
       .finally(() => setLoading(false));
-  }, [query, typeFilter]);
-
-  useEffect(() => {
-    const t = setTimeout(fetchItems, 300);
-    return () => clearTimeout(t);
-  }, [fetchItems]);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
       fetchItems();
     }, [fetchItems])
   );
+
+  const items = useMemo(() => {
+    const type = typeFilter === 'part' || typeFilter === 'labour' ? typeFilter : undefined;
+    return filterServiceItems(catalogue, query, type, 200);
+  }, [catalogue, query, typeFilter]);
 
   const handleCreate = async () => {
     const name = createName.trim();
@@ -80,7 +79,7 @@ export default function ServiceItemsScreen({ navigation }: Props) {
         defaultUnitPrice: price,
         defaultTaxRatePercent: taxPercent,
       });
-      setItems((prev) => [created, ...prev]);
+      setCatalogue((prev) => [created, ...prev.filter((row) => row.id !== created.id)]);
       setShowModal(false);
       setCreateName('');
       setCreatePrice('');

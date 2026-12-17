@@ -32,13 +32,14 @@ export default function MoreScreen({ navigation }: Props) {
   const handleLogout = () => {
     Alert.alert('Log out', 'Are you sure you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Log out', style: 'destructive', onPress: logout },
+      { text: 'Log out', style: 'destructive', onPress: () => { logout(); } },
     ]);
   };
   const topPadding = Math.max(insets.top, 16) + 8;
+  const bottomPadding = Math.max(insets.bottom, 12) + 72;
   const visibleItems = MENU_ITEMS.filter((item) => !item.adminOnly || isAdmin);
   return (
-    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: topPadding }]}>
+    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: topPadding, paddingBottom: bottomPadding }]}>
       <Text style={styles.subtitle}>Job cards, estimates, billing, payments & reports</Text>
       {visibleItems.map((item) => (
         <TouchableOpacity

@@ -8,7 +8,7 @@
  *   printEstimate({ estimate, job, org })
  */
 
-import type { EstimateDto, JobCardDto } from '../api/client';
+import { publicEstimateUrl, type EstimateDto, type JobCardDto } from '../api/client';
 import type { OrgInfo } from './InvoicePDF';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
@@ -526,10 +526,13 @@ export function printEstimate({ estimate, job, org }: PrintEstimateParams) {
   }
   .approval-cta strong { font-size: 12px; display: block; margin-bottom: 2px; }
   .approval-link {
+    display: block;
+    margin-top: 4px;
     font-family: 'Courier New', monospace;
     font-size: 10px;
     color: #0d9488;
     word-break: break-all;
+    text-decoration: underline;
   }
 
   @media print {
@@ -708,7 +711,7 @@ export function printEstimate({ estimate, job, org }: PrintEstimateParams) {
   <div class="approval-cta">
     <strong>✓ Approve this estimate online</strong>
     Visit the link below to review and approve (or request changes):
-    <div class="approval-link">${window.location.origin}/public/estimate/${estimate.id}</div>
+    <a class="approval-link" href="${publicEstimateUrl(estimate.id)}">${publicEstimateUrl(estimate.id)}</a>
   </div>
 
   <!-- Footer -->

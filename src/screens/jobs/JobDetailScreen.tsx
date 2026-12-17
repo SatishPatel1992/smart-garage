@@ -30,7 +30,7 @@ import type {
   InvoiceFormat,
   PaymentMethod,
 } from '../../types/models';
-import { jobs as jobsApi, serviceItems as serviceItemsApi, insurance as insuranceApi, estimates as estimatesApi, invoices as invoicesApi, users as usersApi, publicEstimateUrl } from '../../api/client';
+import { jobs as jobsApi, serviceItems as serviceItemsApi, filterServiceItems, insurance as insuranceApi, estimates as estimatesApi, invoices as invoicesApi, users as usersApi, publicEstimateUrl } from '../../api/client';
 import type { ServiceItemDto, InsuranceCompanyDto, EstimateDto, InvoiceDto, JobCardDto, UserDto } from '../../api/client';
 import { useSettings } from '../../context/SettingsContext';
 import { A4_PDF, buildInvoiceHtml as buildInvoiceHtmlPdf } from '../../utils/invoicePdf';
@@ -190,8 +190,8 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [showRevisions, setShowRevisions] = useState(false);
-  const [partsSearchResults, setPartsSearchResults] = useState<PartOrLabourItem[]>([]);
-  const [partsSearchLoading, setPartsSearchLoading] = useState(false);
+  const [catalogue, setCatalogue] = useState<PartOrLabourItem[]>([]);
+  const [catalogueReady, setCatalogueReady] = useState(false);
   const [insuranceCompanies, setInsuranceCompanies] = useState<InsuranceCompanyDto[]>([]);
   const [showCreateItemModal, setShowCreateItemModal] = useState(false);
   const [createItemName, setCreateItemName] = useState('');
@@ -210,17 +210,17 @@ export default function JobDetailScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    const t = setTimeout(() => {
-      setPartsSearchLoading(true);
-      serviceItemsApi.list(searchQuery)
-        .then((res) => {
-          if (!cancelled) setPartsSearchResults(res.items as PartOrLabourItem[]);
-        })
-        .catch(() => { if (!cancelled) setPartsSearchResults([]); })
-        .finally(() => { if (!cancelled) setPartsSearchLoading(false); });
-    }, 300);
-    return () => { clearTimeout(t); cancelled = true; };
-  }, [searchQuery]);
+    serviceItemsApi.loadCatalogue()
+      .then((items) => { if (!cancelled) setCatalogue(items as PartOrLabourItem[]); })
+      .catch(() => { if (!cancelled) setCatalogue([]); })
+      .finally(() => { if (!cancelled) setCatalogueReady(true); });
+    return () => { cancelled = true; };
+  }, []);
+
+  const searchResults = useMemo(
+    () => filterServiceItems(catalogue, searchQuery) as PartOrLabourItem[],
+    [catalogue, searchQuery],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -268,7 +268,6 @@ export default function JobDetailScreen({ route, navigation }: Props) {
     return () => { cancelled = true; };
   }, [jobId]);
 
-  const searchResults = partsSearchResults;
   const selectedInsurance = insuranceCompanies.find((c) => c.id === selectedInsuranceId);
   const estimateSubtotal = useMemo(
     () => round2(estimateLines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0)),
@@ -359,12 +358,12 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         defaultUnitPrice: created.defaultUnitPrice,
         defaultTaxRatePercent: created.defaultTaxRatePercent,
       };
+      setCatalogue((prev) => [item, ...prev.filter((row) => row.id !== item.id)]);
       addEstimateItem(item);
       setShowCreateItemModal(false);
       setCreateItemName('');
       setCreateItemPrice('');
       setCreateItemTaxPercent('18');
-      setPartsSearchResults((prev) => [item, ...prev]);
     } catch (err) {
       Alert.alert('Error', err instanceof Error ? err.message : 'Failed to create part/labour.');
     } finally {
@@ -960,7 +959,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
 
         {showItemsDropdown && (
           <View style={styles.itemsDropdown}>
-            {searchResults.length === 0 && !partsSearchLoading ? (
+            {searchResults.length === 0 && catalogueReady ? (
               <TouchableOpacity
                 style={styles.itemsDropdownEmptyRow}
                 onPress={() => { setShowItemsDropdown(false); setShowCreateItemModal(true); }}

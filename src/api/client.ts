@@ -251,13 +251,54 @@ export type ServiceItemDto = {
   defaultTaxRatePercent: number;
 };
 
+let serviceCatalogue: ServiceItemDto[] | null = null;
+let serviceCataloguePromise: Promise<ServiceItemDto[]> | null = null;
+
+export function filterServiceItems(
+  items: ServiceItemDto[],
+  query?: string,
+  type?: 'part' | 'labour',
+  limit = 20,
+): ServiceItemDto[] {
+  const q = (query ?? '').trim().toLowerCase();
+  const out: ServiceItemDto[] = [];
+  for (const item of items) {
+    if (type && item.type !== type) continue;
+    if (q && !item.name.toLowerCase().includes(q)) continue;
+    out.push(item);
+    if (q && out.length >= limit) break;
+  }
+  return out;
+}
+
 export const serviceItems = {
   list: (query?: string, type?: 'part' | 'labour') =>
     request<{ items: ServiceItemDto[] }>(
       `/service-items?q=${encodeURIComponent(query ?? '')}&type=${type ?? ''}`
     ),
+  loadCatalogue: (force = false) => {
+    if (!force && serviceCatalogue) return Promise.resolve(serviceCatalogue);
+    if (!force && serviceCataloguePromise) return serviceCataloguePromise;
+    serviceCataloguePromise = serviceItems.list()
+      .then((res) => {
+        serviceCatalogue = res.items;
+        return serviceCatalogue;
+      })
+      .catch((err) => {
+        serviceCataloguePromise = null;
+        throw err;
+      });
+    return serviceCataloguePromise;
+  },
+  remember: (item: ServiceItemDto) => {
+    const rest = (serviceCatalogue ?? []).filter((row) => row.id !== item.id);
+    serviceCatalogue = [item, ...rest];
+  },
   create: (body: { name: string; type: 'part' | 'labour'; defaultUnitPrice: number; defaultTaxRatePercent: number }) =>
-    request<ServiceItemDto>('/service-items', { method: 'POST', body }),
+    request<ServiceItemDto>('/service-items', { method: 'POST', body }).then((created) => {
+      serviceItems.remember(created);
+      return created;
+    }),
 };
 
 export type InsuranceCompanyDto = { id: string; name: string };
@@ -574,6 +615,6 @@ export const reminders = {
 };
 
 export function publicEstimateUrl(estimateId: string): string {
-  const base = process.env.EXPO_PUBLIC_WEB_URL?.trim().replace(/\/$/, '');
-  return base ? `${base}/public/estimate/${estimateId}` : `/public/estimate/${estimateId}`;
+  const base = (process.env.EXPO_PUBLIC_WEB_URL || 'https://autocare.sptechsolution.com').trim().replace(/\/$/, '');
+  return `${base}/public/estimate/${estimateId}`;
 }

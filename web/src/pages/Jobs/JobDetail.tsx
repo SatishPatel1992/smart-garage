@@ -5,6 +5,8 @@ import {
   estimates as estimatesApi,
   invoices as invoicesApi,
   serviceItems as serviceItemsApi,
+  filterServiceItems,
+  publicEstimateUrl,
   insurance as insuranceApi,
   me as meApi,
 } from '../../api/client';
@@ -93,7 +95,7 @@ function fmtDate(iso?: string) {
 }
 
 function getViewEstimateLink(estimateId: string) {
-  return `${window.location.origin}/public/estimate/${estimateId}`;
+  return publicEstimateUrl(estimateId);
 }
 function normalizeIndianPhone(raw?: string) {
   const digits = (raw ?? '').replace(/\D/g, '');
@@ -116,7 +118,8 @@ export default function JobDetail() {
   const [insuranceCompanies,setInsuranceCompanies]= useState<InsuranceCompanyDto[]>([]);
   const [org,               setOrg]               = useState<OrgInfo>({ name: 'AutoCare' });
   const [orgSettings,       setOrgSettings]       = useState<OrgSettings>({});
-  const [serviceItems,      setServiceItems]      = useState<ServiceItemDto[]>([]);
+  const [catalogue,         setCatalogue]         = useState<ServiceItemDto[]>([]);
+  const [catalogueReady,    setCatalogueReady]    = useState(false);
   const [loading,           setLoading]           = useState(true);
   const [error,             setError]             = useState<string | null>(null);
   const [updating,          setUpdating]          = useState(false);
@@ -226,12 +229,18 @@ export default function JobDetail() {
   }, [jobId]);
 
   useEffect(() => {
-    const t = setTimeout(() => {
-      if (!itemSearch.trim()) { setServiceItems([]); return; }
-      serviceItemsApi.list(itemSearch).then((r) => setServiceItems(r.items ?? [])).catch(() => setServiceItems([]));
-    }, 300);
-    return () => clearTimeout(t);
-  }, [itemSearch]);
+    let cancelled = false;
+    serviceItemsApi.loadCatalogue()
+      .then((items) => { if (!cancelled) setCatalogue(items); })
+      .catch(() => { if (!cancelled) setCatalogue([]); })
+      .finally(() => { if (!cancelled) setCatalogueReady(true); });
+    return () => { cancelled = true; };
+  }, []);
+
+  const serviceItems = useMemo(
+    () => filterServiceItems(catalogue, itemSearch),
+    [catalogue, itemSearch],
+  );
 
   useEffect(() => {
     function handler(e: MouseEvent) {
@@ -435,6 +444,7 @@ export default function JobDetail() {
         defaultUnitPrice: price,
         defaultTaxRatePercent: isNaN(tax) ? defaultTax : tax,
       });
+      setCatalogue((prev) => [created, ...prev.filter((row) => row.id !== created.id)]);
       addLine(created);
       setShowCreateItem(false);
       setCreateItemName(''); setCreateItemPrice(''); setCreateItemTax('18');
@@ -840,10 +850,14 @@ export default function JobDetail() {
                         {itemSearchOpen && (itemSearch.trim() || serviceItems.length > 0) && (
                           <div className="job-parts-dropdown">
                             {serviceItems.length === 0 && itemSearch.trim() ? (
+                              catalogueReady ? (
                               <button type="button" className="job-parts-dropdown-add-new"
                                 onClick={() => { setItemSearchOpen(false); setShowCreateItem(true); }}>
                                 + Add "{itemSearch}" as new part/labour
                               </button>
+                              ) : (
+                              <div className="job-parts-dropdown-option">Loading parts and labour…</div>
+                              )
                             ) : (
                               serviceItems.map(item => (
                                 <button key={item.id} type="button" className="job-parts-dropdown-option" onClick={() => addLine(item)}>

@@ -32,14 +32,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isLoading: true,
   });
   const refreshTokenRef = useRef<string | null>(null);
+  const sessionEpoch = useRef(0);
 
-  const persist = useCallback(async (session: StoredSession) => {
-    refreshTokenRef.current = session.refreshToken;
-    setState(applySession(session));
+  const persist = useCallback(async (session: StoredSession, ticket = sessionEpoch.current) => {
     await saveSession(session);
+    if (ticket !== sessionEpoch.current) {
+      refreshTokenRef.current = null;
+      setAccessToken(null);
+      await clearSession();
+      return;
+    }
+    refreshTokenRef.current = session.refreshToken;
+    setAccessToken(session.accessToken);
+    setState(applySession(session));
   }, []);
 
   const logout = useCallback(() => {
+    sessionEpoch.current += 1;
     refreshTokenRef.current = null;
     setAccessToken(null);
     setState({
@@ -52,19 +61,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const renewAccess = useCallback(async (): Promise<boolean> => {
+    const ticket = sessionEpoch.current;
     const refreshToken = refreshTokenRef.current;
     if (!refreshToken) return false;
     try {
       const res = await apiAuth.refresh(refreshToken);
+      if (ticket !== sessionEpoch.current) return false;
       await persist({
         accessToken: res.accessToken,
         refreshToken,
         user: res.user,
-      });
-      return true;
+      }, ticket);
+      return ticket === sessionEpoch.current;
     } catch (err) {
       const status = (err as { status?: number }).status;
-      if (status === 401) logout();
+      if (status === 401 && ticket === sessionEpoch.current) logout();
       return false;
     }
   }, [logout, persist]);
@@ -76,9 +87,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    const ticket = sessionEpoch.current;
     (async () => {
       const saved = await loadSession();
-      if (cancelled) return;
+      if (cancelled || ticket !== sessionEpoch.current) return;
       if (!saved) {
         setState((current) => ({ ...current, isLoading: false }));
         return;
@@ -87,14 +99,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAccessToken(saved.accessToken);
       try {
         const res = await apiAuth.refresh(saved.refreshToken);
-        if (cancelled) return;
+        if (cancelled || ticket !== sessionEpoch.current) return;
         await persist({
           accessToken: res.accessToken,
           refreshToken: saved.refreshToken,
           user: res.user,
-        });
+        }, ticket);
       } catch (err) {
-        if (cancelled) return;
+        if (cancelled || ticket !== sessionEpoch.current) return;
         const status = (err as { status?: number }).status;
         if (status === 401) {
           refreshTokenRef.current = null;

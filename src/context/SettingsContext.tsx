@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useAuth } from './AuthContext';
-import { me as meApi, organizations as orgsApi } from '../api/client';
+import { me as meApi, organizations as orgsApi, serviceItems as serviceItemsApi } from '../api/client';
 import type { OrgSettings } from '../api/client';
 
 const DEFAULT_TAX_RATES = [0, 5, 12, 18, 28];
@@ -51,6 +51,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setState((s) => ({ ...s, loading: true, error: null }));
     try {
       const res = await meApi.get();
+      void serviceItemsApi.loadCatalogue().catch(() => undefined);
       setState({
         organization: res.organization
           ? {

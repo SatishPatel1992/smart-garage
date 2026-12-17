@@ -2,8 +2,8 @@ import type { Estimate, JobCard } from '../types/models';
 import type { InvoiceCompanyInfo } from './invoicePdf';
 
 function publicEstimateUrl(estimateId: string): string {
-  const base = process.env.EXPO_PUBLIC_WEB_URL?.trim().replace(/\/$/, '');
-  return base ? `${base}/public/estimate/${estimateId}` : `/public/estimate/${estimateId}`;
+  const base = (process.env.EXPO_PUBLIC_WEB_URL || 'https://autocare.sptechsolution.com').trim().replace(/\/$/, '');
+  return `${base}/public/estimate/${estimateId}`;
 }
 
 function escapeHtml(s: string): string {
@@ -186,7 +186,7 @@ export function buildEstimateHtml(
   .sig-line { width: 130px; border-top: 1px solid #374151; margin: 22px 0 0 auto; padding-top: 4px; font-size: 10px; font-weight: 700; color: #374151; text-align: center; }
   .approval-cta { border: 2px dashed #0d9488; border-radius: 8px; padding: 10px 16px; margin-top: 0; border-top: none; background: #f0fdf4; text-align: center; font-size: 11px; color: #166534; }
   .approval-cta strong { font-size: 12px; display: block; margin-bottom: 2px; }
-  .approval-link { font-family: 'Courier New', monospace; font-size: 10px; color: #0d9488; word-break: break-all; }
+  .approval-link { display: block; margin-top: 4px; font-family: 'Courier New', monospace; font-size: 10px; color: #0d9488; word-break: break-all; text-decoration: underline; }
   @media print {
     body { padding: 0; }
     .page { padding: 6mm 8mm; }
@@ -307,7 +307,7 @@ export function buildEstimateHtml(
   <div class="approval-cta">
     <strong>Approve this estimate online</strong>
     Visit the link below to review and approve (or request changes):
-    <div class="approval-link">${escapeHtml(publicEstimateUrl(estimate.id))}</div>
+    <a class="approval-link" href="${escapeHtml(publicEstimateUrl(estimate.id))}">${escapeHtml(publicEstimateUrl(estimate.id))}</a>
   </div>
   <div class="footer">
     <div class="footer-note">

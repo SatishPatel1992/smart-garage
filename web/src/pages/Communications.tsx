@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { jobs as jobsApi, estimates as estimatesApi } from '../api/client';
+import { jobs as jobsApi, estimates as estimatesApi, publicEstimateUrl } from '../api/client';
 import type { JobCardDto, EstimateDto } from '../api/client';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
@@ -16,7 +16,7 @@ function fmtINR(n: number) {
 }
 
 function getEstimateLink(estimateId: string) {
-  return `${window.location.origin}/public/estimate/${estimateId}`;
+  return publicEstimateUrl(estimateId);
 }
 
 function normalizeIndianPhone(raw: string) {
