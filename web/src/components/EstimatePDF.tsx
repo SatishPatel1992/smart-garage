@@ -107,6 +107,10 @@ export function printEstimate({ estimate, job, org }: PrintEstimateParams) {
   const labourTotal= round2(labourLines.reduce((s, l) => s + l.total, 0));
 
   const isExpired  = estimate.validUntil ? new Date(estimate.validUntil) < new Date() : false;
+  const concern = (job.complaints || '—')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 
   const statusColors: Record<string, { bg: string; color: string; border: string }> = {
     draft:    { bg: '#f6f8fa', color: '#374151',  border: '#d0d7de' },
@@ -606,6 +610,10 @@ export function printEstimate({ estimate, job, org }: PrintEstimateParams) {
     repair / service of your vehicle <strong>${job.vehicle.registrationNo}</strong>.
     This estimate is valid until <strong>${fmtDate(estimate.validUntil)}</strong>.
     Kindly review and approve at your earliest convenience.
+  </div>
+
+  <div class="intro-note">
+    <strong>Customer concern / complaint:</strong> ${concern}
   </div>
 
   <!-- Line items -->

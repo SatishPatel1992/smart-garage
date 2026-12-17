@@ -370,6 +370,7 @@ export default function JobDetail() {
       });
       setEstimate(d);
       refreshLinesFromDto(d);
+      setJob((current) => current && current.stage === 'pending' ? { ...current, stage: 'work_in_progress' } : current);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to create estimate');
     } finally { setUpdating(false); }
@@ -478,7 +479,12 @@ export default function JobDetail() {
     if (newPaid > paymentInvoice.totalAmount) return;
     try {
       const d = await invoicesApi.updatePaidAmount(paymentInvoice.id, newPaid);
-      setInvoices(prev => prev.map(i => i.id === d.id ? d : i));
+      setInvoices(prev => {
+        const next = prev.map(i => i.id === d.id ? d : i);
+        const settled = next.length > 0 && next.every((inv) => (inv.paidAmount ?? 0) + 0.009 >= inv.totalAmount);
+        if (settled) setJob((current) => current && current.stage !== 'delivered' ? { ...current, stage: 'delivered' } : current);
+        return next;
+      });
       setShowPaymentModal(false); setPaymentInvoice(null); setPaymentAmount('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to record payment');
@@ -643,7 +649,7 @@ export default function JobDetail() {
         </div>
       </div>
 
-      <div className="page-content">
+      <div className="page-content job-detail-page">
         {error && (
           <div className="alert alert-danger">
             <div className="alert-icon">⚠️</div>

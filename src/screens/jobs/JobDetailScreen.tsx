@@ -413,6 +413,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
       });
       const estimate = mapDtoToEstimate(d);
       setJobEstimate(estimate);
+      setJob((current) => current.stage === 'pending' ? { ...current, stage: 'work_in_progress' } : current);
       setEstimateLines(
         estimate.lines.map((l, i) => {
           const subtotal = l.quantity * l.unitPrice;
@@ -709,7 +710,13 @@ export default function JobDetailScreen({ route, navigation }: Props) {
     }
     try {
       const d = await invoicesApi.updatePaidAmount(invoiceForPayment.id, newPaid);
-      setJobInvoices((prev) => prev.map((i) => (i.id === d.id ? mapDtoToInvoice(d) : i)));
+      const saved = mapDtoToInvoice(d);
+      setJobInvoices((prev) => {
+        const next = prev.map((i) => (i.id === saved.id ? saved : i));
+        const settled = next.length > 0 && next.every((inv) => (inv.paidAmount ?? 0) + 0.009 >= inv.totalAmount);
+        if (settled) setJob((current) => current.stage === 'delivered' ? current : { ...current, stage: 'delivered' });
+        return next;
+      });
       setInvoiceForPayment(null);
       setShowPaymentModal(false);
       setPaymentAmount('');

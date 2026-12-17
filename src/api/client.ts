@@ -27,10 +27,17 @@ export function getAccessToken(): string | null {
   return accessToken;
 }
 
-type RequestOpts = RequestInit & { body?: object };
+type RequestOpts = RequestInit & { body?: object; _retry?: boolean };
+
+let sessionRefresher: (() => Promise<boolean>) | null = null;
+
+/** Lets the auth session renew an expired access token without logging the user out. */
+export function setSessionRefresher(refresher: (() => Promise<boolean>) | null): void {
+  sessionRefresher = refresher;
+}
 
 async function request<T>(path: string, opts: RequestOpts = {}): Promise<T> {
-  const { body, ...init } = opts;
+  const { body, _retry, ...init } = opts;
   const url = `${getBaseUrl().replace(/\/$/, '')}${path.startsWith('/') ? path : `/${path}`}`;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -45,6 +52,10 @@ async function request<T>(path: string, opts: RequestOpts = {}): Promise<T> {
   });
 
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && !_retry && sessionRefresher && !path.startsWith('/auth/')) {
+    const renewed = await sessionRefresher();
+    if (renewed) return request<T>(path, { ...opts, _retry: true });
+  }
   if (!res.ok) {
     const err = new Error((data as { message?: string }).message ?? (data as { error?: string }).error ?? 'Request failed') as Error & { status?: number; data?: unknown };
     err.status = res.status;

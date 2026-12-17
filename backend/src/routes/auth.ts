@@ -12,7 +12,14 @@ const router = Router();
 const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET ?? 'dev-access-secret-min-32-characters-long';
 const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET ?? 'dev-refresh-secret-min-32-characters-long';
 const ACCESS_EXPIRY = (process.env.JWT_ACCESS_EXPIRY ?? '24h') as SignOptions['expiresIn'];
-const REFRESH_EXPIRY = (process.env.JWT_REFRESH_EXPIRY ?? '24h') as SignOptions['expiresIn'];
+const REFRESH_EXPIRY = (process.env.JWT_REFRESH_EXPIRY ?? '3650d') as SignOptions['expiresIn'];
+const REFRESH_DAYS = 3650;
+
+function refreshExpiryDate(): Date {
+  const expires = new Date();
+  expires.setDate(expires.getDate() + REFRESH_DAYS);
+  return expires;
+}
 
 const loginBody = z.object({
   email: z.string().email(),
@@ -74,13 +81,11 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
     { expiresIn: ACCESS_EXPIRY }
   );
   const refreshTokenValue = randomBytes(32).toString('hex');
-  const refreshExpires = new Date();
-  refreshExpires.setHours(refreshExpires.getHours() + 24);
   await prisma.refreshToken.create({
     data: {
       userId: user.id,
       token: refreshTokenValue,
-      expiresAt: refreshExpires,
+      expiresAt: refreshExpiryDate(),
     },
   });
   const refreshToken = jwt.sign(
@@ -155,14 +160,12 @@ router.post('/register-garage', async (req: Request, res: Response): Promise<voi
   );
 
   const refreshTokenValue = randomBytes(32).toString('hex');
-  const refreshExpires = new Date();
-  refreshExpires.setHours(refreshExpires.getHours() + 24);
 
   await prisma.refreshToken.create({
     data: {
       userId: created.user.id,
       token: refreshTokenValue,
-      expiresAt: refreshExpires,
+      expiresAt: refreshExpiryDate(),
     },
   });
 
@@ -211,6 +214,10 @@ router.post('/refresh', async (req: Request, res: Response): Promise<void> => {
       res.status(401).json({ error: 'Invalid refresh token', message: 'Token expired or revoked.' });
       return;
     }
+    await prisma.refreshToken.update({
+      where: { id: stored.id },
+      data: { expiresAt: refreshExpiryDate() },
+    });
     const accessToken = jwt.sign(
       { sub: stored.user.id, email: stored.user.email },
       ACCESS_SECRET,

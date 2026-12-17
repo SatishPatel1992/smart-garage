@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { jobs as jobsApi, customers as customersApi, users as usersApi } from '../../api/client';
 import type { CustomerWithVehiclesDto, UserDto } from '../../api/client';
 
@@ -26,8 +26,21 @@ function customerLabel(c: CustomerWithVehiclesDto) {
   return `${c.name} — ${c.phone}`;
 }
 
+type SpeechRec = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  start: () => void;
+  stop: () => void;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+};
+
 export default function CreateJob() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const presetCustomerId = (location.state as { customerId?: string } | null)?.customerId ?? '';
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const [customers, setCustomers] = useState<CustomerWithVehiclesDto[]>([]);
   const [users, setUsers] = useState<UserDto[]>([]);
@@ -48,6 +61,8 @@ export default function CreateJob() {
   const [assignedMechanicId, setAssignedMechanicId] = useState('');
   const [intakeMode, setIntakeMode] = useState<'walk_in' | 'booking'>('walk_in');
   const [bookingTime, setBookingTime] = useState('10:00');
+  const [listening, setListening] = useState(false);
+  const dictateStop = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -73,6 +88,52 @@ export default function CreateJob() {
   useEffect(() => {
     usersApi.list().then((res) => setUsers(res.users)).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!presetCustomerId) return;
+    let cancelled = false;
+    customersApi.get(presetCustomerId).then((customer) => {
+      if (cancelled) return;
+      setSelectedCustomerData(customer);
+      setCustomerId(customer.id);
+      setCustomerSearch(customerLabel(customer));
+      setVehicleId(customer.vehicles[0]?.id ?? '');
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [presetCustomerId]);
+
+  const voiceSupported = typeof window !== 'undefined' && !!((window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }).SpeechRecognition || (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition);
+
+  const toggleDictation = () => {
+    if (listening) {
+      dictateStop.current?.();
+      dictateStop.current = null;
+      setListening(false);
+      return;
+    }
+    const Ctor = (window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec }).SpeechRecognition
+      || (window as unknown as { webkitSpeechRecognition?: new () => SpeechRec }).webkitSpeechRecognition;
+    if (!Ctor) return;
+    const rec = new Ctor();
+    rec.lang = 'en-IN';
+    rec.continuous = false;
+    rec.interimResults = false;
+    rec.onresult = (event) => {
+      const said = Array.from(event.results).map((row) => row[0]?.transcript ?? '').join(' ').trim();
+      if (!said) return;
+      setComplaints((prev) => {
+        const trimmed = prev.trim();
+        if (!trimmed) return said;
+        if (trimmed.toLowerCase().includes(said.toLowerCase())) return prev;
+        return `${trimmed}, ${said}`;
+      });
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    dictateStop.current = () => rec.stop();
+    setListening(true);
+    rec.start();
+  };
 
   const selectedCustomer = selectedCustomerData ?? customers.find((c) => c.id === customerId);
   const vehicles = selectedCustomer?.vehicles ?? [];
@@ -315,7 +376,18 @@ export default function CreateJob() {
 
           {/* Complaint */}
           <div className="jobcard-complaint-wrap">
-            <label htmlFor="complaints">Customer Complaint / Concern</label>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <label htmlFor="complaints" style={{ marginBottom: 0 }}>Customer Complaint / Concern</label>
+              <button
+                type="button"
+                className="btn btn-sm btn-secondary"
+                onClick={toggleDictation}
+                disabled={!voiceSupported}
+                title={voiceSupported ? 'Dictate the complaint' : 'Voice input works in Chrome or Edge'}
+              >
+                {listening ? 'Stop listening' : 'Speak complaint'}
+              </button>
+            </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
               {FREQUENT_COMPLAINTS.map((item) => (
                 <button

@@ -35,6 +35,17 @@ const COMPLAINTS = [
 
 const STEPS = ['Arrival', 'Customer', 'Details'];
 
+type SpeechRec = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  start: () => void;
+  stop: () => void;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+};
+
 function tomorrowAtTen() {
   const d = new Date();
   d.setDate(d.getDate() + 1);
@@ -85,6 +96,8 @@ export default function CreateJobCardScreen({ navigation }: Props) {
   const [assignedMechanicId, setAssignedMechanicId] = useState<string | null>(null);
   const [mechanics, setMechanics] = useState<UserDto[]>([]);
   const [complaints, setComplaints] = useState('');
+  const [listening, setListening] = useState(false);
+  const dictateStop = React.useRef<(() => void) | null>(null);
   const [bookingDate, setBookingDate] = useState(toDateInput(initialSlot));
   const [bookingTime, setBookingTime] = useState(toTimeInput(initialSlot));
   const [submitting, setSubmitting] = useState(false);
@@ -310,6 +323,47 @@ export default function CreateJobCardScreen({ navigation }: Props) {
                   </TouchableOpacity>
                 ))}
               </View>
+              <TouchableOpacity
+                style={styles.chip}
+                onPress={() => {
+                  if (listening) {
+                    dictateStop.current?.();
+                    dictateStop.current = null;
+                    setListening(false);
+                    return;
+                  }
+                  const host = globalThis as {
+                    SpeechRecognition?: new () => SpeechRec;
+                    webkitSpeechRecognition?: new () => SpeechRec;
+                  };
+                  const Ctor = host.SpeechRecognition || host.webkitSpeechRecognition;
+                  if (!Ctor) {
+                    Alert.alert('Voice input', 'On this phone, tap the microphone on the keyboard and speak the complaint.');
+                    return;
+                  }
+                  const rec = new Ctor();
+                  rec.lang = 'en-IN';
+                  rec.continuous = false;
+                  rec.interimResults = false;
+                  rec.onresult = (event) => {
+                    const said = Array.from(event.results).map((row) => row[0]?.transcript ?? '').join(' ').trim();
+                    if (!said) return;
+                    setComplaints((prev) => {
+                      const trimmed = prev.trim();
+                      if (!trimmed) return said;
+                      if (trimmed.toLowerCase().includes(said.toLowerCase())) return prev;
+                      return `${trimmed}, ${said}`;
+                    });
+                  };
+                  rec.onerror = () => setListening(false);
+                  rec.onend = () => setListening(false);
+                  dictateStop.current = () => rec.stop();
+                  setListening(true);
+                  rec.start();
+                }}
+              >
+                <Text style={styles.chipText}>{listening ? 'Stop listening' : 'Speak complaint'}</Text>
+              </TouchableOpacity>
               <TextInput
                 style={[styles.input, styles.area]}
                 value={complaints}

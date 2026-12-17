@@ -178,6 +178,12 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
     : defaultValidUntil();
 
   const estimate = await prisma.$transaction(async (tx) => {
+    if (job.stage === 'pending') {
+      await tx.jobCard.update({
+        where: { id: jobCardId },
+        data: { stage: 'work_in_progress' },
+      });
+    }
     const est = await tx.estimate.create({
       data: {
         jobCardId,

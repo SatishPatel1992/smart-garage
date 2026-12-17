@@ -445,6 +445,21 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
     },
   });
 
+  const siblings = await prisma.invoice.findMany({
+    where: { jobCardId: invoice.jobCardId },
+    select: { id: true, paidAmount: true, totalAmount: true },
+  });
+  const settled = siblings.length > 0 && siblings.every((row) => {
+    const paid = row.id === updated.id ? Number(updated.paidAmount) : Number(row.paidAmount);
+    return paid + 0.009 >= Number(row.totalAmount);
+  });
+  if (settled) {
+    await prisma.jobCard.updateMany({
+      where: { id: invoice.jobCardId, stage: { not: 'delivered' } },
+      data: { stage: 'delivered' },
+    });
+  }
+
   res.json(mapInvoiceToDto(updated));
 });
 

@@ -245,6 +245,9 @@ export function buildEstimateHtml(
     This estimate is valid until <strong>${fmtDate(estimate.validUntil)}</strong>.
     Kindly review and approve at your earliest convenience.
   </div>
+  <div class="intro-note">
+    <strong>Customer concern / complaint:</strong> ${escapeHtml(job.complaints || '—')}
+  </div>
   <div class="items-wrap">
     <table>
       <thead>

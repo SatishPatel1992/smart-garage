@@ -89,8 +89,11 @@ export default function AddCustomer() {
     setSubmitting(true);
     try {
       const created = await customersApi.create(body);
-      if (returnTo) navigate(returnTo);
-      else navigate(`/app/customers/${created.id}`);
+      if (returnTo) {
+        navigate(returnTo, {
+          state: { customerId: created.id, vehicleId: created.vehicles?.[0]?.id },
+        });
+      } else navigate(`/app/customers/${created.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save customer.');
     } finally {
