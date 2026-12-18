@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,8 @@ import {
   ActionSheetIOS,
   ActivityIndicator,
   ViewStyle,
+  Keyboard,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -178,6 +180,10 @@ export default function JobDetailScreen({ route, navigation }: Props) {
       .catch(() => setMechanics([]));
   }, []);
   const [searchQuery, setSearchQuery] = useState('');
+  const searchInputRef = useRef<TextInput>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const partsSectionY = useRef(0);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [showItemsDropdown, setShowItemsDropdown] = useState(false);
   const [includeGST, setIncludeGST] = useState(true);
   const [estimateLines, setEstimateLines] = useState<EstimateItemLine[]>([]);
@@ -225,6 +231,26 @@ export default function JobDetailScreen({ route, navigation }: Props) {
     }, 120);
     return () => { cancelled = true; clearTimeout(t); };
   }, [searchQuery]);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvent, (event) => setKeyboardHeight(event.endCoordinates.height));
+    const hide = Keyboard.addListener(hideEvent, () => setKeyboardHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  const revealPartsSearch = () => {
+    const y = Math.max(0, partsSectionY.current - 12);
+    setTimeout(() => scrollRef.current?.scrollTo({ y, animated: true }), 80);
+  };
+
+  useEffect(() => {
+    if (keyboardHeight > 0 && (showItemsDropdown || showInsuranceDropdown)) revealPartsSearch();
+  }, [keyboardHeight, showItemsDropdown, showInsuranceDropdown]);
 
   useEffect(() => {
     let cancelled = false;
@@ -329,6 +355,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
     setEstimateLines((prev) => [...prev, computeLine(newLine)]);
     setSearchQuery('');
     setShowItemsDropdown(false);
+    requestAnimationFrame(() => searchInputRef.current?.focus());
   };
 
   const handleCreatePartOrLabour = async () => {
@@ -760,10 +787,18 @@ export default function JobDetailScreen({ route, navigation }: Props) {
     ?? null;
 
   return (
-    <ScrollView
+    <KeyboardAvoidingView
       style={styles.container}
-      contentContainerStyle={styles.content}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}
+    >
+    <ScrollView
+      ref={scrollRef}
+      style={styles.container}
+      contentContainerStyle={[styles.content, keyboardHeight > 0 && { paddingBottom: keyboardHeight + 24 }]}
       showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="always"
+      keyboardDismissMode="none"
     >
       <View style={styles.card}>
         <Text style={styles.jobNumber}>{job.jobNumber}</Text>
@@ -833,7 +868,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
 
       <View style={styles.card}>
         <View style={styles.cardTitleRow}>
-          <Text style={styles.cardTitle}>Photos (FR-023)</Text>
+          <Text style={styles.cardTitle}>Photos</Text>
           {!delivered ? (
             <TouchableOpacity onPress={addPhoto}>
               <Ionicons name="add-circle-outline" size={24} color="#3b82f6" />
@@ -855,7 +890,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Mechanic assignment (FR-030)</Text>
+        <Text style={styles.cardTitle}>Mechanic</Text>
         {assignedMechanicName || delivered ? (
           <View style={styles.assignedRow}>
             <Ionicons name="person" size={20} color="#22c55e" />
@@ -878,7 +913,10 @@ export default function JobDetailScreen({ route, navigation }: Props) {
       </View>
 
       {/* Estimate items – last section */}
-      <View style={styles.card}>
+      <View
+        style={styles.card}
+        onLayout={(event) => { partsSectionY.current = event.nativeEvent.layout.y; }}
+      >
         <Text style={styles.cardTitle}>Add parts & labour</Text>
         <Text style={styles.hint}>
           {delivered
@@ -889,20 +927,11 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         {!delivered ? (
         <>
         <Text style={styles.insuranceLabel}>Insurance company</Text>
-        <TouchableOpacity
-          style={styles.insuranceDropdownTrigger}
-          onPress={() => setShowInsuranceDropdown((v) => !v)}
-        >
-          <Text style={styles.insuranceDropdownTriggerText} numberOfLines={1}>
-            {selectedInsurance
-              ? selectedInsurance.name
-              : 'Select insurance company'}
-          </Text>
-          <Ionicons name={selectedInsuranceId && showInsuranceDropdown ? 'chevron-up' : 'chevron-down'} size={20} color="#64748b" />
-        </TouchableOpacity>
         {showInsuranceDropdown && (
           <View style={styles.insuranceDropdown}>
-            {insuranceCompanies.map((ins) => (
+            {insuranceCompanies.length === 0 ? (
+              <Text style={styles.insuranceEmpty}>No insurance companies loaded. Tap again in a moment.</Text>
+            ) : insuranceCompanies.map((ins) => (
               <TouchableOpacity
                 key={ins.id}
                 style={[
@@ -936,36 +965,33 @@ export default function JobDetailScreen({ route, navigation }: Props) {
             ))}
           </View>
         )}
+        <TouchableOpacity
+          style={styles.insuranceDropdownTrigger}
+          onPress={() => {
+            Keyboard.dismiss();
+            setShowItemsDropdown(false);
+            setShowInsuranceDropdown((v) => !v);
+            revealPartsSearch();
+          }}
+        >
+          <Text style={styles.insuranceDropdownTriggerText} numberOfLines={1}>
+            {selectedInsurance
+              ? selectedInsurance.name
+              : 'Select insurance company'}
+          </Text>
+          <Ionicons name={showInsuranceDropdown ? 'chevron-up' : 'chevron-down'} size={20} color="#64748b" />
+        </TouchableOpacity>
 
-        <View style={styles.itemsSearchWrap}>
-          <Ionicons name="search" size={20} color="#64748b" style={styles.itemsSearchIcon} />
-          <TextInput
-            style={styles.itemsSearchInput}
-            placeholder="Search parts or labour"
-            placeholderTextColor="#94a3b8"
-            value={searchQuery}
-            onChangeText={(t) => {
-              setSearchQuery(t);
-              setShowItemsDropdown(true);
-            }}
-            onFocus={() => setShowItemsDropdown(true)}
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity
-              onPress={() => { setSearchQuery(''); setShowItemsDropdown(false); }}
-              style={styles.itemsSearchClear}
-            >
-              <Ionicons name="close-circle" size={22} color="#94a3b8" />
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {showItemsDropdown && (
-          <View style={styles.itemsDropdown}>
+        {showItemsDropdown && searchQuery.trim().length > 0 && (
+          <ScrollView
+            style={[styles.itemsDropdown, { height: Math.min(220, Math.max(56, (searchResults.length || 1) * 58)) }]}
+            nestedScrollEnabled
+            keyboardShouldPersistTaps="always"
+          >
             {searchResults.length === 0 && catalogueReady ? (
               <TouchableOpacity
                 style={styles.itemsDropdownEmptyRow}
-                onPress={() => { setShowItemsDropdown(false); setShowCreateItemModal(true); }}
+                onPressIn={() => { setShowItemsDropdown(false); setShowCreateItemModal(true); }}
               >
                 <Text style={styles.itemsDropdownEmpty}>No matches</Text>
                 <Text style={styles.addNewItemLink}>Add new part/labour</Text>
@@ -977,7 +1003,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                 <TouchableOpacity
                   key={item.id}
                   style={styles.itemsDropdownItem}
-                  onPress={() => addEstimateItem(item)}
+                  onPressIn={() => addEstimateItem(item)}
                   activeOpacity={0.7}
                 >
                   <View style={[styles.itemsDropdownIcon, item.type === 'part' ? styles.itemsDropdownIconPart : styles.itemsDropdownIconLabour]}>
@@ -993,8 +1019,37 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                 </TouchableOpacity>
               ))
             )}
-          </View>
+          </ScrollView>
         )}
+
+        <View style={styles.itemsSearchWrap}>
+          <Ionicons name="search" size={20} color="#64748b" style={styles.itemsSearchIcon} />
+          <TextInput
+            ref={searchInputRef}
+            style={styles.itemsSearchInput}
+            placeholder="Search parts or labour"
+            placeholderTextColor="#94a3b8"
+            value={searchQuery}
+            blurOnSubmit={false}
+            onChangeText={(t) => {
+              setSearchQuery(t);
+              setShowItemsDropdown(true);
+            }}
+            onFocus={() => {
+              setShowInsuranceDropdown(false);
+              setShowItemsDropdown(true);
+              revealPartsSearch();
+            }}
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity
+              onPress={() => { setSearchQuery(''); setShowItemsDropdown(false); }}
+              style={styles.itemsSearchClear}
+            >
+              <Ionicons name="close-circle" size={22} color="#94a3b8" />
+            </TouchableOpacity>
+          )}
+        </View>
 
         {gstEnabled && (
           <View style={styles.itemsGstRow}>
@@ -1469,6 +1524,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         </View>
       </Modal>
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -1477,14 +1533,11 @@ const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 32 },
   card: {
     backgroundColor: '#fff',
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 16,
     marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
   },
   jobNumber: {
     fontSize: 18,
@@ -1517,12 +1570,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   progressButtonText: { color: '#fff', fontWeight: '600', fontSize: 14 },
-  cardTitle: { fontSize: 14, fontWeight: '600', color: '#64748b', marginBottom: 8 },
+  cardTitle: { fontSize: 17, fontWeight: '700', color: '#0f172a', marginBottom: 10 },
   cardTitleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   value: { fontSize: 16, color: '#1e293b', fontWeight: '500' },
   valueSecondary: { fontSize: 14, color: '#64748b', marginTop: 2 },
@@ -1569,15 +1622,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-    marginBottom: 12,
-    maxHeight: 180,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 3,
+    borderColor: '#cbd5e1',
+    marginBottom: 8,
   },
+  insuranceEmpty: { padding: 14, color: '#64748b', fontSize: 14 },
   insuranceDropdownItem: {
     paddingVertical: 12,
     paddingHorizontal: 14,
@@ -1610,8 +1658,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    marginBottom: 12,
-    maxHeight: 240,
+    marginBottom: 8,
+    maxHeight: 220,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,

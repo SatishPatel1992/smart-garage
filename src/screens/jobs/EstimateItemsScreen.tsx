@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -38,6 +38,7 @@ export default function EstimateItemsScreen({ route }: Props) {
   const { getTaxRates, isGstEnabled } = useSettings();
   const gstEnabled = isGstEnabled();
   const [searchQuery, setSearchQuery] = useState('');
+  const searchInputRef = useRef<TextInput>(null);
   const [showDropdown, setShowDropdown] = useState(false);
   const [includeGST, setIncludeGST] = useState(true);
   const [lines, setLines] = useState<EstimateItemLine[]>([]);
@@ -79,6 +80,7 @@ export default function EstimateItemsScreen({ route }: Props) {
     setLines((prev) => [...prev, computeLine(newLine)]);
     setSearchQuery('');
     setShowDropdown(false);
+    requestAnimationFrame(() => searchInputRef.current?.focus());
   };
 
   const updateLine = (id: string, updates: Partial<EstimateItemLine>) => {
@@ -159,17 +161,20 @@ export default function EstimateItemsScreen({ route }: Props) {
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps="always"
+        keyboardDismissMode="none"
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.searchSection}>
           <View style={styles.searchRow}>
             <Ionicons name="search" size={20} color="#64748b" style={styles.searchIcon} />
             <TextInput
+              ref={searchInputRef}
               style={styles.searchInput}
               placeholder="Search parts or labour"
               placeholderTextColor="#94a3b8"
               value={searchQuery}
+              blurOnSubmit={false}
               onChangeText={(t) => {
                 setSearchQuery(t);
                 setShowDropdown(true);
@@ -192,7 +197,7 @@ export default function EstimateItemsScreen({ route }: Props) {
                   <TouchableOpacity
                     key={item.id}
                     style={styles.dropdownItem}
-                    onPress={() => addItem(item)}
+                    onPressIn={() => addItem(item)}
                   >
                     <Text style={styles.dropdownName}>{item.name}</Text>
                     <Text style={styles.dropdownMeta}>

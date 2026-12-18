@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
     elevation: 2,
   },
-  sectionTitle: { fontSize: 16, fontWeight: '600', color: '#1e293b', marginBottom: 12 },
+  sectionTitle: { fontSize: 17, fontWeight: '700', color: '#0f172a', marginBottom: 12 },
   label: { fontSize: 13, fontWeight: '500', color: '#475569', marginBottom: 6 },
   input: {
     backgroundColor: '#f8fafc',

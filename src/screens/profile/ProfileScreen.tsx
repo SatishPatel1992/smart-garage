@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { MoreStackParamList } from '../../navigation/MoreStack';
@@ -17,13 +17,7 @@ const ROLE_LABELS: Record<string, string> = {
 
 export default function ProfileScreen({ navigation }: Props) {
   const { user, logout } = useAuth();
-
-  const handleLogout = () => {
-    Alert.alert('Log out', 'Are you sure you want to log out?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Log out', style: 'destructive', onPress: () => logout() },
-    ]);
-  };
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   return (
     <View style={styles.container}>
@@ -37,10 +31,25 @@ export default function ProfileScreen({ navigation }: Props) {
           <Text style={styles.roleText}>{ROLE_LABELS[user?.role ?? ''] ?? user?.role ?? '—'}</Text>
         </View>
       </View>
-      <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.8}>
-        <Ionicons name="log-out-outline" size={22} color="#fff" />
-        <Text style={styles.logoutBtnText}>Log out</Text>
-      </TouchableOpacity>
+      {confirmLogout ? (
+        <View style={styles.confirmBox}>
+          <Text style={styles.confirmText}>Log out of AutoCare?</Text>
+          <View style={styles.confirmActions}>
+            <TouchableOpacity style={styles.cancelBtn} onPress={() => setConfirmLogout(false)} activeOpacity={0.8}>
+              <Text style={styles.cancelBtnText}>Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.logoutBtn} onPress={logout} activeOpacity={0.8}>
+              <Ionicons name="log-out-outline" size={22} color="#fff" />
+              <Text style={styles.logoutBtnText}>Log out</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : (
+        <TouchableOpacity style={styles.logoutBtn} onPress={() => setConfirmLogout(true)} activeOpacity={0.8}>
+          <Ionicons name="log-out-outline" size={22} color="#fff" />
+          <Text style={styles.logoutBtnText}>Log out</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }
@@ -83,4 +92,9 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
   },
   logoutBtnText: { fontSize: 16, fontWeight: '600', color: '#fff' },
+  confirmBox: { backgroundColor: '#fff', borderRadius: 12, padding: 16 },
+  confirmText: { fontSize: 16, fontWeight: '600', color: '#1e293b', textAlign: 'center', marginBottom: 12 },
+  confirmActions: { gap: 10 },
+  cancelBtn: { alignItems: 'center', paddingVertical: 14, borderRadius: 12, backgroundColor: '#e2e8f0' },
+  cancelBtnText: { fontSize: 16, fontWeight: '600', color: '#334155' },
 });

@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 20, fontWeight: '700', color: '#1e293b', marginBottom: 8 },
   rowText: { fontSize: 14, color: '#475569', marginTop: 4 },
   link: { fontSize: 15, color: '#3b82f6', marginTop: 6 },
-  sectionTitle: { fontSize: 16, fontWeight: '600', color: '#1e293b', marginBottom: 8 },
+  sectionTitle: { fontSize: 17, fontWeight: '700', color: '#0f172a', marginBottom: 8 },
   muted: { color: '#64748b', marginBottom: 12 },
   partRow: { backgroundColor: '#fff', borderRadius: 10, padding: 12, marginBottom: 8 },
   partName: { fontSize: 15, fontWeight: '600', color: '#1e293b' },

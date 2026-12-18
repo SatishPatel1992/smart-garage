@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
   makeModel: { fontSize: 15, color: '#334155', marginTop: 2 },
   meta: { fontSize: 13, color: '#64748b', marginTop: 2 },
   customer: { fontSize: 13, color: '#475569', marginTop: 4 },
-  sectionTitle: { fontSize: 16, fontWeight: '600', color: '#1e293b', marginHorizontal: 16, marginBottom: 8 },
+  sectionTitle: { fontSize: 17, fontWeight: '700', color: '#0f172a', marginHorizontal: 16, marginBottom: 8 },
   empty: { marginHorizontal: 16, color: '#64748b' },
   jobCard: { backgroundColor: '#fff', marginHorizontal: 16, marginBottom: 10, padding: 14, borderRadius: 12 },
   jobHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

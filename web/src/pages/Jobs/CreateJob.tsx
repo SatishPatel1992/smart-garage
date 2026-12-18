@@ -59,8 +59,6 @@ export default function CreateJob() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   });
   const [assignedMechanicId, setAssignedMechanicId] = useState('');
-  const [intakeMode, setIntakeMode] = useState<'walk_in' | 'booking'>('walk_in');
-  const [bookingTime, setBookingTime] = useState('10:00');
   const [listening, setListening] = useState(false);
   const dictateStop = useRef<(() => void) | null>(null);
 
@@ -166,15 +164,7 @@ export default function CreateJob() {
     setSubmitting(true);
     try {
       let scheduledAt: string | null = null;
-      if (intakeMode === 'booking') {
-        const when = new Date(`${expectedDeliveryDate}T${bookingTime}:00`);
-        if (Number.isNaN(when.getTime())) {
-          setError('Enter a valid booking date and time.');
-          setSubmitting(false);
-          return;
-        }
-        scheduledAt = when.toISOString();
-      } else if (expectedDeliveryDate) {
+      if (expectedDeliveryDate) {
         const when = new Date(`${expectedDeliveryDate}T18:00:00`);
         if (!Number.isNaN(when.getTime())) scheduledAt = when.toISOString();
       }
@@ -183,7 +173,7 @@ export default function CreateJob() {
         complaints: complaints.trim(),
         odometerReading: odometer,
         assignedMechanicId: assignedMechanicId || undefined,
-        intakeMode,
+        intakeMode: 'walk_in',
         scheduledAt,
       });
       navigate(`/app/jobs/${job.id}`);
@@ -213,17 +203,7 @@ export default function CreateJob() {
 
       <div className="jobcard-content">
         <form onSubmit={handleSubmit}>
-          <div className="intake-choice">
-            <button type="button" className={`intake-card${intakeMode === 'walk_in' ? ' on' : ''}`} onClick={() => setIntakeMode('walk_in')}>
-              <strong>Walk-in job card</strong>
-              <span>The vehicle is already here. Create the job card now.</span>
-            </button>
-            <button type="button" className={`intake-card${intakeMode === 'booking' ? ' on' : ''}`} onClick={() => setIntakeMode('booking')}>
-              <strong>Book a visit</strong>
-              <span>Reserve a date and time. A pending job card is opened for that slot.</span>
-            </button>
-          </div>
-
+          <h2 className="jobcard-section-title">Customer and vehicle</h2>
           {/* Customer search row */}
           <div className="jobcard-search-row">
             <div className="jobcard-search-combobox" ref={searchWrapRef}>
@@ -327,22 +307,13 @@ export default function CreateJob() {
                 <input className="form-control" readOnly value={today} />
               </div>
               <div className="jobcard-form-group">
-                <label>{intakeMode === 'booking' ? 'Arrival date' : 'Expected delivery'}</label>
+                <label>Expected delivery</label>
                 <input
                   type="date"
                   className="form-control"
                   value={expectedDeliveryDate}
                   onChange={(e) => setExpectedDeliveryDate(e.target.value)}
                 />
-                {intakeMode === 'booking' && (
-                  <input
-                    type="time"
-                    className="form-control"
-                    style={{ marginTop: 8 }}
-                    value={bookingTime}
-                    onChange={(e) => setBookingTime(e.target.value)}
-                  />
-                )}
               </div>
             </div>
             <div className="jobcard-form-row jobcard-form-row-full" style={{ marginTop: 16 }}>
@@ -377,7 +348,7 @@ export default function CreateJob() {
           {/* Complaint */}
           <div className="jobcard-complaint-wrap">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <label htmlFor="complaints" style={{ marginBottom: 0 }}>Customer Complaint / Concern</label>
+              <label htmlFor="complaints" className="jobcard-section-title" style={{ marginBottom: 0 }}>Complaint</label>
               <button
                 type="button"
                 className="btn btn-sm btn-secondary"
@@ -423,7 +394,7 @@ export default function CreateJob() {
 
           <div className="jobcard-actions">
             <button type="submit" className="jobcard-btn-primary" disabled={submitting}>
-              {submitting ? 'Saving…' : intakeMode === 'booking' ? 'Confirm booking' : 'Create job card'}
+              {submitting ? 'Saving…' : 'Create job card'}
             </button>
             <button type="button" className="btn btn-secondary" onClick={() => navigate('/app/jobs')}>
               Cancel

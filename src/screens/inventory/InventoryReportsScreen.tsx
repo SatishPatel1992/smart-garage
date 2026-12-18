@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
   cardBody: { marginLeft: 14 },
   cardLabel: { fontSize: 14, color: '#64748b' },
   cardValue: { fontSize: 22, fontWeight: '700', color: '#1e293b', marginTop: 2 },
-  sectionTitle: { fontSize: 16, fontWeight: '600', color: '#1e293b', marginBottom: 8 },
+  sectionTitle: { fontSize: 17, fontWeight: '700', color: '#0f172a', marginBottom: 8 },
   summaryRow: { flexDirection: 'row', gap: 8, marginBottom: 20 },
   summaryBox: { flex: 1, backgroundColor: '#fff', borderRadius: 10, padding: 12, alignItems: 'center' },
   summaryValue: { fontSize: 18, fontWeight: '700', color: '#1e293b' },

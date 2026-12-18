@@ -332,7 +332,7 @@ const styles = StyleSheet.create({
   sendLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
   linkBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#eff6ff', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, gap: 6 },
   linkBtnText: { fontSize: 14, color: '#3b82f6', fontWeight: '500' },
-  sectionTitle: { fontSize: 16, fontWeight: '600', color: '#1e293b', marginBottom: 10 },
+  sectionTitle: { fontSize: 17, fontWeight: '700', color: '#0f172a', marginBottom: 10 },
   muted: { fontSize: 14, color: '#94a3b8', marginBottom: 12 },
   row: {
     flexDirection: 'row',

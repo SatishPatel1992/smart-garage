@@ -24,13 +24,12 @@ function RootNavigator() {
     );
   }
   return (
-    <Stack.Navigator
-      key={isAuthenticated ? 'main' : 'login'}
-      screenOptions={{ headerShown: false }}
-      initialRouteName={isAuthenticated ? 'Main' : 'Login'}
-    >
-      <Stack.Screen name="Login" component={LoginScreen} />
-      <Stack.Screen name="Main" component={MainTabs} />
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      {isAuthenticated ? (
+        <Stack.Screen name="Main" component={MainTabs} />
+      ) : (
+        <Stack.Screen name="Login" component={LoginScreen} />
+      )}
     </Stack.Navigator>
   );
 }

@@ -43,7 +43,9 @@ export async function saveSession(session: StoredSession): Promise<void> {
 export async function clearSession(): Promise<void> {
   try {
     const file = sessionFile();
-    if (file.exists) file.delete();
+    if (!file.exists) return;
+    await file.write('');
+    file.delete();
   } catch {
     // The next launch simply finds no session.
   }
