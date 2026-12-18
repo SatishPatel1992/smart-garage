@@ -30,7 +30,7 @@ import type {
   InvoiceFormat,
   PaymentMethod,
 } from '../../types/models';
-import { jobs as jobsApi, serviceItems as serviceItemsApi, filterServiceItems, insurance as insuranceApi, estimates as estimatesApi, invoices as invoicesApi, users as usersApi, publicEstimateUrl } from '../../api/client';
+import { jobs as jobsApi, serviceItems as serviceItemsApi, insurance as insuranceApi, estimates as estimatesApi, invoices as invoicesApi, users as usersApi, publicEstimateUrl } from '../../api/client';
 import type { ServiceItemDto, InsuranceCompanyDto, EstimateDto, InvoiceDto, JobCardDto, UserDto } from '../../api/client';
 import { useSettings } from '../../context/SettingsContext';
 import { A4_PDF, buildInvoiceHtml as buildInvoiceHtmlPdf } from '../../utils/invoicePdf';
@@ -190,8 +190,8 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [showRevisions, setShowRevisions] = useState(false);
-  const [catalogue, setCatalogue] = useState<PartOrLabourItem[]>([]);
-  const [catalogueReady, setCatalogueReady] = useState(false);
+  const [searchResults, setSearchResults] = useState<PartOrLabourItem[]>([]);
+  const [catalogueReady, setCatalogueReady] = useState(true);
   const [insuranceCompanies, setInsuranceCompanies] = useState<InsuranceCompanyDto[]>([]);
   const [showCreateItemModal, setShowCreateItemModal] = useState(false);
   const [createItemName, setCreateItemName] = useState('');
@@ -209,18 +209,22 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   }, []);
 
   useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) {
+      setSearchResults([]);
+      setCatalogueReady(true);
+      return;
+    }
     let cancelled = false;
-    serviceItemsApi.loadCatalogue()
-      .then((items) => { if (!cancelled) setCatalogue(items as PartOrLabourItem[]); })
-      .catch(() => { if (!cancelled) setCatalogue([]); })
-      .finally(() => { if (!cancelled) setCatalogueReady(true); });
-    return () => { cancelled = true; };
-  }, []);
-
-  const searchResults = useMemo(
-    () => filterServiceItems(catalogue, searchQuery) as PartOrLabourItem[],
-    [catalogue, searchQuery],
-  );
+    setCatalogueReady(false);
+    const t = setTimeout(() => {
+      serviceItemsApi.list(q)
+        .then((res) => { if (!cancelled) setSearchResults(res.items as PartOrLabourItem[]); })
+        .catch(() => { if (!cancelled) setSearchResults([]); })
+        .finally(() => { if (!cancelled) setCatalogueReady(true); });
+    }, 120);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [searchQuery]);
 
   useEffect(() => {
     let cancelled = false;
@@ -358,7 +362,6 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         defaultUnitPrice: created.defaultUnitPrice,
         defaultTaxRatePercent: created.defaultTaxRatePercent,
       };
-      setCatalogue((prev) => [item, ...prev.filter((row) => row.id !== item.id)]);
       addEstimateItem(item);
       setShowCreateItemModal(false);
       setCreateItemName('');

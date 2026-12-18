@@ -5,7 +5,6 @@ import {
   estimates as estimatesApi,
   invoices as invoicesApi,
   serviceItems as serviceItemsApi,
-  filterServiceItems,
   publicEstimateUrl,
   insurance as insuranceApi,
   me as meApi,
@@ -118,8 +117,8 @@ export default function JobDetail() {
   const [insuranceCompanies,setInsuranceCompanies]= useState<InsuranceCompanyDto[]>([]);
   const [org,               setOrg]               = useState<OrgInfo>({ name: 'AutoCare' });
   const [orgSettings,       setOrgSettings]       = useState<OrgSettings>({});
-  const [catalogue,         setCatalogue]         = useState<ServiceItemDto[]>([]);
-  const [catalogueReady,    setCatalogueReady]    = useState(false);
+  const [serviceItems,      setServiceItems]      = useState<ServiceItemDto[]>([]);
+  const [catalogueReady,    setCatalogueReady]    = useState(true);
   const [loading,           setLoading]           = useState(true);
   const [error,             setError]             = useState<string | null>(null);
   const [updating,          setUpdating]          = useState(false);
@@ -229,18 +228,22 @@ export default function JobDetail() {
   }, [jobId]);
 
   useEffect(() => {
+    const q = itemSearch.trim();
+    if (!q) {
+      setServiceItems([]);
+      setCatalogueReady(true);
+      return;
+    }
     let cancelled = false;
-    serviceItemsApi.loadCatalogue()
-      .then((items) => { if (!cancelled) setCatalogue(items); })
-      .catch(() => { if (!cancelled) setCatalogue([]); })
-      .finally(() => { if (!cancelled) setCatalogueReady(true); });
-    return () => { cancelled = true; };
-  }, []);
-
-  const serviceItems = useMemo(
-    () => filterServiceItems(catalogue, itemSearch),
-    [catalogue, itemSearch],
-  );
+    setCatalogueReady(false);
+    const t = setTimeout(() => {
+      serviceItemsApi.list(q)
+        .then((r) => { if (!cancelled) setServiceItems(r.items ?? []); })
+        .catch(() => { if (!cancelled) setServiceItems([]); })
+        .finally(() => { if (!cancelled) setCatalogueReady(true); });
+    }, 120);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [itemSearch]);
 
   useEffect(() => {
     function handler(e: MouseEvent) {
@@ -444,7 +447,6 @@ export default function JobDetail() {
         defaultUnitPrice: price,
         defaultTaxRatePercent: isNaN(tax) ? defaultTax : tax,
       });
-      setCatalogue((prev) => [created, ...prev.filter((row) => row.id !== created.id)]);
       addLine(created);
       setShowCreateItem(false);
       setCreateItemName(''); setCreateItemPrice(''); setCreateItemTax('18');

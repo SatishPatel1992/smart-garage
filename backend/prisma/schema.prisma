@@ -626,6 +626,7 @@ model ServiceItem {
   updatedAt            DateTime @updatedAt @map("updated_at")
 
   @@index([organizationId])
+  @@index([organizationId, isActive, name], map: "service_items_org_active_name_idx")
   @@index([type])
   @@index([name])
   @@map("service_items")

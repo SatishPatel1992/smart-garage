@@ -7,4 +7,7 @@ web/dist/
 backend/node_modules/
 backend/dist/
 backend/.env
+.env
 .env.*
+!.env.example
+dist/

@@ -1,15 +1,10 @@
 /**
- * REST API client for Smart Garage backend.
- * Default: Android emulator → http://10.0.2.2:3000, else http://localhost:3000.
- * Override with EXPO_PUBLIC_API_URL (e.g. http://YOUR_PC_IP:3000 for physical device).
+ * REST API client for the AutoCare app.
+ * Uses EXPO_PUBLIC_API_URL when set. Otherwise the live HTTPS API.
+ * A local http:// address needs a native rebuild with cleartext traffic allowed.
  */
 
-import { Platform } from 'react-native';
-
-const DEFAULT_BASE_URL =
-  Platform.OS === 'android'
-    ? 'http://10.0.2.2:3000'  // Android emulator: host machine
-    : 'http://192.168.29.157:3000'; // iOS simulator / web
+const DEFAULT_BASE_URL = 'https://autocareapi.sptechsolution.com';
 
 const getBaseUrl = (): string => {
   const env = process.env.EXPO_PUBLIC_API_URL;

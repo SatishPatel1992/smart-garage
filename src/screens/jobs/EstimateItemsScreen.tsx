@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { JobsStackParamList } from '../../navigation/JobsStack';
 import type { EstimateItemLine, PartOrLabourItem } from '../../types/models';
-import { serviceItems as serviceItemsApi, filterServiceItems } from '../../api/client';
+import { serviceItems as serviceItemsApi } from '../../api/client';
 import { useSettings } from '../../context/SettingsContext';
 
 type Props = NativeStackScreenProps<JobsStackParamList, 'EstimateItems'>;
@@ -42,7 +42,7 @@ export default function EstimateItemsScreen({ route }: Props) {
   const [includeGST, setIncludeGST] = useState(true);
   const [lines, setLines] = useState<EstimateItemLine[]>([]);
   const [paidAmount, setPaidAmount] = useState(0);
-  const [catalogue, setCatalogue] = useState<PartOrLabourItem[]>([]);
+  const [searchResults, setSearchResults] = useState<PartOrLabourItem[]>([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [createName, setCreateName] = useState('');
   const [createType, setCreateType] = useState<'part' | 'labour'>('part');
@@ -51,17 +51,19 @@ export default function EstimateItemsScreen({ route }: Props) {
   const [createSubmitting, setCreateSubmitting] = useState(false);
 
   useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) {
+      setSearchResults([]);
+      return;
+    }
     let cancelled = false;
-    serviceItemsApi.loadCatalogue()
-      .then((items) => { if (!cancelled) setCatalogue(items as PartOrLabourItem[]); })
-      .catch(() => { if (!cancelled) setCatalogue([]); });
-    return () => { cancelled = true; };
-  }, []);
-
-  const searchResults = useMemo(
-    () => filterServiceItems(catalogue, searchQuery) as PartOrLabourItem[],
-    [catalogue, searchQuery],
-  );
+    const t = setTimeout(() => {
+      serviceItemsApi.list(q)
+        .then((res) => { if (!cancelled) setSearchResults(res.items as PartOrLabourItem[]); })
+        .catch(() => { if (!cancelled) setSearchResults([]); });
+    }, 120);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [searchQuery]);
 
   const taxRates = gstEnabled ? getTaxRates() : [0];
 
@@ -124,7 +126,6 @@ export default function EstimateItemsScreen({ route }: Props) {
         defaultUnitPrice: created.defaultUnitPrice,
         defaultTaxRatePercent: created.defaultTaxRatePercent,
       };
-      setCatalogue((prev) => [item, ...prev.filter((row) => row.id !== item.id)]);
       addItem(item);
       setShowCreateModal(false);
       setCreateName('');

@@ -23,16 +23,21 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
 
   const q = (req.query.q as string)?.trim() ?? '';
   const type = req.query.type as string | undefined;
-  const where: { organizationId: string; isActive: true; name?: { contains: string }; type?: string } = {
-    organizationId: user.organizationId,
-    isActive: true,
-  };
-  if (q) where.name = { contains: q };
-  if (type === 'part' || type === 'labour') where.type = type;
+  const itemType = type === 'part' || type === 'labour' ? type : undefined;
+
+  if (q) {
+    const items = await searchServiceItems(user.organizationId, q, itemType);
+    res.json({ items });
+    return;
+  }
+
   const items = await prisma.serviceItem.findMany({
-    where,
+    where: {
+      organizationId: user.organizationId,
+      isActive: true,
+      ...(itemType ? { type: itemType } : {}),
+    },
     orderBy: [{ name: 'asc' }],
-    take: q ? 20 : undefined,
     select: {
       id: true,
       name: true,
@@ -51,6 +56,141 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     })),
   });
 });
+
+type ServiceItemRow = {
+  id: string;
+  name: string;
+  type: string;
+  defaultUnitPrice: unknown;
+  defaultTaxRatePercent: unknown;
+};
+
+function mapServiceItem(row: ServiceItemRow) {
+  return {
+    id: row.id,
+    name: row.name,
+    type: row.type,
+    defaultUnitPrice: Number(row.defaultUnitPrice),
+    defaultTaxRatePercent: Number(row.defaultTaxRatePercent),
+  };
+}
+
+function likeTerm(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
+function fullTextQuery(value: string): string | null {
+  const tokens = value
+    .split(/\s+/)
+    .map((token) => token.replace(/[+\-><()~*"@]/g, ''))
+    .filter((token) => token.length >= 3);
+  if (tokens.length === 0) return null;
+  return tokens.map((token) => `+${token}*`).join(' ');
+}
+
+async function searchServiceItems(organizationId: string, q: string, type?: 'part' | 'labour') {
+  const term = likeTerm(q);
+  const prefix = `${term}%`;
+  const contains = `%${term}%`;
+  const seen = new Set<string>();
+  const rows: ServiceItemRow[] = [];
+
+  const take = (found: ServiceItemRow[]) => {
+    for (const row of found) {
+      if (seen.has(row.id) || rows.length >= 20) continue;
+      seen.add(row.id);
+      rows.push(row);
+    }
+  };
+
+  const ft = fullTextQuery(q);
+  if (ft) {
+    try {
+      take(type
+        ? await prisma.$queryRaw<ServiceItemRow[]>`
+            SELECT id, name, type,
+                   default_unit_price AS defaultUnitPrice,
+                   default_tax_rate_percent AS defaultTaxRatePercent
+            FROM service_items
+            WHERE organization_id = ${organizationId}
+              AND is_active = true
+              AND type = ${type}
+              AND MATCH(name) AGAINST (${ft} IN BOOLEAN MODE)
+            ORDER BY name ASC
+            LIMIT 20
+          `
+        : await prisma.$queryRaw<ServiceItemRow[]>`
+            SELECT id, name, type,
+                   default_unit_price AS defaultUnitPrice,
+                   default_tax_rate_percent AS defaultTaxRatePercent
+            FROM service_items
+            WHERE organization_id = ${organizationId}
+              AND is_active = true
+              AND MATCH(name) AGAINST (${ft} IN BOOLEAN MODE)
+            ORDER BY name ASC
+            LIMIT 20
+          `);
+    } catch {
+      // Full-text index is applied by migration; prefix search still works without it.
+    }
+  }
+
+  if (rows.length < 20) {
+    take(type
+      ? await prisma.$queryRaw<ServiceItemRow[]>`
+          SELECT id, name, type,
+                 default_unit_price AS defaultUnitPrice,
+                 default_tax_rate_percent AS defaultTaxRatePercent
+          FROM service_items
+          WHERE organization_id = ${organizationId}
+            AND is_active = true
+            AND type = ${type}
+            AND name LIKE ${prefix}
+          ORDER BY name ASC
+          LIMIT 20
+        `
+      : await prisma.$queryRaw<ServiceItemRow[]>`
+          SELECT id, name, type,
+                 default_unit_price AS defaultUnitPrice,
+                 default_tax_rate_percent AS defaultTaxRatePercent
+          FROM service_items
+          WHERE organization_id = ${organizationId}
+            AND is_active = true
+            AND name LIKE ${prefix}
+          ORDER BY name ASC
+          LIMIT 20
+        `);
+  }
+
+  if (rows.length < 20) {
+    take(type
+      ? await prisma.$queryRaw<ServiceItemRow[]>`
+          SELECT id, name, type,
+                 default_unit_price AS defaultUnitPrice,
+                 default_tax_rate_percent AS defaultTaxRatePercent
+          FROM service_items
+          WHERE organization_id = ${organizationId}
+            AND is_active = true
+            AND type = ${type}
+            AND name LIKE ${contains}
+          ORDER BY name ASC
+          LIMIT 20
+        `
+      : await prisma.$queryRaw<ServiceItemRow[]>`
+          SELECT id, name, type,
+                 default_unit_price AS defaultUnitPrice,
+                 default_tax_rate_percent AS defaultTaxRatePercent
+          FROM service_items
+          WHERE organization_id = ${organizationId}
+            AND is_active = true
+            AND name LIKE ${contains}
+          ORDER BY name ASC
+          LIMIT 20
+        `);
+  }
+
+  return rows.map(mapServiceItem);
+}
 
 /** POST /service-items – add part or labour item (admin or advisor) */
 router.post('/', async (req: Request, res: Response): Promise<void> => {

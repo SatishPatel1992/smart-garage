@@ -1,6 +1,4 @@
-import { useEffect } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { serviceItems as serviceItemsApi } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { canAccess } from '../utils/roleAccess';
 import type { AppSection } from '../utils/roleAccess';
@@ -67,11 +65,6 @@ export default function Layout() {
   const visibleMainNav = mainNav.filter((item) => canAccess(user?.role, item.section));
   const visibleAdminNav = adminNav.filter((item) => canAccess(user?.role, item.section));
   const visibleAccountNav = accountNav.filter((item) => canAccess(user?.role, item.section));
-  useEffect(() => {
-    if (portalLocked) return;
-    void serviceItemsApi.loadCatalogue().catch(() => undefined);
-  }, [portalLocked]);
-
   const initials = user?.name
     ? user.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
     : user?.email?.[0]?.toUpperCase() ?? 'U';
