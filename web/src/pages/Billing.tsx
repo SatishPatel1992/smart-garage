@@ -1,11 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { invoices as invoicesApi, creditNotes as cnApi } from '../api/client';
-import type { InvoiceListItemDto, CreditNoteDto } from '../api/client';
+import { invoices as invoicesApi, creditNotes as cnApi, payments as paymentsApi } from '../api/client';
+import type { InvoiceListItemDto, CreditNoteDto, DayCloseDto } from '../api/client';
 
 function fmtDate(iso?: string) {
   if (!iso) return '—';
   return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function currentMonthValue() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function inBillingMonth(iso: string | undefined, month: string) {
+  if (month === 'all') return true;
+  if (!iso) return false;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return false;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` === month;
 }
 
 export default function Billing() {
@@ -21,6 +34,8 @@ export default function Billing() {
   const [cnReason,      setCnReason]      = useState('');
   const [cnError,       setCnError]       = useState('');
   const [cnSubmitting,  setCnSubmitting]  = useState(false);
+  const [billingMonth, setBillingMonth] = useState(currentMonthValue);
+  const [dayClose, setDayClose] = useState<DayCloseDto | null>(null);
 
   const fetchAll = useCallback(async () => {
     setLoading(true); setError(null);
@@ -34,13 +49,20 @@ export default function Billing() {
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
-  const totalBilled    = invoices.reduce((s, i) => s + i.totalAmount, 0);
-  const totalPaid      = invoices.reduce((s, i) => s + i.paidAmount, 0);
-  const totalCredited  = creditNotes.reduce((s, cn) => s + cn.amount, 0);
+  useEffect(() => {
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    paymentsApi.dayClose(today).then(setDayClose).catch(() => setDayClose(null));
+  }, []);
+
+  const monthInvoices = invoices.filter((inv) => inBillingMonth(inv.createdAt, billingMonth));
+  const monthCreditNotes = creditNotes.filter((cn) => inBillingMonth(cn.createdAt, billingMonth));
+  const totalBilled    = monthInvoices.reduce((s, i) => s + i.totalAmount, 0);
+  const totalPaid      = monthInvoices.reduce((s, i) => s + i.paidAmount, 0);
+  const totalCredited  = monthCreditNotes.reduce((s, cn) => s + cn.amount, 0);
   const outstanding    = totalBilled - totalPaid - totalCredited;
 
   // Credit notes keyed by invoiceId for quick lookup
-  const cnByInvoice = creditNotes.reduce<Record<string, CreditNoteDto[]>>((acc, cn) => {
+  const cnByInvoice = monthCreditNotes.reduce<Record<string, CreditNoteDto[]>>((acc, cn) => {
     if (!acc[cn.invoiceId]) acc[cn.invoiceId] = [];
     acc[cn.invoiceId].push(cn);
     return acc;
@@ -80,9 +102,20 @@ export default function Billing() {
             <h1 className="page-title">Billing</h1>
             <p className="page-subtitle">Invoices, payments and credit notes</p>
           </div>
-          <div className="page-header-actions">
+          <div className="page-header-actions" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.875rem', fontWeight: 600 }}>
+              Month
+              <input
+                type="month"
+                className="form-control"
+                value={billingMonth === 'all' ? '' : billingMonth}
+                onChange={(e) => setBillingMonth(e.target.value || currentMonthValue())}
+              />
+            </label>
+            <button type="button" className="btn btn-secondary" onClick={() => setBillingMonth(currentMonthValue())}>This month</button>
+            <button type="button" className="btn btn-secondary" onClick={() => setBillingMonth('all')}>All months</button>
             <Link to="/app/credit-notes" className="btn btn-secondary">
-              📋 Credit Notes
+              Credit Notes
             </Link>
           </div>
         </div>
@@ -115,6 +148,17 @@ export default function Billing() {
           </div>
         </div>
 
+        <div className="card" style={{ marginBottom: 16, padding: 16 }}>
+          <div className="card-title">Today’s collection</div>
+          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 10, fontWeight: 700 }}>
+            <span>Cash ₹{(dayClose?.cash ?? 0).toLocaleString('en-IN')}</span>
+            <span>UPI ₹{(dayClose?.upi ?? 0).toLocaleString('en-IN')}</span>
+            <span>Card ₹{(dayClose?.card ?? 0).toLocaleString('en-IN')}</span>
+            <span>Bank ₹{(dayClose?.bankTransfer ?? 0).toLocaleString('en-IN')}</span>
+            <span style={{ color: '#15803d' }}>Total ₹{(dayClose?.collected ?? 0).toLocaleString('en-IN')}</span>
+          </div>
+        </div>
+
         {/* Invoice list */}
         <div className="card list-card">
           <div className="card-header">
@@ -138,16 +182,16 @@ export default function Billing() {
                 </tr>
               </thead>
               <tbody>
-                {invoices.length === 0 ? (
+                {monthInvoices.length === 0 ? (
                   <tr><td colSpan={8}>
                     <div className="empty-state">
                       <div className="empty-state-icon">🧾</div>
-                      <div className="empty-state-title">No invoices yet</div>
-                      <div className="empty-state-desc">Invoices are generated from completed job cards.</div>
+                      <div className="empty-state-title">No invoices for this month</div>
+                      <div className="empty-state-desc">Change the month, or choose All months.</div>
                     </div>
                   </td></tr>
                 ) : (
-                  invoices.map(inv => {
+                  monthInvoices.map(inv => {
                     const credited = (cnByInvoice[inv.id] ?? []).reduce((s, cn) => s + cn.amount, 0);
                     const balance  = inv.totalAmount - inv.paidAmount - credited;
                     return (
@@ -191,7 +235,7 @@ export default function Billing() {
         </div>
 
         {/* Credit notes sub-list */}
-        {creditNotes.length > 0 && (
+        {monthCreditNotes.length > 0 && (
           <div className="card">
             <div className="card-header">
               <div className="card-title">Recent Credit Notes</div>
@@ -209,7 +253,7 @@ export default function Billing() {
                   </tr>
                 </thead>
                 <tbody>
-                  {creditNotes.slice(0, 5).map(cn => (
+                  {monthCreditNotes.slice(0, 5).map(cn => (
                     <tr key={cn.id}>
                       <td><span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#6d28d9' }}>{cn.creditNoteNumber}</span></td>
                       <td><span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8125rem' }}>{cn.invoiceNumber ?? '—'}</span></td>

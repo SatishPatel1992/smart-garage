@@ -19,6 +19,7 @@ export default function Settings() {
     gstin: '',
     currency: 'INR',
     gstEnabled: true,
+    inventoryTrackingEnabled: false,
     defaultGstRatePercent: 18,
     estimateValidityDays: 14,
     lowStockThreshold: 5,
@@ -45,6 +46,7 @@ export default function Settings() {
           gstin: org.gstin ?? '',
           currency: s.currency ?? 'INR',
           gstEnabled: s.gstEnabled ?? true,
+          inventoryTrackingEnabled: s.inventoryTrackingEnabled === true,
           defaultGstRatePercent: s.defaultGstRatePercent ?? 18,
           estimateValidityDays: s.estimateValidityDays ?? 14,
           lowStockThreshold: s.lowStockThreshold ?? 5,
@@ -74,6 +76,7 @@ export default function Settings() {
         settings: {
           currency: orgForm.currency.trim() || 'INR',
           gstEnabled: orgForm.gstEnabled,
+          inventoryTrackingEnabled: orgForm.inventoryTrackingEnabled,
           defaultGstRatePercent: Number(orgForm.defaultGstRatePercent) || 18,
           estimateValidityDays: Number(orgForm.estimateValidityDays) || 14,
           lowStockThreshold: Number(orgForm.lowStockThreshold) || 5,
@@ -174,6 +177,16 @@ export default function Settings() {
               <div className="form-group">
                 <label>Estimate Validity (days)</label>
                 <input type="number" min={1} max={90} className="form-control" value={orgForm.estimateValidityDays} onChange={(e) => setOrgForm((p) => ({ ...p, estimateValidityDays: Number(e.target.value) }))} />
+              </div>
+              <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                <label>Track shelf stock</label>
+                <select className="form-control" value={orgForm.inventoryTrackingEnabled ? 'yes' : 'no'} onChange={(e) => setOrgForm((p) => ({ ...p, inventoryTrackingEnabled: e.target.value === 'yes' }))}>
+                  <option value="no">No — add any part to the estimate</option>
+                  <option value="yes">Yes — after approval, use the shelf and buy the rest</option>
+                </select>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                  Leave this off if the garage does not keep a shelf count. Turn it on to use available parts first and order the missing parts from vendors.
+                </div>
               </div>
               <div className="form-group">
                 <label>Low Stock Threshold</label>

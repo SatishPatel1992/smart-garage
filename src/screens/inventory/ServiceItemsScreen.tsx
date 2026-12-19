@@ -17,7 +17,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { MoreStackParamList } from '../../navigation/MoreStack';
-import { serviceItems as serviceItemsApi, filterServiceItems } from '../../api/client';
+import { serviceItems as serviceItemsApi, filterServiceItems, parts as partsApi } from '../../api/client';
 import type { ServiceItemDto } from '../../api/client';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'ServiceItems'>;
@@ -35,6 +35,8 @@ export default function ServiceItemsScreen({ navigation }: Props) {
   const [createPrice, setCreatePrice] = useState('');
   const [createTaxPercent, setCreateTaxPercent] = useState('18');
   const [createSubmitting, setCreateSubmitting] = useState(false);
+  const [stockItem, setStockItem] = useState<ServiceItemDto | null>(null);
+  const [stockQty, setStockQty] = useState('');
 
   const fetchItems = useCallback(() => {
     setLoading(true);
@@ -99,10 +101,15 @@ export default function ServiceItemsScreen({ navigation }: Props) {
       <View style={styles.main}>
         <Text style={styles.name}>{item.name}</Text>
         <Text style={styles.meta}>
-          {item.type === 'part' ? 'Part' : 'Labour'} · Tax {item.defaultTaxRatePercent}%
+          {item.type === 'part' ? `Part · On shelf: ${item.stockQuantity ?? 0}` : 'Labour'} · Tax {item.defaultTaxRatePercent}%
         </Text>
       </View>
       <Text style={styles.price}>₹{item.defaultUnitPrice.toLocaleString('en-IN')}</Text>
+      {item.type === 'part' && (
+        <TouchableOpacity style={styles.stockBtn} onPress={() => { setStockItem(item); setStockQty(''); }}>
+          <Text style={styles.stockBtnText}>Add stock</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 
@@ -236,6 +243,46 @@ export default function ServiceItemsScreen({ navigation }: Props) {
           </ScrollView>
         </View>
       </Modal>
+      <Modal visible={!!stockItem} transparent animationType="fade" onRequestClose={() => setStockItem(null)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Add stock</Text>
+            <Text style={styles.meta}>{stockItem?.name} · On shelf {stockItem?.stockQuantity ?? 0}</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={stockQty}
+              onChangeText={setStockQty}
+              placeholder="Quantity received"
+              placeholderTextColor="#94a3b8"
+              keyboardType="decimal-pad"
+            />
+            <View style={styles.modalButtons}>
+              <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setStockItem(null)}>
+                <Text style={styles.modalCancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalSubmitBtn}
+                onPress={async () => {
+                  const quantity = parseFloat(stockQty);
+                  if (!stockItem || !(quantity > 0)) {
+                    Alert.alert('Invalid', 'Enter the quantity received.');
+                    return;
+                  }
+                  try {
+                    await partsApi.receive({ name: stockItem.name, quantity, price: stockItem.defaultUnitPrice });
+                    setStockItem(null);
+                    fetchItems();
+                  } catch (e) {
+                    Alert.alert('Error', e instanceof Error ? e.message : 'Could not add stock.');
+                  }
+                }}
+              >
+                <Text style={styles.modalSubmitBtnText}>Save</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -300,6 +347,8 @@ const styles = StyleSheet.create({
   name: { fontSize: 16, fontWeight: '600', color: '#1e293b' },
   meta: { fontSize: 13, color: '#64748b', marginTop: 2 },
   price: { fontSize: 15, fontWeight: '600', color: '#1e293b' },
+  stockBtn: { marginLeft: 8, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: '#0f172a' },
+  stockBtnText: { color: '#fff', fontWeight: '700', fontSize: 12 },
   empty: { padding: 32, alignItems: 'center' },
   emptyText: { fontSize: 15, color: '#64748b', textAlign: 'center' },
   modalOverlay: {

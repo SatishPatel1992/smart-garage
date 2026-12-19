@@ -138,6 +138,9 @@ export function buildEstimateHtml(
   .info-detail { font-size: 11px; color: #4b5563; line-height: 1.65; }
   .info-detail b { color: #374151; }
   .intro-note { border: 1px solid #dde3ec; border-top: none; padding: 8px 12px; font-size: 11px; color: #374151; background: #f9fafb; line-height: 1.5; }
+  .concern-box { border: 1px solid #dde3ec; border-top: none; padding: 10px 12px; background: #fffbeb; }
+  .concern-label { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #92400e; margin-bottom: 4px; }
+  .concern-text { font-size: 12px; color: #1f2937; line-height: 1.55; white-space: pre-wrap; }
   .items-wrap { border: 1px solid #dde3ec; border-top: none; overflow: hidden; }
   table { width: 100%; border-collapse: collapse; }
   thead tr { background: #e8edf5; }
@@ -245,8 +248,9 @@ export function buildEstimateHtml(
     This estimate is valid until <strong>${fmtDate(estimate.validUntil)}</strong>.
     Kindly review and approve at your earliest convenience.
   </div>
-  <div class="intro-note">
-    <strong>Customer concern / complaint:</strong> ${escapeHtml(job.complaints || '—')}
+  <div class="concern-box">
+    <div class="concern-label">Customer complaints and concerns</div>
+    <div class="concern-text">${escapeHtml(job.complaints || '—').replace(/\n/g, '<br>')}</div>
   </div>
   <div class="items-wrap">
     <table>

@@ -7,6 +7,7 @@ import PartsCatalogueScreen from '../screens/inventory/PartsCatalogueScreen';
 import ServiceItemsScreen from '../screens/inventory/ServiceItemsScreen';
 import PartFormScreen from '../screens/inventory/PartFormScreen';
 import StockInOutScreen from '../screens/inventory/StockInOutScreen';
+import PartsToBuyScreen from '../screens/inventory/PartsToBuyScreen';
 import LowStockAlertsScreen from '../screens/inventory/LowStockAlertsScreen';
 import VendorsScreen from '../screens/inventory/VendorsScreen';
 import VendorDetailScreen from '../screens/inventory/VendorDetailScreen';
@@ -34,6 +35,7 @@ export type MoreStackParamList = {
   ServiceItems: undefined;
   PartForm: { partId?: string };
   StockInOut: undefined;
+  PartsToBuy: undefined;
   LowStockAlerts: undefined;
   Vendors: undefined;
   VendorDetail: { vendorId: string };
@@ -69,6 +71,7 @@ export default function MoreStack() {
       <Stack.Screen name="ServiceItems" component={ServiceItemsScreen} options={{ title: 'Parts & labour (estimates)' }} />
       <Stack.Screen name="PartForm" component={PartFormScreen} options={{ title: 'Part' }} />
       <Stack.Screen name="StockInOut" component={StockInOutScreen} options={{ title: 'Stock in/out' }} />
+      <Stack.Screen name="PartsToBuy" component={PartsToBuyScreen} options={{ title: 'Parts to buy' }} />
       <Stack.Screen name="LowStockAlerts" component={LowStockAlertsScreen} options={{ title: 'Low-stock alerts' }} />
       <Stack.Screen name="Vendors" component={VendorsScreen} options={{ title: 'Vendors' }} />
       <Stack.Screen name="VendorDetail" component={VendorDetailScreen} options={{ title: 'Vendor' }} />

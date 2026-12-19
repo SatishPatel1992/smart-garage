@@ -18,8 +18,8 @@ import type { MainTabParamList } from '../../navigation/MainTabs';
 import { A4_PDF, buildInvoiceHtml } from '../../utils/invoicePdf';
 import { useSettings } from '../../context/SettingsContext';
 import type { Invoice, InvoiceFormat, RecurringFrequency } from '../../types/models';
-import { invoices as invoicesApi, creditNotes as creditNotesApi, customers as customersApi, recurringContracts as recurringApi } from '../../api/client';
-import type { InvoiceListItemDto, CreditNoteDto, RecurringContractDto, CustomerWithVehiclesDto } from '../../api/client';
+import { invoices as invoicesApi, creditNotes as creditNotesApi, customers as customersApi, recurringContracts as recurringApi, payments as paymentsApi } from '../../api/client';
+import type { InvoiceListItemDto, CreditNoteDto, RecurringContractDto, CustomerWithVehiclesDto, DayCloseDto } from '../../api/client';
 import { jobs as jobsApi } from '../../api/client';
 import { estimates as estimatesApi } from '../../api/client';
 import type { JobCard } from '../../types/models';
@@ -33,6 +33,23 @@ type TabType = 'invoices' | 'credit_notes' | 'recurring';
 
 /** Invoice from API list with optional job number for display */
 type InvoiceWithJobNumber = Invoice & { jobNumber?: string };
+
+function startOfMonth(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+function inBillingMonth(iso: string | undefined, month: Date | 'all') {
+  if (month === 'all') return true;
+  if (!iso) return false;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return false;
+  return date.getFullYear() === month.getFullYear() && date.getMonth() === month.getMonth();
+}
+
+function monthLabel(month: Date | 'all') {
+  if (month === 'all') return 'All months';
+  return month.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+}
 
 function dtoToInvoice(d: InvoiceListItemDto): InvoiceWithJobNumber {
   return {
@@ -103,6 +120,8 @@ export default function BillingScreen({ navigation }: Props) {
   const [newRecurringDesc, setNewRecurringDesc] = useState('');
   const [newRecurringAmount, setNewRecurringAmount] = useState('');
   const [newRecurringFreq, setNewRecurringFreq] = useState<RecurringFrequency>('monthly');
+  const [billingMonth, setBillingMonth] = useState<Date | 'all'>(() => startOfMonth(new Date()));
+  const [dayClose, setDayClose] = useState<DayCloseDto | null>(null);
 
   const refreshInvoices = useCallback(() => {
     setInvoicesLoading(true);
@@ -132,6 +151,8 @@ export default function BillingScreen({ navigation }: Props) {
     refreshCreditNotes();
     refreshRecurring();
     customersApi.list().then((res) => setCustomers(res.customers)).catch(() => setCustomers([]));
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    paymentsApi.dayClose(today).then(setDayClose).catch(() => setDayClose(null));
   }, [refreshInvoices, refreshCreditNotes, refreshRecurring]);
 
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
@@ -268,6 +289,15 @@ export default function BillingScreen({ navigation }: Props) {
 
   const customerName = (id: string, fallback?: string) => customers.find((c) => c.id === id)?.name ?? fallback ?? id;
 
+  const monthInvoices = invoices.filter((inv) => inBillingMonth(inv.createdAt, billingMonth));
+  const monthCreditNotes = creditNotes.filter((cn) => inBillingMonth(cn.createdAt, billingMonth));
+  const shiftMonth = (delta: number) => {
+    setBillingMonth((current) => {
+      const base = current === 'all' ? startOfMonth(new Date()) : current;
+      return new Date(base.getFullYear(), base.getMonth() + delta, 1);
+    });
+  };
+
   const tabOptions: { key: TabType; label: string }[] = [
     { key: 'invoices', label: 'Invoices' },
     { key: 'credit_notes', label: 'Credit notes' },
@@ -293,6 +323,29 @@ export default function BillingScreen({ navigation }: Props) {
         </View>
       </View>
 
+      <View style={styles.monthBar}>
+        <TouchableOpacity style={styles.monthBtn} onPress={() => shiftMonth(-1)}>
+          <Ionicons name="chevron-back" size={18} color="#0f172a" />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.monthLabelBtn} onPress={() => setBillingMonth(startOfMonth(new Date()))}>
+          <Text style={styles.monthLabel}>{monthLabel(billingMonth)}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.monthBtn} onPress={() => shiftMonth(1)}>
+          <Ionicons name="chevron-forward" size={18} color="#0f172a" />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.monthAllBtn} onPress={() => setBillingMonth(billingMonth === 'all' ? startOfMonth(new Date()) : 'all')}>
+          <Text style={styles.monthAllText}>{billingMonth === 'all' ? 'This month' : 'All'}</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.closeCard}>
+        <Text style={styles.closeTitle}>Today’s collection</Text>
+        <Text style={styles.closeLine}>
+          Cash ₹{(dayClose?.cash ?? 0).toLocaleString('en-IN')} · UPI ₹{(dayClose?.upi ?? 0).toLocaleString('en-IN')} · Card ₹{(dayClose?.card ?? 0).toLocaleString('en-IN')} · Bank ₹{(dayClose?.bankTransfer ?? 0).toLocaleString('en-IN')}
+        </Text>
+        <Text style={styles.closeTotal}>Collected ₹{(dayClose?.collected ?? 0).toLocaleString('en-IN')}</Text>
+      </View>
+
       {tab === 'invoices' && (
         <>
           {invoicesLoading ? (
@@ -309,13 +362,13 @@ export default function BillingScreen({ navigation }: Props) {
             </View>
           ) : (
         <FlatList
-          data={invoices}
+          data={monthInvoices}
           keyExtractor={(i) => i.id}
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={
             <View style={styles.empty}>
-              <Text style={styles.emptyText}>No invoices yet</Text>
-              <Text style={styles.emptyHint}>Create from a job: approve estimate then Create invoice.</Text>
+              <Text style={styles.emptyText}>No invoices for {monthLabel(billingMonth).toLowerCase()}</Text>
+              <Text style={styles.emptyHint}>Change the month, or choose All.</Text>
             </View>
           }
           renderItem={({ item: inv }) => {
@@ -334,6 +387,7 @@ export default function BillingScreen({ navigation }: Props) {
                   </View>
                   <Text style={styles.jobRef}>{jobRef}</Text>
                   <Text style={styles.total}>₹{inv.totalAmount.toLocaleString('en-IN')} · Paid ₹{paid.toLocaleString('en-IN')}</Text>
+                  <Text style={styles.date}>{inv.createdAt ? new Date(inv.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</Text>
                 </TouchableOpacity>
                 <View style={styles.actions}>
                   <TouchableOpacity style={styles.actionBtn} onPress={() => shareInvoicePdf(inv, 'proforma')}>
@@ -367,7 +421,7 @@ export default function BillingScreen({ navigation }: Props) {
 
       {tab === 'credit_notes' && (
         <FlatList
-          data={creditNotes}
+          data={monthCreditNotes}
           keyExtractor={(c) => c.id}
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={
@@ -516,6 +570,16 @@ export default function BillingScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f1f5f9' },
   tabWrapper: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, backgroundColor: '#f1f5f9' },
+  monthBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
+  monthBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#e2e8f0' },
+  monthLabelBtn: { flex: 1, alignItems: 'center' },
+  monthLabel: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
+  monthAllBtn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: '#0f172a' },
+  monthAllText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  closeCard: { marginHorizontal: 16, marginBottom: 8, backgroundColor: '#0f172a', borderRadius: 12, padding: 12 },
+  closeTitle: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  closeLine: { color: '#e2e8f0', marginTop: 4, fontSize: 13 },
+  closeTotal: { color: '#86efac', marginTop: 6, fontWeight: '700' },
   tabTrack: {
     flexDirection: 'row',
     backgroundColor: '#e2e8f0',

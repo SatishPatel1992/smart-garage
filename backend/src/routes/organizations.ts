@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireRole } from '../middleware/requireRole.js';
+import { syncOpenJobsForTracking } from '../lib/jobStock.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -22,6 +23,7 @@ const settingsBody = z.object({
     invoiceDefaultFormat: z.enum(['proforma', 'tax']).optional(),
     logoUrl: z.string().max(500).optional().nullable(),
     gstEnabled: z.boolean().optional(),
+    inventoryTrackingEnabled: z.boolean().optional(),
     onboardingCompleted: z.boolean().optional(),
   }).optional(),
 });
@@ -59,6 +61,9 @@ router.patch('/settings', requireRole('admin'), async (req: Request, res: Respon
       settings: updatedSettings as Prisma.InputJsonValue,
     },
   });
+  if (settings?.inventoryTrackingEnabled !== undefined) {
+    await syncOpenJobsForTracking(user.organizationId, settings.inventoryTrackingEnabled === true);
+  }
   res.json({ ok: true });
 });
 

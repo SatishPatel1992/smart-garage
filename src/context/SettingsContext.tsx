@@ -34,6 +34,7 @@ type SettingsContextValue = SettingsState & {
   getCurrency: () => string;
   /** When true, tax is shown in estimates/invoices and GSTIN is required */
   isGstEnabled: () => boolean;
+  isInventoryTrackingEnabled: () => boolean;
 };
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -115,6 +116,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     return state.organization?.settings?.gstEnabled === true;
   }, [state.organization?.settings?.gstEnabled]);
 
+  const isInventoryTrackingEnabled = useCallback((): boolean => {
+    return state.organization?.settings?.inventoryTrackingEnabled === true;
+  }, [state.organization?.settings?.inventoryTrackingEnabled]);
+
   const value: SettingsContextValue = {
     ...state,
     refresh,
@@ -126,6 +131,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     getInvoiceDefaultFormat,
     getCurrency,
     isGstEnabled,
+    isInventoryTrackingEnabled,
   };
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;

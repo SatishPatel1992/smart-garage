@@ -6,6 +6,7 @@ import { getNextDocumentNumber } from '../lib/documentNumber.js';
 import { rejectIfDelivered } from '../lib/deliveredLock.js';
 import { requireAuth } from '../middleware/auth.js';
 import { asyncHandler } from '../lib/dbError.js';
+import { StockError, syncApprovedJobStock } from '../lib/jobStock.js';
 
 const router = Router();
 
@@ -51,6 +52,7 @@ router.get('/public/:id', async (req: Request, res: Response): Promise<void> => 
       make: estimate.jobCard.vehicle.make,
       model: estimate.jobCard.vehicle.model,
     },
+    complaints: estimate.jobCard.complaints,
     lines: estimate.lines.map((l) => ({
       id: l.id,
       description: l.description,
@@ -69,7 +71,10 @@ router.get('/public/:id', async (req: Request, res: Response): Promise<void> => 
 router.post('/public/:id/approve', async (req: Request, res: Response): Promise<void> => {
   const estimate = await prisma.estimate.findUnique({
     where: { id: req.params.id },
-    include: { jobCard: { select: { deletedAt: true, stage: true } } },
+    include: {
+      lines: true,
+      jobCard: { select: { id: true, deletedAt: true, stage: true, jobNumber: true, organizationId: true } },
+    },
   });
 
   if (!estimate || estimate.jobCard.deletedAt) {
@@ -90,10 +95,24 @@ router.post('/public/:id/approve', async (req: Request, res: Response): Promise<
   }
 
   const now = new Date();
-  const updated = await prisma.estimate.update({
-    where: { id: estimate.id },
-    data: { status: 'approved', approvedAt: now, rejectedAt: null },
-    select: { id: true, status: true, approvedAt: true },
+  const updated = await prisma.$transaction(async (tx) => {
+    const row = await tx.estimate.update({
+      where: { id: estimate.id },
+      data: { status: 'approved', approvedAt: now, rejectedAt: null },
+      select: { id: true, status: true, approvedAt: true },
+    });
+    await syncApprovedJobStock(tx, {
+      organizationId: estimate.jobCard.organizationId,
+      jobCardId: estimate.jobCard.id,
+      jobNumber: estimate.jobCard.jobNumber,
+      approved: true,
+      lines: estimate.lines.map((line) => ({
+        description: line.description,
+        type: line.type,
+        quantity: Number(line.quantity),
+      })),
+    });
+    return row;
   });
 
   res.json({
@@ -177,7 +196,9 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
     ? new Date(validUntil + 'T00:00:00.000Z')
     : defaultValidUntil();
 
-  const estimate = await prisma.$transaction(async (tx) => {
+  let estimate;
+  try {
+    estimate = await prisma.$transaction(async (tx) => {
     if (job.stage === 'pending') {
       await tx.jobCard.update({
         where: { id: jobCardId },
@@ -209,7 +230,14 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
       },
     });
     return est;
-  });
+    });
+  } catch (error) {
+    if (error instanceof StockError) {
+      res.status(400).json({ error: 'Validation failed', message: error.message });
+      return;
+    }
+    throw error;
+  }
 
   res.status(201).json({
     id: estimate.id,
@@ -381,7 +409,7 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
     include: {
       lines: { orderBy: { sortOrder: 'asc' } },
       revisions: { orderBy: { version: 'asc' } },
-      jobCard: { select: { stage: true } },
+      jobCard: { select: { id: true, stage: true, jobNumber: true, organizationId: true } },
     },
   });
 
@@ -405,14 +433,37 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
   }
   if (status === 'rejected') data.rejectedAt = now;
 
-  const updated = await prisma.estimate.update({
-    where: { id },
-    data,
-    include: {
-      lines: { orderBy: { sortOrder: 'asc' } },
-      revisions: { orderBy: { version: 'asc' } },
-    },
-  });
+  let updated;
+  try {
+    updated = await prisma.$transaction(async (tx) => {
+      const row = await tx.estimate.update({
+        where: { id },
+        data,
+        include: {
+          lines: { orderBy: { sortOrder: 'asc' } },
+          revisions: { orderBy: { version: 'asc' } },
+        },
+      });
+      await syncApprovedJobStock(tx, {
+        organizationId: estimate.jobCard.organizationId,
+        jobCardId: estimate.jobCard.id,
+        jobNumber: estimate.jobCard.jobNumber,
+        approved: status === 'approved',
+        lines: row.lines.map((line) => ({
+          description: line.description,
+          type: line.type,
+          quantity: Number(line.quantity),
+        })),
+      });
+      return row;
+    });
+  } catch (error) {
+    if (error instanceof StockError) {
+      res.status(400).json({ error: 'Validation failed', message: error.message });
+      return;
+    }
+    throw error;
+  }
 
   res.json({
     id: updated.id,
@@ -467,7 +518,7 @@ router.post('/:id/revisions', async (req: Request, res: Response): Promise<void>
         ...(user.organizationId ? { organizationId: user.organizationId } : {}),
       },
     },
-    include: { revisions: true, jobCard: { select: { stage: true } } },
+    include: { revisions: true, jobCard: { select: { id: true, stage: true, jobNumber: true, organizationId: true } } },
   });
 
   if (!estimate) {
@@ -486,37 +537,52 @@ router.post('/:id/revisions', async (req: Request, res: Response): Promise<void>
     amount: l.amount,
   }));
 
-  await prisma.$transaction(async (tx) => {
-    await tx.estimateRevision.create({
-      data: {
-        estimateId: id,
-        version,
-        totalAmount,
-        note: note ?? null,
-        linesSnapshot: linesSnapshot as Prisma.InputJsonValue,
-      },
-    });
-    // Update the estimate's current lines and total to the latest revision
-    await tx.estimateLine.deleteMany({ where: { estimateId: id } });
-    await tx.estimate.update({
-      where: { id },
-      data: {
-        totalAmount,
-        lines: {
-          create: lines.map((l, i) => ({
-            sortOrder: i,
-            description: l.description,
-            type: l.type,
-            quantity: l.quantity,
-            unitPrice: l.unitPrice,
-            amount: l.amount,
-            insurancePayableMode: l.insurancePayableMode ?? undefined,
-            insurancePayableValue: l.insurancePayableValue ?? undefined,
-          })),
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.estimateRevision.create({
+        data: {
+          estimateId: id,
+          version,
+          totalAmount,
+          note: note ?? null,
+          linesSnapshot: linesSnapshot as Prisma.InputJsonValue,
         },
-      },
+      });
+      // Update the estimate's current lines and total to the latest revision
+      await tx.estimateLine.deleteMany({ where: { estimateId: id } });
+      await tx.estimate.update({
+        where: { id },
+        data: {
+          totalAmount,
+          lines: {
+            create: lines.map((l, i) => ({
+              sortOrder: i,
+              description: l.description,
+              type: l.type,
+              quantity: l.quantity,
+              unitPrice: l.unitPrice,
+              amount: l.amount,
+              insurancePayableMode: l.insurancePayableMode ?? undefined,
+              insurancePayableValue: l.insurancePayableValue ?? undefined,
+            })),
+          },
+        },
+      });
+      await syncApprovedJobStock(tx, {
+        organizationId: estimate.jobCard.organizationId,
+        jobCardId: estimate.jobCard.id,
+        jobNumber: estimate.jobCard.jobNumber,
+        approved: estimate.status === 'approved',
+        lines,
+      });
     });
-  });
+  } catch (error) {
+    if (error instanceof StockError) {
+      res.status(400).json({ error: 'Validation failed', message: error.message });
+      return;
+    }
+    throw error;
+  }
 
   const updated = await prisma.estimate.findUnique({
     where: { id },

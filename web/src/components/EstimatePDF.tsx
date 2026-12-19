@@ -62,7 +62,7 @@ export interface PrintEstimateParams {
 
 // ─── main export ─────────────────────────────────────────────────────────────
 
-export function printEstimate({ estimate, job, org }: PrintEstimateParams) {
+export function buildEstimateHtml({ estimate, job, org }: PrintEstimateParams, autoPrint = true): string {
 
   // Compute per-line tax figures
   interface DisplayLine {
@@ -110,7 +110,8 @@ export function printEstimate({ estimate, job, org }: PrintEstimateParams) {
   const concern = (job.complaints || '—')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+    .replace(/>/g, '&gt;')
+    .replace(/\n/g, '<br>');
 
   const statusColors: Record<string, { bg: string; color: string; border: string }> = {
     draft:    { bg: '#f6f8fa', color: '#374151',  border: '#d0d7de' },
@@ -298,6 +299,26 @@ export function printEstimate({ estimate, job, org }: PrintEstimateParams) {
     color: #374151;
     background: #f9fafb;
     line-height: 1.5;
+  }
+  .concern-box {
+    border: 1px solid #dde3ec;
+    border-top: none;
+    padding: 10px 12px;
+    background: #fffbeb;
+  }
+  .concern-label {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #92400e;
+    margin-bottom: 4px;
+  }
+  .concern-text {
+    font-size: 12px;
+    color: #1f2937;
+    line-height: 1.55;
+    white-space: pre-wrap;
   }
 
   /* ── Line items table ── */
@@ -615,8 +636,9 @@ export function printEstimate({ estimate, job, org }: PrintEstimateParams) {
     Kindly review and approve at your earliest convenience.
   </div>
 
-  <div class="intro-note">
-    <strong>Customer concern / complaint:</strong> ${concern}
+  <div class="concern-box">
+    <div class="concern-label">Customer complaints and concerns</div>
+    <div class="concern-text">${concern}</div>
   </div>
 
   <!-- Line items -->
@@ -727,12 +749,17 @@ export function printEstimate({ estimate, job, org }: PrintEstimateParams) {
   </div>
 
 </div>
-<script>
+${autoPrint ? `<script>
   window.onload = function () { window.print(); };
-</script>
+</script>` : ''}
 </body>
 </html>`;
 
+  return html;
+}
+
+export function printEstimate(params: PrintEstimateParams) {
+  const html = buildEstimateHtml(params, true);
   const win = window.open('', '_blank');
   if (!win) {
     alert('Pop-up blocked. Please allow pop-ups for this site to print the estimate.');

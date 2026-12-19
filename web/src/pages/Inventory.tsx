@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { serviceItems as api } from '../api/client';
+import { serviceItems as api, parts as partsApi } from '../api/client';
 import type { ServiceItemDto } from '../api/client';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
@@ -173,8 +173,10 @@ function AddItemModal({ defaultType = 'part', onClose, onSaved }: AddModalProps)
 
 // ─── Item detail drawer (inline expand) ─────────────────────────────────────
 
-function ItemRow({ item }: { item: ServiceItemDto }) {
+function ItemRow({ item, onStockAdded }: { item: ServiceItemDto; onStockAdded: () => void }) {
   const [open, setOpen] = useState(false);
+  const [receiveQty, setReceiveQty] = useState('');
+  const [receiveError, setReceiveError] = useState('');
   const cat = CATEGORIES.find((c) => c.key === categorise(item)) ?? CATEGORIES[CATEGORIES.length - 1];
   const withTax = item.defaultUnitPrice * (1 + item.defaultTaxRatePercent / 100);
 
@@ -201,6 +203,11 @@ function ItemRow({ item }: { item: ServiceItemDto }) {
           </span>
         </td>
         <td>
+          <span style={{ fontWeight: 700, color: item.type === 'part' && (item.stockQuantity ?? 0) <= 0 ? '#b91c1c' : 'var(--text-primary)' }}>
+            {item.type === 'part' ? (item.stockQuantity ?? 0) : '—'}
+          </span>
+        </td>
+        <td>
           <span style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{fmtCurrency(item.defaultUnitPrice)}</span>
         </td>
         <td>
@@ -217,7 +224,7 @@ function ItemRow({ item }: { item: ServiceItemDto }) {
       </tr>
       {open && (
         <tr style={{ background: 'var(--bg-subtle)' }}>
-          <td colSpan={6} style={{ padding: '12px 16px' }}>
+          <td colSpan={7} style={{ padding: '12px 16px' }}>
             <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap', fontSize: '0.8125rem' }}>
               <div><span style={{ color: 'var(--text-muted)' }}>Item ID: </span><span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem' }}>{item.id}</span></div>
               <div><span style={{ color: 'var(--text-muted)' }}>Base price: </span><strong>{fmtCurrency(item.defaultUnitPrice)}</strong></div>
@@ -225,6 +232,39 @@ function ItemRow({ item }: { item: ServiceItemDto }) {
               <div><span style={{ color: 'var(--text-muted)' }}>Price incl. tax: </span><strong style={{ color: '#15803d' }}>{fmtCurrency(withTax)}</strong></div>
               <div><span style={{ color: 'var(--text-muted)' }}>Used in estimates & invoices as default unit price</span></div>
             </div>
+            {item.type === 'part' && (
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12 }} onClick={(e) => e.stopPropagation()}>
+                <input
+                  className="form-control"
+                  style={{ width: 120 }}
+                  type="number"
+                  min={0.01}
+                  step={0.01}
+                  placeholder="Qty"
+                  value={receiveQty}
+                  onChange={(e) => setReceiveQty(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={async () => {
+                    const quantity = parseFloat(receiveQty);
+                    if (!(quantity > 0)) { setReceiveError('Enter the quantity received.'); return; }
+                    setReceiveError('');
+                    try {
+                      await partsApi.receive({ name: item.name, quantity, price: item.defaultUnitPrice });
+                      setReceiveQty('');
+                      onStockAdded();
+                    } catch (e) {
+                      setReceiveError(e instanceof Error ? e.message : 'Could not add stock.');
+                    }
+                  }}
+                >
+                  Add stock
+                </button>
+                {receiveError && <span style={{ color: '#b91c1c', fontSize: '0.8125rem' }}>{receiveError}</span>}
+              </div>
+            )}
           </td>
         </tr>
       )}
@@ -456,6 +496,7 @@ export default function Inventory() {
                       <tr>
                         <th>Item</th>
                         <th>Type</th>
+                        <th>On shelf</th>
                         <th>Base Price</th>
                         <th>GST</th>
                         <th>Price incl. Tax</th>
@@ -463,7 +504,7 @@ export default function Inventory() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filtered.map((item) => <ItemRow key={item.id} item={item} />)}
+                      {filtered.map((item) => <ItemRow key={item.id} item={item} onStockAdded={fetchItems} />)}
                     </tbody>
                   </table>
                 </div>

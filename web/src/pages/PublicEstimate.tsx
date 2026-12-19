@@ -68,6 +68,10 @@ export default function PublicEstimate() {
               <div><strong>Valid until:</strong> {fmtDate(data.validUntil)}</div>
               <div><strong>Total:</strong> ₹{data.totalAmount.toLocaleString('en-IN')}</div>
             </div>
+            <div style={{ marginTop: 16, padding: 12, background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#92400e' }}>Customer complaints and concerns</div>
+              <div style={{ marginTop: 6, whiteSpace: 'pre-wrap' }}>{data.complaints || '—'}</div>
+            </div>
 
             <div style={{ marginTop: 16, border: '1px solid #e5e7eb', borderRadius: 8, overflow: 'hidden' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>

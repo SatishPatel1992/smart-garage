@@ -45,6 +45,7 @@ export default function SettingsScreen() {
   const [invoiceFormat, setInvoiceFormat] = useState<'proforma' | 'tax'>('tax');
   const [logoUrl, setLogoUrl] = useState('');
   const [gstEnabled, setGstEnabled] = useState(false);
+  const [inventoryTrackingEnabled, setInventoryTrackingEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -60,6 +61,7 @@ export default function SettingsScreen() {
       setInvoiceFormat(getInvoiceDefaultFormat());
       setLogoUrl(organization.settings?.logoUrl ?? '');
       setGstEnabled(organization.settings?.gstEnabled ?? false);
+      setInventoryTrackingEnabled(organization.settings?.inventoryTrackingEnabled === true);
     }
   }, [organization, getTaxRates, getDefaultGstRatePercent, getEstimateValidityDays, getLowStockThreshold, getInvoiceDefaultFormat]);
 
@@ -110,6 +112,7 @@ export default function SettingsScreen() {
           invoiceDefaultFormat: invoiceFormat,
           logoUrl: logoUrl.trim() || null,
           gstEnabled: gstEnabled,
+          inventoryTrackingEnabled,
         },
       });
       Alert.alert('Saved', 'Settings updated.');
@@ -184,6 +187,23 @@ export default function SettingsScreen() {
             autoCapitalize="none"
             editable={isAdmin}
           />
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Shelf stock</Text>
+          <View style={styles.switchRow}>
+            <Text style={styles.label}>Track shelf stock</Text>
+            <Switch
+              value={inventoryTrackingEnabled}
+              onValueChange={setInventoryTrackingEnabled}
+              disabled={!isAdmin}
+              trackColor={{ false: '#e2e8f0', true: '#22c55e' }}
+              thumbColor="#fff"
+            />
+          </View>
+          <Text style={styles.meta}>
+            Off: any part can go on the estimate. On: after the customer approves, available parts are taken from the shelf and the rest are bought from vendors.
+          </Text>
         </View>
 
         <View style={styles.section}>
@@ -326,6 +346,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontSize: 17, fontWeight: '700', color: '#0f172a', marginBottom: 12 },
   label: { fontSize: 13, fontWeight: '500', color: '#475569', marginBottom: 6 },
+  meta: { fontSize: 13, color: '#64748b', lineHeight: 18 },
   input: {
     backgroundColor: '#f8fafc',
     borderWidth: 1,

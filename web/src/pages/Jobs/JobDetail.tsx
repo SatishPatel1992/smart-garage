@@ -8,6 +8,7 @@ import {
   publicEstimateUrl,
   insurance as insuranceApi,
   me as meApi,
+  parts as partsApi,
 } from '../../api/client';
 import type {
   JobCardDto,
@@ -16,6 +17,7 @@ import type {
   ServiceItemDto,
   InsuranceCompanyDto,
   OrgSettings,
+  JobPartNeedsDto,
 } from '../../api/client';
 import { printInvoice } from '../../components/InvoicePDF';
 import type { OrgInfo } from '../../components/InvoicePDF';
@@ -117,6 +119,7 @@ export default function JobDetail() {
   const [insuranceCompanies,setInsuranceCompanies]= useState<InsuranceCompanyDto[]>([]);
   const [org,               setOrg]               = useState<OrgInfo>({ name: 'AutoCare' });
   const [orgSettings,       setOrgSettings]       = useState<OrgSettings>({});
+  const [partNeeds,         setPartNeeds]         = useState<JobPartNeedsDto | null>(null);
   const [serviceItems,      setServiceItems]      = useState<ServiceItemDto[]>([]);
   const [catalogueReady,    setCatalogueReady]    = useState(true);
   const [loading,           setLoading]           = useState(true);
@@ -176,6 +179,14 @@ export default function JobDetail() {
       }).catch(() => {}),
     ]).finally(() => setLoading(false));
   }, [jobId]);
+
+  useEffect(() => {
+    if (!jobId || estimate?.status !== 'approved' || !orgSettings.inventoryTrackingEnabled) {
+      setPartNeeds(null);
+      return;
+    }
+    partsApi.jobNeeds(jobId).then(setPartNeeds).catch(() => setPartNeeds(null));
+  }, [jobId, estimate?.status, orgSettings.inventoryTrackingEnabled]);
 
   useEffect(() => {
     if (!jobId || !job) return;
@@ -490,7 +501,7 @@ export default function JobDetail() {
     const newPaid = round2((paymentInvoice.paidAmount ?? 0) + amount);
     if (newPaid > paymentInvoice.totalAmount) return;
     try {
-      const d = await invoicesApi.updatePaidAmount(paymentInvoice.id, newPaid);
+      const d = await invoicesApi.updatePaidAmount(paymentInvoice.id, newPaid, paymentMethod, amount);
       setInvoices(prev => {
         const next = prev.map(i => i.id === d.id ? d : i);
         const settled = next.length > 0 && next.every((inv) => (inv.paidAmount ?? 0) + 0.009 >= inv.totalAmount);
@@ -864,7 +875,10 @@ export default function JobDetail() {
                               serviceItems.map(item => (
                                 <button key={item.id} type="button" className="job-parts-dropdown-option" onClick={() => addLine(item)}>
                                   <span>{item.name}</span>
-                                  <span className="job-parts-dropdown-meta">{item.type} · ₹{item.defaultUnitPrice.toLocaleString()}</span>
+                                  <span className="job-parts-dropdown-meta">
+                                    {item.type} · ₹{item.defaultUnitPrice.toLocaleString()}
+                                    {item.type === 'part' && orgSettings.inventoryTrackingEnabled ? ` · On shelf: ${item.stockQuantity ?? 0}` : ''}
+                                  </span>
                                 </button>
                               ))
                             )}
@@ -963,6 +977,26 @@ export default function JobDetail() {
                     </button>
                   )}
                 </>
+              )}
+
+              {partNeeds?.jobs[0] && (
+                <div className="card" style={{ marginBottom: 12, padding: 14 }}>
+                  <div className="card-title">Parts after approval</div>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: '4px 0 10px' }}>
+                    Available parts are taken from the shelf. The rest are bought from vendors.
+                  </div>
+                  {partNeeds.jobs[0].parts.map((part) => (
+                    <div key={part.name} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '6px 0', borderTop: '1px solid var(--border)' }}>
+                      <span>{part.name}</span>
+                      <span style={{ fontWeight: 600 }}>
+                        Shelf {part.fromShelf} · Buy {part.toBuy}
+                      </span>
+                    </div>
+                  ))}
+                  {partNeeds.jobs[0].parts.some((part) => part.toBuy > 0) && (
+                    <Link to="/app/procurement" className="btn btn-sm btn-secondary" style={{ marginTop: 10 }}>Order missing parts</Link>
+                  )}
+                </div>
               )}
 
               {/* ── Post-estimate view ── */}

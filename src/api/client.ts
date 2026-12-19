@@ -195,6 +195,8 @@ export type OrgSettings = {
   logoUrl?: string | null;
   /** When true, show tax in estimates/invoices and require GSTIN in settings */
   gstEnabled?: boolean;
+  /** When true, approved jobs use shelf stock and short parts go to vendors. */
+  inventoryTrackingEnabled?: boolean;
 };
 
 export const me = {
@@ -244,6 +246,7 @@ export type ServiceItemDto = {
   type: string;
   defaultUnitPrice: number;
   defaultTaxRatePercent: number;
+  stockQuantity?: number | null;
 };
 
 let serviceCatalogue: ServiceItemDto[] | null = null;
@@ -436,13 +439,34 @@ export type CreateInvoiceBody = {
 
 export type InvoiceListItemDto = InvoiceDto & { jobNumber?: string };
 
+export type DayCloseDto = {
+  date: string;
+  cash: number;
+  upi: number;
+  card: number;
+  bankTransfer: number;
+  collected: number;
+  payments: Array<{
+    id: string;
+    invoiceNumber: string;
+    jobNumber: string;
+    amount: number;
+    method: string;
+    paidAt: string;
+  }>;
+};
+
+export const payments = {
+  dayClose: (date: string) => request<DayCloseDto>(`/payments/day-close?date=${encodeURIComponent(date)}`),
+};
+
 export const invoices = {
   list: () => request<{ invoices: InvoiceListItemDto[] }>('/invoices'),
   create: (body: CreateInvoiceBody) => request<{ invoices: InvoiceDto[] }>('/invoices', { method: 'POST', body }),
   getByJobId: (jobCardId: string) =>
     request<{ invoices: InvoiceDto[] }>(`/invoices?jobCardId=${encodeURIComponent(jobCardId)}`),
-  updatePaidAmount: (id: string, paidAmount: number) =>
-    request<InvoiceDto>(`/invoices/${id}`, { method: 'PATCH', body: { paidAmount } }),
+  updatePaidAmount: (id: string, paidAmount: number, method?: 'cash' | 'upi' | 'card' | 'bank_transfer', amount?: number) =>
+    request<InvoiceDto>(`/invoices/${id}`, { method: 'PATCH', body: { paidAmount, method, amount } }),
   delete: (id: string) =>
     request<void>(`/invoices/${id}`, { method: 'DELETE' }),
 };
@@ -533,12 +557,36 @@ export const suppliers = {
     request<SupplierDto>('/suppliers', { method: 'POST', body }),
 };
 
+export type JobPartNeedsDto = {
+  inventoryTrackingEnabled: boolean;
+  jobs: Array<{
+    jobCardId: string;
+    jobNumber: string;
+    customerName: string;
+    registrationNo: string;
+    parts: Array<{ name: string; needed: number; fromShelf: number; toBuy: number; onShelf: number }>;
+  }>;
+  buyList: Array<{
+    partId: string | null;
+    name: string;
+    toBuy: number;
+    vendorId: string | null;
+    vendorName: string | null;
+    unitCost: number;
+    jobs: Array<{ jobCardId: string; jobNumber: string; quantity: number }>;
+  }>;
+};
+
 export const parts = {
   list: () => request<{ parts: PartDto[] }>('/parts'),
   create: (body: { code: string; name: string; quantity?: number; minQuantity?: number; unit?: string; price: number; costPrice?: number; vendorId?: string }) =>
     request<PartDto>('/parts', { method: 'POST', body }),
   update: (id: string, body: { name?: string; quantity?: number; minQuantity?: number; unit?: string; price?: number; costPrice?: number | null; vendorId?: string | null }) =>
     request<PartDto>(`/parts/${id}`, { method: 'PATCH', body }),
+  receive: (body: { name: string; quantity: number; price?: number }) =>
+    request<{ id: string; name: string; quantity: number }>('/parts/receive', { method: 'POST', body }),
+  jobNeeds: (jobCardId?: string) =>
+    request<JobPartNeedsDto>(`/parts/job-needs${jobCardId ? `?jobCardId=${encodeURIComponent(jobCardId)}` : ''}`),
 };
 
 export type StockMovementDto = {

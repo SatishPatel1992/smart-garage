@@ -10,12 +10,13 @@ type Nav = NativeStackNavigationProp<MoreStackParamList, 'Inventory'>;
 
 type Props = { navigation: Nav };
 
-type MenuKey = 'ServiceItems' | 'PartsCatalogue' | 'StockInOut' | 'LowStockAlerts' | 'Vendors' | 'InventoryReports';
+type MenuKey = 'ServiceItems' | 'PartsCatalogue' | 'StockInOut' | 'PartsToBuy' | 'LowStockAlerts' | 'Vendors' | 'InventoryReports';
 
 const MENU_ITEMS: { key: MenuKey; label: string; icon: string; desc: string }[] = [
   { key: 'ServiceItems', label: 'Parts & labour (estimates)', icon: 'pricetags', desc: 'Catalogue of parts and labour for job estimates; search and add from job card' },
   { key: 'PartsCatalogue', label: 'Parts catalogue', icon: 'list', desc: 'Add/edit parts, SKU, cost, selling price, reorder level' },
   { key: 'StockInOut', label: 'Stock in/out', icon: 'swap-horizontal', desc: 'Purchase entries, issue to job, returns' },
+  { key: 'PartsToBuy', label: 'Parts to buy', icon: 'cart-outline', desc: 'Approved jobs: shelf first, then vendor parts for one or more cars' },
   { key: 'LowStockAlerts', label: 'Low-stock alerts', icon: 'warning', desc: 'FR-052/053: List and notifications when below min' },
   { key: 'Vendors', label: 'Vendors & suppliers', icon: 'business', desc: 'Link parts to suppliers, reorder from vendor' },
   { key: 'InventoryReports', label: 'Inventory reports', icon: 'bar-chart', desc: 'Stock value, movement, fast/slow-moving' },

@@ -116,6 +116,7 @@ export interface PartOrLabourItem {
   type: 'part' | 'labour';
   defaultUnitPrice: number;
   defaultTaxRatePercent: number;
+  stockQuantity?: number | null;
 }
 
 /** Single revision of an estimate (version history). */

@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
+import { issueWaitingJobsForPart } from '../lib/jobStock.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -239,7 +240,7 @@ router.post('/:id/receive', async (req: Request, res: Response): Promise<void> =
   }
   const po = await prisma.purchaseOrder.findFirst({
     where: { id: req.params.id, organizationId: user.organizationId ?? undefined },
-    include: { lines: true },
+    include: { lines: { include: { part: true } } },
   });
   if (!po) {
     res.status(404).json({ error: 'Not found', message: 'Purchase order not found.' });
@@ -247,6 +248,7 @@ router.post('/:id/receive', async (req: Request, res: Response): Promise<void> =
   }
 
   await prisma.$transaction(async (tx) => {
+    const receivedNames = new Set<string>();
     for (const lineUpdate of parsed.data.lines) {
       const line = po.lines.find((l) => l.id === lineUpdate.lineId);
       if (!line) continue;
@@ -274,6 +276,10 @@ router.post('/:id/receive', async (req: Request, res: Response): Promise<void> =
           unitCost: line.unitCost,
         },
       });
+      receivedNames.add(line.part.name);
+    }
+    for (const partName of receivedNames) {
+      await issueWaitingJobsForPart(tx, user.organizationId, partName);
     }
 
     const refreshedLines = await tx.purchaseOrderLine.findMany({

@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
+import { issueWaitingJobsForPart, listJobPartNeeds } from '../lib/jobStock.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -25,6 +26,12 @@ const updateBody = z.object({
   price: z.number().min(0).optional(),
   costPrice: z.number().min(0).optional(),
   vendorId: z.string().uuid().nullable().optional(),
+});
+
+router.get('/job-needs', async (req: Request, res: Response): Promise<void> => {
+  const user = (req as Request & { user: { organizationId: string | null } }).user;
+  const jobCardId = typeof req.query.jobCardId === 'string' ? req.query.jobCardId : undefined;
+  res.json(await listJobPartNeeds(user.organizationId, jobCardId));
 });
 
 router.get('/', async (req: Request, res: Response): Promise<void> => {
@@ -126,6 +133,62 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
     vendorId: updated.vendorId,
     vendorName: updated.vendor?.name ?? null,
     createdAt: updated.createdAt.toISOString(),
+  });
+});
+
+const receiveBody = z.object({
+  name: z.string().min(1).max(200),
+  quantity: z.number().positive(),
+  price: z.number().min(0).optional(),
+});
+
+router.post('/receive', async (req: Request, res: Response): Promise<void> => {
+  const user = (req as Request & { user: { organizationId: string | null } }).user;
+  if (!user.organizationId) {
+    res.status(400).json({ error: 'No organization', message: 'User has no organization.' });
+    return;
+  }
+  const parsed = receiveBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Validation failed', details: parsed.error.flatten() });
+    return;
+  }
+  const name = parsed.data.name.trim();
+  const parts = await prisma.part.findMany({ where: { organizationId: user.organizationId } });
+  let part = parts.find((row) => row.name.trim().toLowerCase() === name.toLowerCase()) ?? null;
+  if (!part) {
+    part = await prisma.part.create({
+      data: {
+        organizationId: user.organizationId,
+        code: `ST-${Date.now().toString(36).toUpperCase()}`,
+        name,
+        quantity: 0,
+        minQuantity: 0,
+        unit: 'piece',
+        price: parsed.data.price ?? 0,
+      },
+    });
+  }
+  const updated = await prisma.$transaction(async (tx) => {
+    await tx.stockMovement.create({
+      data: {
+        partId: part!.id,
+        type: 'purchase',
+        quantity: parsed.data.quantity,
+        referenceLabel: 'Stock received',
+      },
+    });
+    const row = await tx.part.update({
+      where: { id: part!.id },
+      data: { quantity: { increment: parsed.data.quantity } },
+    });
+    await issueWaitingJobsForPart(tx, user.organizationId, name);
+    return row;
+  });
+  res.json({
+    id: updated.id,
+    name: updated.name,
+    quantity: Number(updated.quantity),
   });
 });
 

@@ -35,7 +35,7 @@ function computeLine(line: Omit<EstimateItemLine, 'taxAmount' | 'lineTotal'>): E
 
 export default function EstimateItemsScreen({ route }: Props) {
   const { jobId } = route.params;
-  const { getTaxRates, isGstEnabled } = useSettings();
+  const { getTaxRates, isGstEnabled, isInventoryTrackingEnabled } = useSettings();
   const gstEnabled = isGstEnabled();
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = useRef<TextInput>(null);
@@ -202,6 +202,7 @@ export default function EstimateItemsScreen({ route }: Props) {
                     <Text style={styles.dropdownName}>{item.name}</Text>
                     <Text style={styles.dropdownMeta}>
                       {item.type === 'part' ? 'Part' : 'Labour'} · ₹{item.defaultUnitPrice}
+                      {item.type === 'part' && isInventoryTrackingEnabled() ? ` · On shelf: ${item.stockQuantity ?? 0}` : ''}
                     </Text>
                   </TouchableOpacity>
                 ))

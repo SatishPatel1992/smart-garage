@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { invoices as invoicesApi } from '../api/client';
-import type { InvoiceListItemDto } from '../api/client';
+import { invoices as invoicesApi, payments as paymentsApi } from '../api/client';
+import type { DayCloseDto, InvoiceListItemDto } from '../api/client';
 import { getAppPreferences } from '../utils/appPreferences';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
@@ -13,6 +13,10 @@ function fmtDate(iso?: string) {
 
 function fmtCurrency(n: number) {
   return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+function todayIst() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 }
 
 function paymentStatus(inv: InvoiceListItemDto): 'paid' | 'partial' | 'unpaid' | 'overpaid' {
@@ -42,7 +46,7 @@ const PAY_FILTERS: { key: PayFilter; label: string }[] = [
 type RecordPaymentModalProps = {
   invoice: InvoiceListItemDto;
   onClose: () => void;
-  onSave: (invoiceId: string, newPaid: number) => Promise<void>;
+  onSave: (invoiceId: string, newPaid: number, method: 'cash' | 'upi' | 'card' | 'bank_transfer', amount: number) => Promise<void>;
 };
 
 function RecordPaymentModal({ invoice, onClose, onSave }: RecordPaymentModalProps) {
@@ -59,7 +63,7 @@ function RecordPaymentModal({ invoice, onClose, onSave }: RecordPaymentModalProp
     if (isNaN(amt) || amt <= 0) { setError('Enter a valid amount.'); return; }
     setSubmitting(true);
     try {
-      await onSave(invoice.id, invoice.paidAmount + amt);
+      await onSave(invoice.id, invoice.paidAmount + amt, method, amt);
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to record payment.');
@@ -229,6 +233,8 @@ export default function Payments() {
   const [search, setSearch]       = useState('');
 
   const [recordingInvoice, setRecordingInvoice] = useState<InvoiceListItemDto | null>(null);
+  const [closeDate, setCloseDate] = useState(todayIst);
+  const [dayClose, setDayClose] = useState<DayCloseDto | null>(null);
 
   const fetchAll = useCallback(async () => {
     setLoading(true); setError(null);
@@ -243,6 +249,10 @@ export default function Payments() {
   }, []);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
+
+  useEffect(() => {
+    paymentsApi.dayClose(closeDate).then(setDayClose).catch(() => setDayClose(null));
+  }, [closeDate]);
 
   // ── derived stats ────────────────────────────────────────────────────────
   const totalBilled    = invoices.reduce((s, i) => s + i.totalAmount, 0);
@@ -276,11 +286,12 @@ export default function Payments() {
   };
 
   // ── handle save payment ──────────────────────────────────────────────────
-  const handleSavePayment = async (invoiceId: string, newPaid: number) => {
-    await invoicesApi.updatePaidAmount(invoiceId, newPaid);
+  const handleSavePayment = async (invoiceId: string, newPaid: number, method: 'cash' | 'upi' | 'card' | 'bank_transfer', amount: number) => {
+    await invoicesApi.updatePaidAmount(invoiceId, newPaid, method, amount);
     setInvoices((prev) =>
       prev.map((inv) => inv.id === invoiceId ? { ...inv, paidAmount: newPaid } : inv)
     );
+    paymentsApi.dayClose(closeDate).then(setDayClose).catch(() => setDayClose(null));
   };
 
   // ── render ────────────────────────────────────────────────────────────────
@@ -299,6 +310,25 @@ export default function Payments() {
       </div>
 
       <div className="page-content">
+        <div className="card" style={{ marginBottom: 16, padding: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div>
+              <div className="card-title">Day close</div>
+              <div style={{ color: 'var(--text-muted)', fontSize: '0.8125rem', marginTop: 2 }}>Cash, UPI, card and bank collected on this day</div>
+            </div>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: '0.875rem' }}>
+              Date
+              <input type="date" className="form-control" value={closeDate} onChange={(e) => setCloseDate(e.target.value || todayIst())} />
+            </label>
+          </div>
+          <div className="stat-grid" style={{ marginTop: 12 }}>
+            <div className="stat-card"><div className="stat-card-value">{fmtCurrency(dayClose?.cash ?? 0)}</div><div className="stat-card-label">Cash</div></div>
+            <div className="stat-card"><div className="stat-card-value">{fmtCurrency(dayClose?.upi ?? 0)}</div><div className="stat-card-label">UPI</div></div>
+            <div className="stat-card"><div className="stat-card-value">{fmtCurrency(dayClose?.card ?? 0)}</div><div className="stat-card-label">Card</div></div>
+            <div className="stat-card"><div className="stat-card-value">{fmtCurrency(dayClose?.bankTransfer ?? 0)}</div><div className="stat-card-label">Bank</div></div>
+            <div className="stat-card"><div className="stat-card-value" style={{ color: '#15803d' }}>{fmtCurrency(dayClose?.collected ?? 0)}</div><div className="stat-card-label">Collected</div></div>
+          </div>
+        </div>
 
         {/* Stats */}
         {!loading && !error && (

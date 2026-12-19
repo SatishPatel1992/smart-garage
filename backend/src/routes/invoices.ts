@@ -31,6 +31,8 @@ const createBody = z.object({
 
 const recordPaymentBody = z.object({
   paidAmount: z.number().min(0),
+  method: z.enum(['cash', 'upi', 'card', 'bank_transfer']).optional(),
+  amount: z.number().optional(),
 });
 
 function toNum(v: unknown): number {
@@ -411,7 +413,7 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
     res.status(400).json({ error: 'Validation failed', details: parsed.error.flatten() });
     return;
   }
-  const { paidAmount } = parsed.data;
+  const { paidAmount, method, amount } = parsed.data;
 
   const invoice = await prisma.invoice.findFirst({
     where: {
@@ -437,12 +439,28 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  const updated = await prisma.invoice.update({
-    where: { id },
-    data: { paidAmount },
-    include: {
-      lines: { orderBy: { sortOrder: 'asc' } },
-    },
+  const previousPaid = Number(invoice.paidAmount);
+  const increment = amount != null ? amount : round2(paidAmount - previousPaid);
+  const updated = await prisma.$transaction(async (tx) => {
+    const row = await tx.invoice.update({
+      where: { id },
+      data: { paidAmount },
+      include: {
+        lines: { orderBy: { sortOrder: 'asc' } },
+      },
+    });
+    if (Math.abs(increment) >= 0.01) {
+      await tx.payment.create({
+        data: {
+          invoiceId: id,
+          amount: increment,
+          method: method ?? 'cash',
+          status: 'completed',
+          paidAt: new Date(),
+        },
+      });
+    }
+    return row;
   });
 
   const siblings = await prisma.invoice.findMany({

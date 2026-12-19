@@ -32,8 +32,8 @@ import type {
   InvoiceFormat,
   PaymentMethod,
 } from '../../types/models';
-import { jobs as jobsApi, serviceItems as serviceItemsApi, insurance as insuranceApi, estimates as estimatesApi, invoices as invoicesApi, users as usersApi, publicEstimateUrl } from '../../api/client';
-import type { ServiceItemDto, InsuranceCompanyDto, EstimateDto, InvoiceDto, JobCardDto, UserDto } from '../../api/client';
+import { jobs as jobsApi, serviceItems as serviceItemsApi, insurance as insuranceApi, estimates as estimatesApi, invoices as invoicesApi, users as usersApi, publicEstimateUrl, parts as partsApi } from '../../api/client';
+import type { ServiceItemDto, InsuranceCompanyDto, EstimateDto, InvoiceDto, JobCardDto, UserDto, JobPartNeedsDto } from '../../api/client';
 import { useSettings } from '../../context/SettingsContext';
 import { A4_PDF, buildInvoiceHtml as buildInvoiceHtmlPdf } from '../../utils/invoicePdf';
 import { buildEstimateHtml } from '../../utils/estimatePdf';
@@ -190,6 +190,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   const [selectedInsuranceId, setSelectedInsuranceId] = useState<string | null>(null);
   const [showInsuranceDropdown, setShowInsuranceDropdown] = useState(false);
   const [jobEstimate, setJobEstimate] = useState<Estimate | null>(null);
+  const [partNeeds, setPartNeeds] = useState<JobPartNeedsDto['jobs'][number] | null>(null);
   const [jobInvoices, setJobInvoices] = useState<Invoice[]>([]);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [invoiceForPayment, setInvoiceForPayment] = useState<Invoice | null>(null);
@@ -205,6 +206,16 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   const [createItemPrice, setCreateItemPrice] = useState('');
   const [createItemTaxPercent, setCreateItemTaxPercent] = useState('18');
   const [createItemSubmitting, setCreateItemSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!job?.id || jobEstimate?.status !== 'approved' || !settings.isInventoryTrackingEnabled()) {
+      setPartNeeds(null);
+      return;
+    }
+    partsApi.jobNeeds(job.id)
+      .then((res) => setPartNeeds(res.jobs[0] ?? null))
+      .catch(() => setPartNeeds(null));
+  }, [job?.id, jobEstimate?.status, settings]);
 
   useEffect(() => {
     let cancelled = false;
@@ -552,7 +563,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   };
 
   const shareEstimateAsPdf = async () => {
-    if (!jobEstimate) return;
+    if (!jobEstimate || !job) return;
     try {
       const { printToFileAsync } = await import('expo-print');
       const { shareAsync } = await import('expo-sharing');
@@ -738,7 +749,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
       return;
     }
     try {
-      const d = await invoicesApi.updatePaidAmount(invoiceForPayment.id, newPaid);
+      const d = await invoicesApi.updatePaidAmount(invoiceForPayment.id, newPaid, paymentMethod, amount);
       const saved = mapDtoToInvoice(d);
       setJobInvoices((prev) => {
         const next = prev.map((i) => (i.id === saved.id ? saved : i));
@@ -1013,6 +1024,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                     <Text style={styles.itemsDropdownName}>{item.name}</Text>
                     <Text style={styles.itemsDropdownMeta}>
                       {item.type === 'part' ? 'Part' : 'Labour'} · ₹{item.defaultUnitPrice.toLocaleString('en-IN')}
+                      {item.type === 'part' && settings.isInventoryTrackingEnabled() ? ` · On shelf: ${item.stockQuantity ?? 0}` : ''}
                     </Text>
                   </View>
                   <Ionicons name="add-circle" size={24} color="#14b8a6" />
@@ -1396,6 +1408,18 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                 </>
               ) : null}
             </View>
+
+            {jobEstimate?.status === 'approved' && settings.isInventoryTrackingEnabled() && partNeeds && (
+              <View style={styles.flowSection}>
+                <Text style={styles.flowSectionTitle}>Parts after approval</Text>
+                <Text style={styles.flowHint}>Available parts come from the shelf. The rest are bought from vendors.</Text>
+                {partNeeds.parts.map((part) => (
+                  <Text key={part.name} style={styles.flowHint}>
+                    {part.name}: shelf {part.fromShelf}, buy {part.toBuy}
+                  </Text>
+                ))}
+              </View>
+            )}
 
             {/* Invoice: Create after approval */}
             {jobEstimate?.status === 'approved' && (
@@ -1896,6 +1920,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#e2e8f0',
   },
   flowSectionTitle: { fontSize: 15, fontWeight: '700', color: '#1e293b', marginBottom: 10 },
+  flowHint: { fontSize: 13, color: '#475569', marginBottom: 6 },
   flowPrimaryButton: {
     flexDirection: 'row',
     alignItems: 'center',

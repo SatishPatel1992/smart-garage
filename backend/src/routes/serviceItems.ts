@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
+import { stockByPartName } from '../lib/jobStock.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -27,7 +28,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
 
   if (q) {
     const items = await searchServiceItems(user.organizationId, q, itemType);
-    res.json({ items });
+    res.json({ items: await withShelfStock(user.organizationId, items) });
     return;
   }
 
@@ -47,15 +48,23 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     },
   });
   res.json({
-    items: items.map((i) => ({
+    items: await withShelfStock(user.organizationId, items.map((i) => ({
       id: i.id,
       name: i.name,
       type: i.type,
       defaultUnitPrice: Number(i.defaultUnitPrice),
       defaultTaxRatePercent: Number(i.defaultTaxRatePercent),
-    })),
+    }))),
   });
 });
+
+async function withShelfStock<T extends { name: string; type: string }>(organizationId: string, items: T[]) {
+  const stock = await stockByPartName(organizationId);
+  return items.map((item) => ({
+    ...item,
+    stockQuantity: item.type === 'part' ? (stock.get(item.name.trim().toLowerCase()) ?? 0) : null,
+  }));
+}
 
 type ServiceItemRow = {
   id: string;
@@ -192,6 +201,23 @@ async function searchServiceItems(organizationId: string, q: string, type?: 'par
   return rows.map(mapServiceItem);
 }
 
+async function ensureShelfPart(organizationId: string, name: string, price: number) {
+  const parts = await prisma.part.findMany({ where: { organizationId }, select: { id: true, name: true } });
+  if (parts.some((part) => part.name.trim().toLowerCase() === name.trim().toLowerCase())) return;
+  const code = `SI-${Date.now().toString(36).toUpperCase()}`;
+  await prisma.part.create({
+    data: {
+      organizationId,
+      code,
+      name: name.trim(),
+      quantity: 0,
+      minQuantity: 0,
+      unit: 'piece',
+      price,
+    },
+  });
+}
+
 /** POST /service-items – add part or labour item (admin or advisor) */
 router.post('/', async (req: Request, res: Response): Promise<void> => {
   const user = (req as Request & { user: { organizationId: string | null } }).user;
@@ -216,12 +242,16 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
       isActive: true,
     },
   });
+  if (type === 'part') {
+    await ensureShelfPart(user.organizationId, created.name, defaultUnitPrice);
+  }
   res.status(201).json({
     id: created.id,
     name: created.name,
     type: created.type,
     defaultUnitPrice: Number(created.defaultUnitPrice),
     defaultTaxRatePercent: Number(created.defaultTaxRatePercent),
+    stockQuantity: type === 'part' ? 0 : null,
   });
 });
 

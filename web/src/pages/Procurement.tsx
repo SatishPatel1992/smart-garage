@@ -4,7 +4,7 @@ import {
   suppliers as suppliersApi,
   purchaseOrders as poApi,
 } from '../api/client';
-import type { PartDto, PurchaseOrderDto, SupplierDto } from '../api/client';
+import type { JobPartNeedsDto, PartDto, PurchaseOrderDto, SupplierDto } from '../api/client';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -16,7 +16,7 @@ function fmtDate(s: string) {
   return new Date(s).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-type Tab = 'reorder' | 'purchase-orders' | 'suppliers';
+type Tab = 'parts-to-buy' | 'reorder' | 'purchase-orders' | 'suppliers';
 
 type PoLine = {
   partId: string;
@@ -512,6 +512,7 @@ export default function Procurement() {
   const [parts, setParts] = useState<PartDto[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierDto[]>([]);
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrderDto[]>([]);
+  const [jobNeeds, setJobNeeds] = useState<JobPartNeedsDto | null>(null);
   const [suggestions, setSuggestions] = useState<Array<{
     partId: string; code: string; name: string; currentQty: number;
     minQty: number; unit: string; vendorId?: string | null; vendorName?: string | null; recommendedOrderQty: number;
@@ -519,7 +520,7 @@ export default function Procurement() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<Tab>('reorder');
+  const [activeTab, setActiveTab] = useState<Tab>('parts-to-buy');
 
   // Modals
   const [showSupplierModal, setShowSupplierModal] = useState(false);
@@ -535,16 +536,18 @@ export default function Procurement() {
     setLoading(true);
     setError(null);
     try {
-      const [pRes, sRes, poRes, sugRes] = await Promise.all([
+      const [pRes, sRes, poRes, sugRes, needs] = await Promise.all([
         partsApi.list(),
         suppliersApi.list(),
         poApi.list(),
         poApi.reorderSuggestions(),
+        partsApi.jobNeeds(),
       ]);
       setParts(pRes.parts);
       setSuppliers(sRes.suppliers);
       setPurchaseOrders(poRes.purchaseOrders);
       setSuggestions(sugRes.suggestions);
+      setJobNeeds(needs);
     } catch {
       setError('Failed to load procurement data');
     } finally {
@@ -644,6 +647,7 @@ export default function Procurement() {
         {/* Tabs */}
         <div style={{ display: 'flex', gap: 2, marginBottom: 20, borderBottom: '1px solid var(--border)', paddingBottom: 0 }}>
           {([
+            { key: 'parts-to-buy',    label: 'Parts to buy', count: jobNeeds?.buyList.length ?? 0 },
             { key: 'reorder',         label: '⚠️ Reorder Alerts', count: suggestions.length },
             { key: 'purchase-orders', label: '📦 Purchase Orders', count: purchaseOrders.length },
             { key: 'suppliers',       label: '🏪 Suppliers',        count: suppliers.length },
@@ -687,6 +691,84 @@ export default function Procurement() {
           <div className="loading"><div className="spinner" /></div>
         ) : (
           <>
+            {activeTab === 'parts-to-buy' && (
+              <div className="card">
+                <div className="card-header">
+                  <div>
+                    <div className="card-title">Parts to buy for approved jobs</div>
+                    <div className="card-subtitle">After approval, shelf stock is used first. One vendor order can cover parts for several cars.</div>
+                  </div>
+                </div>
+                {!jobNeeds?.inventoryTrackingEnabled ? (
+                  <div className="empty-state">Turn on shelf stock in Settings to use the shelf and buy missing parts.</div>
+                ) : (jobNeeds.buyList.length === 0 ? (
+                  <div className="empty-state">No approved job is waiting for parts.</div>
+                ) : (
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Part</th>
+                          <th>Buy</th>
+                          <th>Jobs</th>
+                          <th>Usual vendor</th>
+                          <th></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {jobNeeds.buyList.map((row) => (
+                          <tr key={row.name}>
+                            <td>{row.name}</td>
+                            <td>{row.toBuy}</td>
+                            <td>{row.jobs.map((job) => `${job.jobNumber} (${job.quantity})`).join(', ')}</td>
+                            <td>{row.vendorName ?? '—'}</td>
+                            <td>
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-primary"
+                                disabled={!row.partId}
+                                onClick={() => {
+                                  if (!row.partId) return;
+                                  setCreatePoInitialLines([{
+                                    partId: row.partId,
+                                    quantityOrdered: row.toBuy,
+                                    unitCost: row.unitCost,
+                                    taxRatePercent: 18,
+                                  }]);
+                                  setShowCreatePo(true);
+                                }}
+                              >
+                                Order
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      style={{ margin: 12 }}
+                      onClick={() => {
+                        const lines = jobNeeds.buyList
+                          .filter((row) => row.partId)
+                          .map((row) => ({
+                            partId: row.partId as string,
+                            quantityOrdered: row.toBuy,
+                            unitCost: row.unitCost,
+                            taxRatePercent: 18,
+                          }));
+                        setCreatePoInitialLines(lines);
+                        setShowCreatePo(true);
+                      }}
+                    >
+                      Order all missing parts from one vendor
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* ── Reorder Alerts Tab ── */}
             {activeTab === 'reorder' && (
               <div className="card">
