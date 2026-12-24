@@ -248,6 +248,50 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
 
 /* ─── Main ──────────────────────────────────────────────────── */
 .main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 100vh; }
+.app-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 24px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.app-topbar-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.app-topbar-user-info { min-width: 0; }
+.app-topbar-user-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-topbar-user-role {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-transform: capitalize;
+}
+.app-topbar-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius);
+  background: transparent;
+  border: 1px solid var(--border);
+  color: #dc2626;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.app-topbar-logout:hover { background: #fef2f2; }
 .page-header {
   background: var(--bg-card);
   border-bottom: 1px solid var(--border);

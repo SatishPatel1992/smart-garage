@@ -49,7 +49,7 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
             <Link to="/features">Features</Link>
             <Link to="/pricing">Pricing</Link>
             <Link to="/signup">14-day free trial</Link>
-            <a href={ANDROID_APP_URL} target="_blank" rel="noreferrer">Android app</a>
+            <a href={ANDROID_APP_URL} target="_blank" rel="noreferrer">Android and iOS apps</a>
           </div>
           <div>
             <h3>Plans</h3>

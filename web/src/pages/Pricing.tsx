@@ -21,6 +21,7 @@ const PLANS = [
       'Payment tracking',
       'Basic inventory',
       'Basic reports',
+      'Web and mobile apps',
       'Standard support',
     ],
   },
@@ -75,6 +76,7 @@ const COMPARE = [
   ['Service reminders', 'Basic', 'Advanced', 'Advanced'],
   ['Reports', 'Basic', 'Advanced', 'Advanced'],
   ['Multi-branch dashboard', 'No', 'Yes', 'Yes'],
+  ['Web and mobile apps', 'Yes', 'Yes', 'Yes'],
 ];
 
 function formatInr(amount: number): string {

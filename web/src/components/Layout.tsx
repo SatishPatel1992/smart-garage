@@ -23,6 +23,7 @@ const icons: Record<string, string> = {
   creditnotes: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/><line x1="9" y1="11" x2="11" y2="11"/></svg>`,
   logout: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
   vehiclemakes: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>`,
+  branches: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>`,
 };
 
 function NavIcon({ name }: { name: string }) {
@@ -52,7 +53,7 @@ const mainNav: Array<{ to: string; end: boolean; label: string; icon: string; se
 const adminNav: Array<{ to: string; end: boolean; label: string; icon: string; section: AppSection }> = [
   { to: '/app/users', end: true, label: 'Users', icon: 'users', section: 'users' },
   { to: '/app/vehicle-makes', end: true, label: 'Vehicle Makes', icon: 'vehiclemakes', section: 'vehicleMakes' },
-  { to: '/app/branches', end: true, label: 'Branches', icon: 'dashboard', section: 'branches' },
+  { to: '/app/branches', end: true, label: 'Branches', icon: 'branches', section: 'branches' },
 ];
 
 const accountNav: Array<{ to: string; end: boolean; label: string; icon: string; section: AppSection }> = [
@@ -173,24 +174,22 @@ export default function Layout() {
           </>
           )}
         </nav>
-
-        {/* Footer */}
-        <div className="sidebar-footer">
-          <div className="sidebar-user">
-            <div className="sidebar-user-avatar">{initials}</div>
-            <div className="sidebar-user-info">
-              <div className="sidebar-user-name">{user?.name ?? user?.email}</div>
-              <div className="sidebar-user-role">{user?.role ?? 'Staff'}</div>
-            </div>
-          </div>
-          <button type="button" onClick={handleLogout} className="sidebar-logout">
-            <span dangerouslySetInnerHTML={{ __html: icons.logout }} />
-            Log out
-          </button>
-        </div>
       </aside>
 
       <main className="main">
+        <header className="app-topbar">
+          <div className="app-topbar-user">
+            <div className="sidebar-user-avatar">{initials}</div>
+            <div className="app-topbar-user-info">
+              <div className="app-topbar-user-name">{user?.name ?? user?.email}</div>
+              <div className="app-topbar-user-role">{user?.role ?? 'Staff'}</div>
+            </div>
+          </div>
+          <button type="button" onClick={handleLogout} className="app-topbar-logout">
+            <span dangerouslySetInnerHTML={{ __html: icons.logout }} />
+            Log out
+          </button>
+        </header>
         {readOnly ? (
           <div className="subscription-banner warning">
             This garage is in read-only mode. Records are preserved. Subscribe to make changes.

@@ -16,7 +16,7 @@ const FEATURES = [
   { title: 'Estimates and approvals', text: 'Share GST-ready estimates and keep a clear record of what the customer approved.' },
   { title: 'Inventory and procurement', text: 'Track parts, vendors, purchase orders, and low-stock alerts from one catalogue.' },
   { title: 'Reports that owners can use', text: 'See jobs, billing, collections, and workshop load without exporting spreadsheets.' },
-  { title: 'Works on web and Android', text: 'Run the front desk on the web and keep the workshop moving from the Android app.' },
+  { title: 'Works on web and mobile apps', text: 'Run the front desk on the web and keep the workshop moving from the Android and iOS apps.' },
   { title: 'Secure garage workspace', text: 'Each garage gets its own organisation, users, and subscription-controlled access.' },
 ];
 
@@ -25,7 +25,7 @@ const FAQS = [
   { q: 'How does the 14-day trial work?', a: 'After you create your garage and complete onboarding, AutoCare starts a 14-day Professional trial. No payment method is required upfront.' },
   { q: 'What happens if the trial ends?', a: 'You get a 7-day grace period, then the garage stays in read-only mode. Customer, vehicle, job card, and invoice data is preserved so you can subscribe and continue.' },
   { q: 'Are the listed prices inclusive of GST?', a: 'No. Starter, Professional, and Business prices are in INR and exclude GST. Annual billing gives 1 month free compared with paying monthly.' },
-  { q: 'Can I use AutoCare on Android?', a: 'Yes. Existing subscribers can sign in on the Android app. New subscriptions are purchased on the AutoCare website.' },
+  { q: 'Can I use AutoCare on mobile apps?', a: 'Yes. AutoCare works on the web and on the Android and iOS apps. Existing subscribers can sign in on the mobile apps. New subscriptions are purchased on the AutoCare website.' },
   { q: 'Which plan should a small garage choose?', a: 'Starter is for small garages with 1 branch and 3 users. Professional is the recommended plan and supports up to 3 branches. Business supports 5 branches, and Enterprise supports up to 10.' },
 ];
 
@@ -49,7 +49,7 @@ export default function Landing() {
           </div>
           <div className="hero-pills">
             <span>GST-ready billing</span>
-            <span>Web + Android</span>
+            <span>Web + Android + iOS</span>
             <span>Unlimited job cards</span>
           </div>
         </div>

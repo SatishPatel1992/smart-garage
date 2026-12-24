@@ -92,7 +92,7 @@ export default function SubscriptionScreen() {
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Subscribe on the web</Text>
         <Text style={styles.meta}>
-          Android in-app purchases are not enabled. Existing subscribers can sign in here. Garage owners should complete payment on the AutoCare website.
+          In-app purchases are not enabled on the Android and iOS apps. Existing subscribers can sign in here. Garage owners should complete payment on the AutoCare website.
         </Text>
         {isAdmin ? (
           <TouchableOpacity style={styles.button} onPress={() => Linking.openURL(`${WEB_URL}/app/subscription`)}>

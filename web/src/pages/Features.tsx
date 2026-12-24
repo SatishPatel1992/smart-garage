@@ -11,6 +11,7 @@ const MODULES = [
   { title: 'Insurance jobs', text: 'Track insurer details and keep insurance repair jobs separate from regular customer work.', plan: 'Professional and Business' },
   { title: 'Reports', text: 'Starter includes basic reports. Professional and Business unlock advanced workshop reporting.', plan: 'Advanced on Professional' },
   { title: 'Multi-branch monitoring', text: 'Professional supports up to 3 branches, Business up to 5, and Enterprise up to 10. Jobs and stock stay with the selected workshop.', plan: 'Professional and above' },
+  { title: 'Web and mobile apps', text: 'Run AutoCare on the web and on the Android and iOS apps so the front desk and workshop stay on the same records.', plan: 'All plans' },
 ];
 
 export default function Features() {
