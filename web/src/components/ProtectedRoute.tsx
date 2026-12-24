@@ -14,6 +14,7 @@ export default function ProtectedRoute({
   const { isAuthenticated, isLoading, user, subscription, subscriptionLoading } = useAuth();
   const location = useLocation();
   const onSubscriptionPage = location.pathname.startsWith('/app/subscription');
+  const onSettingsPage = location.pathname.startsWith('/app/settings');
 
   if (isLoading || (isAuthenticated && subscriptionLoading)) {
     return (
@@ -28,7 +29,7 @@ export default function ProtectedRoute({
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (!onSubscriptionPage && subscription?.active !== true) {
+  if (!onSubscriptionPage && !onSettingsPage && subscription?.canUse !== true && subscription?.active !== true) {
     return <Navigate to="/app/subscription" replace />;
   }
 

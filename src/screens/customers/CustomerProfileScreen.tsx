@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useRoute, useNavigation, RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import type { MoreStackParamList } from '../../navigation/MoreStack';
 import { customers as customersApi, jobs as jobsApi, estimates as estimatesApi, invoices as invoicesApi, publicEstimateUrl } from '../../api/client';
 import type { JobCardDto, EstimateListItemDto, InvoiceListItemDto } from '../../api/client';

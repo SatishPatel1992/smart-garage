@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { MoreStackParamList } from '../navigation/MoreStack';
 import { useAuth } from '../context/AuthContext';
@@ -10,10 +10,11 @@ type MoreNav = NativeStackNavigationProp<MoreStackParamList, 'MoreMenu'>;
 
 type Props = { navigation: MoreNav };
 
-type MenuKey = 'Profile' | 'Settings' | 'Customers' | 'ServiceReminders' | 'Estimates' | 'Inventory' | 'Payments' | 'Reports' | 'Users';
+type MenuKey = 'Profile' | 'Settings' | 'Subscription' | 'Customers' | 'ServiceReminders' | 'Estimates' | 'Inventory' | 'Payments' | 'Reports' | 'Users';
 
 const MENU_ITEMS: { key: MenuKey; label: string; icon: string; fr: string; adminOnly?: boolean }[] = [
   { key: 'Profile', label: 'Profile', icon: 'person-outline', fr: 'Account and log out' },
+  { key: 'Subscription', label: 'Subscription', icon: 'card-outline', fr: 'Plan, trial, usage, and billing' },
   { key: 'Settings', label: 'Settings', icon: 'settings-outline', fr: 'Organization, tax, estimates, inventory' },
   { key: 'Customers', label: 'Customers & CRM', icon: 'people-outline', fr: 'Customer list and vehicle history' },
   { key: 'ServiceReminders', label: 'Service reminders', icon: 'notifications-outline', fr: 'Oil, service and other due dates' },

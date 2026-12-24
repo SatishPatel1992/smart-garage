@@ -71,44 +71,164 @@ model Organization {
   purchaseOrders PurchaseOrder[]
   vehicleMakes VehicleMake[]
   subscription Subscription?
+  subscriptionPayments SubscriptionPayment[]
+  subscriptionInvoices SubscriptionInvoice[]
+  subscriptionAuditLogs SubscriptionAuditLog[]
 
   @@map("organizations")
 }
 
-/// Sellable plans. A garage needs one active subscription to use the portal.
+/// Sellable plans. Prices are stored in paise and exclude GST.
 model SubscriptionPlan {
-  id           String   @id @default(uuid())
-  code         String   @unique
-  name         String
-  description  String   @db.Text
-  priceInr     Decimal  @map("price_inr") @db.Decimal(12, 2)
-  durationDays Int      @map("duration_days")
-  maxUsers     Int?     @map("max_users")
-  isActive     Boolean  @default(true) @map("is_active")
-  sortOrder    Int      @default(0) @map("sort_order")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-  subscriptions Subscription[]
+  id                 String   @id @default(uuid())
+  code               String   @unique
+  name               String
+  description        String   @db.Text
+  priceInr           Decimal  @map("price_inr") @db.Decimal(12, 2)
+  durationDays       Int      @map("duration_days")
+  monthlyPricePaise  Int      @default(0) @map("monthly_price_paise")
+  annualPricePaise   Int      @default(0) @map("annual_price_paise")
+  currency           String   @default("INR")
+  maxUsers           Int?     @map("max_users")
+  maxBranches        Int      @default(1) @map("max_branches")
+  isActive           Boolean  @default(true) @map("is_active")
+  sortOrder          Int      @default(0) @map("sort_order")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+  subscriptions      Subscription[]
+  features           PlanFeature[]
 
   @@map("subscription_plans")
 }
 
-/// The garage's current subscription. Access is allowed only while status is active and endsAt is in the future.
-model Subscription {
+/// Feature availability and numeric limits for a plan.
+model PlanFeature {
   id             String           @id @default(uuid())
-  organizationId String           @unique @map("organization_id")
-  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   planId         String           @map("plan_id")
-  plan           SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
-  status         String           @default("active")
-  startsAt       DateTime         @map("starts_at")
-  endsAt         DateTime         @map("ends_at")
-  createdAt      DateTime         @default(now()) @map("created_at")
-  updatedAt      DateTime         @updatedAt @map("updated_at")
+  plan           SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  featureCode    String           @map("feature_code")
+  featureEnabled Boolean          @default(true) @map("feature_enabled")
+  limitValue     Int?             @map("limit_value")
+  limitUnit      String?          @map("limit_unit")
+
+  @@unique([planId, featureCode])
+  @@index([featureCode])
+  @@map("plan_features")
+}
+
+/// The garage's current subscription. Historical changes are kept in audit logs and payments.
+model Subscription {
+  id                     String           @id @default(uuid())
+  organizationId         String           @unique @map("organization_id")
+  organization           Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  planId                 String           @map("plan_id")
+  plan                   SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  billingCycle           String           @default("monthly") @map("billing_cycle")
+  status                 String           @default("trialing")
+  startsAt               DateTime         @map("starts_at")
+  endsAt                 DateTime         @map("ends_at")
+  trialStartsAt          DateTime?        @map("trial_starts_at")
+  trialEndsAt            DateTime?        @map("trial_ends_at")
+  currentPeriodStart     DateTime?        @map("current_period_start")
+  currentPeriodEnd       DateTime?        @map("current_period_end")
+  nextBillingAt          DateTime?        @map("next_billing_at")
+  graceEndsAt            DateTime?        @map("grace_ends_at")
+  cancelAtPeriodEnd      Boolean          @default(false) @map("cancel_at_period_end")
+  cancelledAt            DateTime?        @map("cancelled_at")
+  gateway                String?
+  gatewayCustomerId      String?          @map("gateway_customer_id")
+  gatewaySubscriptionId  String?          @map("gateway_subscription_id")
+  planSnapshot           Json?            @map("plan_snapshot")
+  createdAt              DateTime         @default(now()) @map("created_at")
+  updatedAt              DateTime         @updatedAt @map("updated_at")
+  payments               SubscriptionPayment[]
+  invoices               SubscriptionInvoice[]
+  auditLogs              SubscriptionAuditLog[]
 
   @@index([planId])
   @@index([status])
   @@map("subscriptions")
+}
+
+model SubscriptionPayment {
+  id               String        @id @default(uuid())
+  subscriptionId   String?       @map("subscription_id")
+  subscription     Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  organizationId   String        @map("organization_id")
+  organization     Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  gatewayPaymentId String?       @unique @map("gateway_payment_id")
+  gatewayOrderId   String?       @map("gateway_order_id")
+  amountPaise      Int           @map("amount_paise")
+  taxAmountPaise   Int           @default(0) @map("tax_amount_paise")
+  currency         String        @default("INR")
+  status           String        @default("created")
+  billingCycle     String        @map("billing_cycle")
+  planCode         String        @map("plan_code")
+  paidAt           DateTime?     @map("paid_at")
+  failureReason    String?       @map("failure_reason") @db.Text
+  createdAt        DateTime      @default(now()) @map("created_at")
+  invoices         SubscriptionInvoice[]
+
+  @@index([organizationId])
+  @@index([subscriptionId])
+  @@index([gatewayOrderId])
+  @@map("subscription_payments")
+}
+
+model PaymentWebhookEvent {
+  id          String    @id @default(uuid())
+  gateway     String
+  eventId     String    @map("event_id")
+  eventType   String    @map("event_type")
+  payload     Json
+  processedAt DateTime? @map("processed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@unique([gateway, eventId])
+  @@map("payment_webhook_events")
+}
+
+model SubscriptionInvoice {
+  id               String               @id @default(uuid())
+  organizationId   String               @map("organization_id")
+  organization     Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subscriptionId   String?              @map("subscription_id")
+  subscription     Subscription?        @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  paymentId        String?              @map("payment_id")
+  payment          SubscriptionPayment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  invoiceNumber    String               @unique @map("invoice_number")
+  billingName      String?              @map("billing_name")
+  billingGstin     String?              @map("billing_gstin")
+  billingAddress   String?              @map("billing_address") @db.Text
+  taxablePaise     Int                  @map("taxable_paise")
+  cgstPaise        Int                  @default(0) @map("cgst_paise")
+  sgstPaise        Int                  @default(0) @map("sgst_paise")
+  igstPaise        Int                  @default(0) @map("igst_paise")
+  totalPaise       Int                  @map("total_paise")
+  currency         String               @default("INR")
+  status           String               @default("paid")
+  issuedAt         DateTime             @default(now()) @map("issued_at")
+  createdAt        DateTime             @default(now()) @map("created_at")
+
+  @@index([organizationId])
+  @@map("subscription_invoices")
+}
+
+model SubscriptionAuditLog {
+  id             String        @id @default(uuid())
+  organizationId String        @map("organization_id")
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subscriptionId String?       @map("subscription_id")
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  action         String
+  fromPlanCode   String?       @map("from_plan_code")
+  toPlanCode     String?       @map("to_plan_code")
+  details        Json?
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  @@index([organizationId])
+  @@index([subscriptionId])
+  @@map("subscription_audit_logs")
 }
 
 /// Per-year sequences for human-readable numbers (JC-2025-001, INV-2025-001).

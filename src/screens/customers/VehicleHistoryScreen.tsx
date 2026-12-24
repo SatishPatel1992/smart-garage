@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { useRoute, RouteProp } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import type { MoreStackParamList } from '../../navigation/MoreStack';
 import { customers as customersApi, jobs as jobsApi } from '../../api/client';
 import type { JobCardDto } from '../../api/client';

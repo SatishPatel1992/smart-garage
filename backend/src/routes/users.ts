@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireRole } from '../middleware/requireRole.js';
+import { assertUserLimit } from '../lib/entitlements.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -57,6 +58,15 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     return;
   }
   const { email, password, name, role } = parsed.data;
+  if (user.organizationId) {
+    try {
+      await assertUserLimit(user.organizationId);
+    } catch (error) {
+      const err = error as Error & { status?: number; code?: string };
+      res.status(err.status ?? 403).json({ error: err.code ?? 'PLAN_LIMIT', message: err.message });
+      return;
+    }
+  }
   const emailLower = email.trim().toLowerCase();
   const existing = await prisma.user.findUnique({ where: { email: emailLower } });
   if (existing) {
@@ -110,6 +120,16 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
   if (target.id === authUser.id && parsed.data.isActive === false) {
     res.status(400).json({ error: 'Validation failed', message: 'You cannot deactivate your own account.' });
     return;
+  }
+
+  if (parsed.data.isActive === true && target.isActive === false && authUser.organizationId) {
+    try {
+      await assertUserLimit(authUser.organizationId);
+    } catch (error) {
+      const err = error as Error & { status?: number; code?: string };
+      res.status(err.status ?? 403).json({ error: err.code ?? 'PLAN_LIMIT', message: err.message });
+      return;
+    }
   }
 
   const updated = await prisma.user.update({

@@ -22,8 +22,10 @@ import stockMovementRoutes from './routes/stockMovements.js';
 import recurringContractRoutes from './routes/recurringContracts.js';
 import reminderRoutes from './routes/reminders.js';
 import subscriptionRoutes from './routes/subscriptions.js';
+import webhookRoutes from './routes/webhooks.js';
 import { requireAuth } from './middleware/auth.js';
 import { isSubscriptionExempt, requireActiveSubscription } from './middleware/subscription.js';
+import { ensurePlanCatalog } from './lib/planCatalogStore.js';
 
 const app = express();
 const PORT = process.env.PORT ?? 3000;
@@ -46,6 +48,7 @@ app.use(
     allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
+app.use('/webhooks/razorpay', express.raw({ type: 'application/json' }));
 app.use(express.json());
 
 app.use((req, res, next) => {
@@ -79,6 +82,7 @@ app.use('/stock-movements', stockMovementRoutes);
 app.use('/recurring-contracts', recurringContractRoutes);
 app.use('/reminders', reminderRoutes);
 app.use('/subscriptions', subscriptionRoutes);
+app.use('/webhooks', webhookRoutes);
 
 app.get('/health', (_req, res) => {
   res.json({ ok: true });
@@ -90,6 +94,12 @@ app.use((err: unknown, _req: express.Request, res: express.Response, _next: expr
   res.status(500).json({ error: 'Server error', message: 'The request failed. Check the API logs.' });
 });
 
-app.listen(PORT, () => {
-  console.log(`Server listening on http://localhost:${PORT}`);
-});
+void ensurePlanCatalog()
+  .catch((error) => {
+    console.error('Could not seed subscription plans', error);
+  })
+  .finally(() => {
+    app.listen(PORT, () => {
+      console.log(`Server listening on http://localhost:${PORT}`);
+    });
+  });

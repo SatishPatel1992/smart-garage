@@ -22,6 +22,7 @@ import SettingsScreen from '../screens/settings/SettingsScreen';
 import UsersScreen from '../screens/settings/UsersScreen';
 import CreateUserScreen from '../screens/settings/CreateUserScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
+import SubscriptionScreen from '../screens/settings/SubscriptionScreen';
 
 export type MoreStackParamList = {
   MoreMenu: undefined;
@@ -46,6 +47,7 @@ export type MoreStackParamList = {
   ServiceReminders: undefined;
   CustomerProfile: { customerId: string };
   VehicleHistory: { vehicleId: string };
+  Subscription: undefined;
 };
 
 const Stack = createNativeStackNavigator<MoreStackParamList>();
@@ -82,6 +84,7 @@ export default function MoreStack() {
       <Stack.Screen name="ServiceReminders" component={ServiceRemindersScreen} options={{ title: 'Service reminders' }} />
       <Stack.Screen name="CustomerProfile" component={CustomerProfileScreen} options={{ title: 'Customer profile' }} />
       <Stack.Screen name="VehicleHistory" component={VehicleHistoryScreen} options={{ title: 'Vehicle history' }} />
+      <Stack.Screen name="Subscription" component={SubscriptionScreen} options={{ title: 'Subscription' }} />
     </Stack.Navigator>
   );
 }

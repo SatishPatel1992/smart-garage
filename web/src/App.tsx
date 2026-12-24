@@ -146,8 +146,9 @@ function HomeRedirect() {
         if (cancelled) return;
         const onboardingDone = res.organization?.settings?.onboardingCompleted === true;
         setOnboardingCompleted(onboardingDone);
-        if (!access.active) setTarget('subscription');
-        else setTarget(onboardingDone ? 'dashboard' : 'settings');
+        if (!onboardingDone) setTarget('settings');
+        else if (!access.canUse && !access.active) setTarget('subscription');
+        else setTarget('dashboard');
       })
       .catch(() => {
         if (cancelled) return;

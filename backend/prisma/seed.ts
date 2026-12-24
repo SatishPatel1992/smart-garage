@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import https from 'https';
 import { ensureDefaultServiceItemCatalog } from '../src/lib/serviceItemCatalog.js';
+import { ensurePlanCatalog } from '../src/lib/planCatalogStore.js';
 
 const prisma = new PrismaClient();
 
@@ -38,6 +39,8 @@ async function downloadJson<T>(url: string): Promise<T> {
 }
 
 async function main() {
+  await ensurePlanCatalog();
+
   const org = await prisma.organization.upsert({
     where: { slug: 'smart-garage' },
     create: {

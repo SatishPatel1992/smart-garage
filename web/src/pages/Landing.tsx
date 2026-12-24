@@ -129,7 +129,50 @@ export default function Landing() {
           <div className="plans-header">
             <div className="section-label" style={{ textAlign: 'center' }}>Pricing</div>
             <h2 className="section-title" style={{ textAlign: 'center' }}>Simple, transparent pricing</h2>
+            <p className="plans-sub">India · INR · prices exclude GST · 14-day Professional trial</p>
           </div>
+          <div className="pricing-grid">
+            <article className="pricing-card">
+              <div className="pricing-kicker">Small garages</div>
+              <h3>Starter</h3>
+              <div className="pricing-amount">₹799<span>/month</span></div>
+              <p>₹7,990/year · Save ₹1,598</p>
+              <ul>
+                <li>1 branch · 3 users</li>
+                <li>Unlimited customers and vehicles</li>
+                <li>Job cards, estimates, GST invoices</li>
+                <li>Basic inventory and reports</li>
+              </ul>
+              <Link to="/signup" className="btn-hero-outline">Start free trial</Link>
+            </article>
+            <article className="pricing-card featured">
+              <div className="pricing-kicker">Recommended</div>
+              <h3>Professional</h3>
+              <div className="pricing-amount">₹1,499<span>/month</span></div>
+              <p>₹14,990/year · Save ₹2,998</p>
+              <ul>
+                <li>1 branch · 10 users</li>
+                <li>Everything in Starter</li>
+                <li>Advanced inventory, reminders, reports</li>
+                <li>Purchase orders, insurance, mechanics</li>
+              </ul>
+              <Link to="/signup" className="btn-hero">Start 14-day trial</Link>
+            </article>
+            <article className="pricing-card">
+              <div className="pricing-kicker">Medium workshops</div>
+              <h3>Business</h3>
+              <div className="pricing-amount">₹2,999<span>/month</span></div>
+              <p>₹29,990/year · Save ₹5,998</p>
+              <ul>
+                <li>Up to 3 branches · 25 users</li>
+                <li>Everything in Professional</li>
+                <li>Multi-branch dashboard</li>
+                <li>Priority onboarding and support</li>
+              </ul>
+              <Link to="/signup" className="btn-hero-outline">Start free trial</Link>
+            </article>
+          </div>
+          <p className="plans-note">Enterprise is custom priced for 5+ branches, garage chains, and integrations. All prices are before applicable GST.</p>
         </div>
       </div>
 

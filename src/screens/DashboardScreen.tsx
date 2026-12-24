@@ -10,12 +10,13 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { MainTabParamList } from '../navigation/MainTabs';
 import type { JobsStackParamList } from '../navigation/JobsStack';
 import { dashboard as dashboardApi } from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import type { DashboardDto } from '../api/client';
 
 type DashboardNav = CompositeNavigationProp<
@@ -66,6 +67,7 @@ function formatTimeAgo(iso: string): string {
 
 export default function DashboardScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const { subscription } = useAuth();
   const topPadding = Math.max(insets.top, 16);
   const [data, setData] = useState<DashboardDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -134,6 +136,18 @@ export default function DashboardScreen({ navigation }: Props) {
         <Text style={styles.title}>Dashboard</Text>
         <Text style={styles.subtitle}>Welcome to AutoCare</Text>
       </View>
+
+      {subscription?.canWrite === false ? (
+        <View style={styles.subBanner}>
+          <Text style={styles.subBannerText}>Read-only mode. Records are preserved. Subscribe on the web to make changes.</Text>
+        </View>
+      ) : subscription?.subscription?.status === 'trialing' ? (
+        <View style={styles.subBanner}>
+          <Text style={styles.subBannerText}>
+            Professional trial{subscription.reminderDays ? ` · ${subscription.reminderDays} day${subscription.reminderDays === 1 ? '' : 's'} left` : ''}.
+          </Text>
+        </View>
+      ) : null}
 
       {/* Stats – 2x2 grid with icons */}
       <View style={styles.statsGrid}>
@@ -412,6 +426,17 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: '#fff',
+  },
+  subBanner: {
+    backgroundColor: '#ecfeff',
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 14,
+  },
+  subBannerText: {
+    color: '#155e75',
+    fontWeight: '600',
+    fontSize: 13,
   },
   recentEmpty: {
     padding: 24,

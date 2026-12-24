@@ -23,7 +23,7 @@ const INITIAL_FORM: FormState = {
 };
 
 export default function SignupGarage() {
-  const { registerGarage } = useAuth();
+  const { registerGarage, refreshSubscription } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [onboarding, setOnboarding] = useState({
@@ -114,7 +114,8 @@ export default function SignupGarage() {
         settings: { onboardingCompleted: true },
       });
       setOnboardingCompleted(true);
-      navigate('/app/subscription', { replace: true });
+      await refreshSubscription();
+      navigate('/app/dashboard', { replace: true });
     } catch (err) {
       setError(
         err instanceof Error

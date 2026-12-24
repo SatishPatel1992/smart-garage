@@ -1,10 +1,11 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { MoreStackParamList } from '../../navigation/MoreStack';
 import { parts as partsApi } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'Inventory'>;
 
@@ -23,7 +24,10 @@ const MENU_ITEMS: { key: MenuKey; label: string; icon: string; desc: string }[] 
 ];
 
 export default function InventoryScreen({ navigation }: Props) {
+  const { subscription } = useAuth();
+  const advancedInventory = subscription?.features?.ADVANCED_INVENTORY?.enabled !== false;
   const [lowCount, setLowCount] = useState(0);
+  const visibleItems = MENU_ITEMS.filter((item) => item.key !== 'InventoryReports' || advancedInventory);
 
   useFocusEffect(
     useCallback(() => {
@@ -49,7 +53,7 @@ export default function InventoryScreen({ navigation }: Props) {
           <Ionicons name="chevron-forward" size={20} color="#b45309" />
         </TouchableOpacity>
       )}
-      {MENU_ITEMS.map((item) => (
+      {visibleItems.map((item) => (
         <TouchableOpacity
           key={item.key}
           style={styles.menuCard}

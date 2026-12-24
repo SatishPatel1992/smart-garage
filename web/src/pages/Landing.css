@@ -100,8 +100,17 @@
 .landing-page .step-title { font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 700; margin-bottom: 10px; }
 
 .landing-page .plans-wrapper { background: var(--bg2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 100px 24px; }
-.landing-page .plans-inner { max-width: 900px; margin: 0 auto; }
-.landing-page .plans-header { text-align: center; margin-bottom: 56px; }
+.landing-page .plans-inner { max-width: 1100px; margin: 0 auto; }
+.landing-page .plans-header { text-align: center; margin-bottom: 40px; }
+.landing-page .plans-sub, .landing-page .plans-note { text-align: center; color: var(--text2); margin-top: 12px; }
+.landing-page .pricing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.landing-page .pricing-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 10px; }
+.landing-page .pricing-card.featured { border-color: rgba(249,115,22,0.55); box-shadow: 0 0 0 1px rgba(249,115,22,0.25); }
+.landing-page .pricing-kicker { color: var(--orange2); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.landing-page .pricing-amount { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800; }
+.landing-page .pricing-amount span { font-size: 0.9rem; color: var(--text2); font-weight: 600; }
+.landing-page .pricing-card ul { color: var(--text2); padding-left: 18px; margin: 8px 0 16px; }
+.landing-page .pricing-card .btn-hero, .landing-page .pricing-card .btn-hero-outline { text-align: center; margin-top: auto; }
 .landing-page .cta-strip { padding: 100px 24px; text-align: center; position: relative; overflow: hidden; }
 .landing-page .cta-glow { position: absolute; width: 500px; height: 400px; background: radial-gradient(circle, rgba(249,115,22,0.1) 0%, transparent 70%); top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; }
 .landing-page .cta-title { font-size: clamp(2rem, 5vw, 3.5rem); font-weight: 800; line-height: 1.1; margin-bottom: 20px; }
@@ -121,6 +130,7 @@
   .landing-page .hero { padding: 100px 20px 60px; }
   .landing-page .hero-stats { gap: 28px; flex-wrap: wrap; justify-content: center; }
   .landing-page .steps-grid { grid-template-columns: 1fr; }
+  .landing-page .pricing-grid { grid-template-columns: 1fr; }
   .landing-page .mockup-sidebar { display: none; }
   .landing-page .mockup-stats-grid { grid-template-columns: repeat(2,1fr); }
   .landing-page footer { padding: 40px 20px 24px; }

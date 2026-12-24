@@ -101,29 +101,100 @@ export type SubscriptionPlanDto = {
   description: string;
   priceInr: number;
   durationDays: number;
+  monthlyPriceInr: number;
+  annualPriceInr: number;
+  monthlyPricePaise: number;
+  annualPricePaise: number;
+  annualSavingsInr: number;
   maxUsers: number | null;
+  maxBranches: number;
+  recommended?: boolean;
+  highlights: string[];
 };
 
 export type SubscriptionDto = {
   id: string;
   status: string;
+  billingCycle: string;
   startsAt: string;
   endsAt: string;
+  trialStartsAt: string | null;
+  trialEndsAt: string | null;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  nextBillingAt: string | null;
+  graceEndsAt: string | null;
+  cancelAtPeriodEnd: boolean;
+  cancelledAt: string | null;
   active: boolean;
   plan: SubscriptionPlanDto;
 };
 
 export type SubscriptionAccessDto = {
   active: boolean;
+  canUse: boolean;
+  canWrite: boolean;
+  accessMode: 'none' | 'full' | 'grace' | 'read_only';
   reason: string | null;
+  reminderDays: number | null;
+  usage: {
+    users: number;
+    maxUsers: number | null;
+    branches: number;
+    maxBranches: number;
+    customers: number;
+    vehicles: number;
+  };
+  features: Record<string, { enabled: boolean; limitValue: number | null; limitUnit: string | null }>;
   subscription: SubscriptionDto | null;
 };
 
+export type SubscriptionPlansResponse = {
+  plans: SubscriptionPlanDto[];
+  trialDays: number;
+  gstExclusive: boolean;
+  currency: string;
+  razorpayEnabled: boolean;
+  manualActivation: boolean;
+};
+
+export type CheckoutResponse = {
+  keyId: string;
+  orderId: string;
+  amountPaise: number;
+  taxablePaise: number;
+  taxAmountPaise: number;
+  currency: string;
+  planCode: string;
+  billingCycle: 'monthly' | 'annual';
+  paymentId: string;
+};
+
+export type SubscriptionInvoiceDto = {
+  id: string;
+  invoiceNumber: string;
+  taxablePaise: number;
+  cgstPaise: number;
+  sgstPaise: number;
+  igstPaise: number;
+  totalPaise: number;
+  status: string;
+  issuedAt: string;
+  billingGstin: string | null;
+};
+
 export const subscriptions = {
-  plans: () => request<{ plans: SubscriptionPlanDto[] }>('/subscriptions/plans'),
+  plans: () => request<SubscriptionPlansResponse>('/subscriptions/plans'),
   current: () => request<SubscriptionAccessDto>('/subscriptions/current'),
-  activate: (planCode: string) =>
-    request<SubscriptionAccessDto>('/subscriptions', { method: 'POST', body: { planCode } }),
+  trial: () => request<SubscriptionAccessDto>('/subscriptions/trial', { method: 'POST', body: {} }),
+  checkout: (planCode: string, billingCycle: 'monthly' | 'annual') =>
+    request<CheckoutResponse>('/subscriptions/checkout', { method: 'POST', body: { planCode, billingCycle } }),
+  verify: (body: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
+    request<SubscriptionAccessDto>('/subscriptions/verify', { method: 'POST', body }),
+  cancel: () => request<SubscriptionAccessDto>('/subscriptions/cancel', { method: 'POST', body: {} }),
+  invoices: () => request<{ invoices: SubscriptionInvoiceDto[] }>('/subscriptions/invoices'),
+  activate: (planCode: string, billingCycle: 'monthly' | 'annual' = 'monthly') =>
+    request<SubscriptionAccessDto>('/subscriptions', { method: 'POST', body: { planCode, billingCycle } }),
 };
 
 export const auth = {

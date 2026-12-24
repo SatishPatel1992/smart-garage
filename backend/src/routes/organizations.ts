@@ -5,6 +5,8 @@ import { prisma } from '../lib/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireRole } from '../middleware/requireRole.js';
 import { syncOpenJobsForTracking } from '../lib/jobStock.js';
+import { startTrial } from '../lib/entitlements.js';
+import { ensurePlanCatalog } from '../lib/planCatalogStore.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -63,6 +65,10 @@ router.patch('/settings', requireRole('admin'), async (req: Request, res: Respon
   });
   if (settings?.inventoryTrackingEnabled !== undefined) {
     await syncOpenJobsForTracking(user.organizationId, settings.inventoryTrackingEnabled === true);
+  }
+  if (settings?.onboardingCompleted === true) {
+    await ensurePlanCatalog();
+    await startTrial(user.organizationId);
   }
   res.json({ ok: true });
 });

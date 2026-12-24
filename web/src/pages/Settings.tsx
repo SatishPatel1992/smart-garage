@@ -3,8 +3,10 @@ import { me as meApi, organizations as orgApi } from '../api/client';
 import type { MeResponse, OrgSettings } from '../api/client';
 import { getAppPreferences, saveAppPreferences } from '../utils/appPreferences';
 import { setOnboardingCompleted } from '../utils/onboardingStatus';
+import { useAuth } from '../context/AuthContext';
 
 export default function Settings() {
+  const { refreshSubscription } = useAuth();
   const [orgId, setOrgId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingOrg, setSavingOrg] = useState(false);
@@ -87,6 +89,7 @@ export default function Settings() {
         },
       });
       setOnboardingCompleted(true);
+      await refreshSubscription();
       setMsg('Organization settings saved.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to save organization settings');

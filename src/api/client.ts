@@ -203,6 +203,51 @@ export const me = {
   get: () => request<MeResponse>('/me'),
 };
 
+export type SubscriptionPlanDto = {
+  code: string;
+  name: string;
+  description: string;
+  monthlyPriceInr: number;
+  annualPriceInr: number;
+  annualSavingsInr: number;
+  maxUsers: number | null;
+  maxBranches: number;
+  recommended?: boolean;
+  highlights: string[];
+};
+
+export type SubscriptionAccessDto = {
+  active: boolean;
+  canUse: boolean;
+  canWrite: boolean;
+  accessMode: 'none' | 'full' | 'grace' | 'read_only';
+  reason: string | null;
+  reminderDays: number | null;
+  usage: {
+    users: number;
+    maxUsers: number | null;
+    branches: number;
+    maxBranches: number;
+    customers: number;
+    vehicles: number;
+  };
+  features: Record<string, { enabled: boolean; limitValue: number | null; limitUnit: string | null }>;
+  subscription: {
+    id: string;
+    status: string;
+    billingCycle: string;
+    startsAt: string;
+    endsAt: string;
+    cancelAtPeriodEnd: boolean;
+    plan: SubscriptionPlanDto;
+  } | null;
+};
+
+export const subscriptions = {
+  plans: () => request<{ plans: SubscriptionPlanDto[]; trialDays: number; razorpayEnabled: boolean }>('/subscriptions/plans'),
+  current: () => request<SubscriptionAccessDto>('/subscriptions/current'),
+};
+
 export type UpdateOrgBody = {
   name?: string;
   address?: string | null;

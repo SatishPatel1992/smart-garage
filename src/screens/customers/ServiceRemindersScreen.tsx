@@ -11,7 +11,7 @@ import {
   Linking,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { customers as customersApi, reminders as remindersApi } from '../../api/client';
 import type { CustomerWithVehiclesDto, ReminderDto } from '../../api/client';
 

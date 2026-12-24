@@ -1,0 +1,16 @@
+# EAS uses this file instead of .gitignore, so keep both in sync.
+node_modules/
+dist/
+dist-android-baseline/
+dist-android-optimized/
+android/
+ios/
+.expo/
+coverage/
+
+# Monorepo/package-specific ignores
+web/
+backend/
+.env
+.env.*
+!.env.example

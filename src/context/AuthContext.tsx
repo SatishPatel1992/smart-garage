@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { auth as apiAuth, setAccessToken, setSessionRefresher } from '../api/client';
+import { auth as apiAuth, setAccessToken, setSessionRefresher, subscriptions as subscriptionsApi } from '../api/client';
+import type { SubscriptionAccessDto } from '../api/client';
 import { clearSession, loadSession, saveSession, type StoredSession, type StoredUser } from '../auth/session';
 
 type User = StoredUser;
@@ -9,19 +10,30 @@ type AuthState = {
   accessToken: string | null;
   refreshToken: string | null;
   isLoading: boolean;
+  subscription: SubscriptionAccessDto | null;
+  subscriptionLoading: boolean;
 };
 
 type AuthContextValue = AuthState & {
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
+  refreshSubscription: () => Promise<SubscriptionAccessDto | null>;
   isAuthenticated: boolean;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function applySession(session: StoredSession): AuthState {
+function applySession(session: StoredSession, subscription: SubscriptionAccessDto | null = null): AuthState {
   setAccessToken(session.accessToken);
-  return { ...session, isLoading: false };
+  return { ...session, isLoading: false, subscription, subscriptionLoading: false };
+}
+
+async function loadCurrentSubscription(): Promise<SubscriptionAccessDto | null> {
+  try {
+    return await subscriptionsApi.current();
+  } catch {
+    return null;
+  }
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -30,6 +42,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     accessToken: null,
     refreshToken: null,
     isLoading: true,
+    subscription: null,
+    subscriptionLoading: true,
   });
   const refreshTokenRef = useRef<string | null>(null);
   const sessionEpoch = useRef(0);
@@ -44,7 +58,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     refreshTokenRef.current = session.refreshToken;
     setAccessToken(session.accessToken);
-    setState(applySession(session));
+    const subscription = await loadCurrentSubscription();
+    if (ticket !== sessionEpoch.current) return;
+    setState(applySession(session, subscription));
   }, []);
 
   const logout = useCallback(() => {
@@ -56,6 +72,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       accessToken: null,
       refreshToken: null,
       isLoading: false,
+      subscription: null,
+      subscriptionLoading: false,
     });
     void clearSession();
   }, []);
@@ -92,7 +110,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const saved = await loadSession();
       if (cancelled || ticket !== sessionEpoch.current) return;
       if (!saved) {
-        setState((current) => ({ ...current, isLoading: false }));
+        setState((current) => ({ ...current, isLoading: false, subscriptionLoading: false }));
         return;
       }
       refreshTokenRef.current = saved.refreshToken;
@@ -112,10 +130,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           refreshTokenRef.current = null;
           setAccessToken(null);
           await clearSession();
-          setState({ user: null, accessToken: null, refreshToken: null, isLoading: false });
+          setState({ user: null, accessToken: null, refreshToken: null, isLoading: false, subscription: null, subscriptionLoading: false });
           return;
         }
-        setState(applySession(saved));
+        const subscription = await loadCurrentSubscription();
+        if (cancelled || ticket !== sessionEpoch.current) return;
+        setState(applySession(saved, subscription));
       }
     })();
     return () => { cancelled = true; };
@@ -135,10 +155,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [persist]);
 
+  const refreshSubscription = useCallback(async () => {
+    const subscription = await loadCurrentSubscription();
+    setState((current) => ({ ...current, subscription, subscriptionLoading: false }));
+    return subscription;
+  }, []);
+
   const value: AuthContextValue = {
     ...state,
     login,
     logout,
+    refreshSubscription,
     isAuthenticated: !!state.accessToken,
   };
 

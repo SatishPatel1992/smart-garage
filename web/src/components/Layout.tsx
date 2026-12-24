@@ -60,7 +60,9 @@ const accountNav: Array<{ to: string; end: boolean; label: string; icon: string;
 
 export default function Layout() {
   const { user, logout, subscription, subscriptionLoading } = useAuth();
-  const portalLocked = !subscriptionLoading && subscription?.active !== true;
+  const portalLocked = !subscriptionLoading && subscription?.canUse !== true && subscription?.active !== true;
+  const readOnly = subscription?.canWrite === false && !portalLocked;
+  const trialReminder = subscription?.reminderDays;
   const navigate = useNavigate();
   const visibleMainNav = mainNav.filter((item) => canAccess(user?.role, item.section));
   const visibleAdminNav = adminNav.filter((item) => canAccess(user?.role, item.section));
@@ -92,6 +94,10 @@ export default function Layout() {
               <NavLink to="/app/subscription" className={({ isActive }) => (isActive ? 'active' : '')}>
                 <NavIcon name="payments" />
                 Subscription
+              </NavLink>
+              <NavLink to="/app/settings" className={({ isActive }) => (isActive ? 'active' : '')}>
+                <NavIcon name="settings" />
+                Settings
               </NavLink>
             </>
           ) : (
@@ -167,6 +173,23 @@ export default function Layout() {
       </aside>
 
       <main className="main">
+        {readOnly ? (
+          <div className="subscription-banner warning">
+            This garage is in read-only mode. Records are preserved. Subscribe to make changes.
+          </div>
+        ) : subscription?.accessMode === 'grace' ? (
+          <div className="subscription-banner warning">
+            Grace period: subscribe within 7 days to keep full access.
+          </div>
+        ) : trialReminder ? (
+          <div className="subscription-banner">
+            Your Professional trial ends in {trialReminder} day{trialReminder === 1 ? '' : 's'}.
+          </div>
+        ) : subscription?.subscription?.status === 'trialing' ? (
+          <div className="subscription-banner">
+            Professional trial is active until {new Date(subscription.subscription.endsAt).toLocaleDateString('en-IN')}.
+          </div>
+        ) : null}
         <Outlet />
       </main>
     </div>
