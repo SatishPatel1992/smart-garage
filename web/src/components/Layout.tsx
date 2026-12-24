@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useBranch } from '../context/BranchContext';
@@ -98,6 +99,14 @@ export default function Layout() {
   const location = useLocation();
   const [profileOpen, setProfileOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
+  const [branchMenuOpen, setBranchMenuOpen] = useState(false);
+  const branchMenuRef = useRef<HTMLDivElement>(null);
+  const branchTriggerRef = useRef<HTMLButtonElement>(null);
+  const [branchMenuStyle, setBranchMenuStyle] = useState<CSSProperties>({});
+  const branchLocked = user?.role !== 'admin' && Boolean(user?.branchId);
+  const selectedBranchLabel = selectedBranchId === 'all'
+    ? 'All branches'
+    : branches.find((branch) => branch.id === selectedBranchId)?.name ?? 'Select branch';
   const visibleMainNav = mainNav.filter((item) => canAccess(user?.role, item.section));
   const visibleAdminNav = adminNav.filter((item) => canAccess(user?.role, item.section));
   const visibleAccountNav = accountNav.filter((item) => canAccess(user?.role, item.section));
@@ -131,6 +140,44 @@ export default function Layout() {
     };
   }, [profileOpen]);
 
+  useEffect(() => {
+    setBranchMenuOpen(false);
+  }, [location.pathname, selectedBranchId]);
+
+  useEffect(() => {
+    if (!branchMenuOpen) return;
+    const updatePosition = () => {
+      const rect = branchTriggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setBranchMenuStyle({
+        position: 'fixed',
+        top: rect.bottom + 4,
+        left: rect.left,
+        width: Math.max(rect.width, 220),
+        zIndex: 40,
+      });
+    };
+    updatePosition();
+    const onPointerDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (branchMenuRef.current?.contains(target) || branchTriggerRef.current?.contains(target)) return;
+      setBranchMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setBranchMenuOpen(false);
+    };
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [branchMenuOpen]);
+
   return (
     <div className="app">
       <aside className="sidebar">
@@ -140,19 +187,62 @@ export default function Layout() {
             <img src="/logo-full.png" alt="AutoCare" className="brand-wordmark" />
           </a>
           {!portalLocked && branches.length > 0 ? (
-            <label className="branch-switcher">
-              <span>Branch</span>
-              <select
-                value={selectedBranchId}
-                onChange={(e) => setSelectedBranchId(e.target.value)}
-                disabled={user?.role !== 'admin' && Boolean(user?.branchId)}
+            <div className="branch-switcher">
+              <span className="branch-switcher-label">Branch</span>
+              <button
+                ref={branchTriggerRef}
+                type="button"
+                className="branch-switcher-trigger"
+                aria-haspopup="listbox"
+                aria-expanded={branchMenuOpen}
+                aria-label="Branch"
+                disabled={branchLocked}
+                title={selectedBranchLabel}
+                onClick={() => {
+                  if (branchLocked) return;
+                  setBranchMenuOpen((open) => !open);
+                }}
               >
-                {user?.role === 'admin' && branches.length > 1 ? <option value="all">All branches</option> : null}
-                {branches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>{branch.name}</option>
-                ))}
-              </select>
-            </label>
+                <span className="branch-switcher-name">{selectedBranchLabel}</span>
+                <span className="branch-switcher-caret" aria-hidden="true">▾</span>
+              </button>
+              {branchMenuOpen
+                ? createPortal(
+                  <div
+                    ref={branchMenuRef}
+                    className="branch-switcher-menu"
+                    role="listbox"
+                    aria-label="Branch"
+                    style={branchMenuStyle}
+                  >
+                    {user?.role === 'admin' && branches.length > 1 ? (
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={selectedBranchId === 'all'}
+                        className={selectedBranchId === 'all' ? 'on' : ''}
+                        onClick={() => setSelectedBranchId('all')}
+                      >
+                        All branches
+                      </button>
+                    ) : null}
+                    {branches.map((branch) => (
+                      <button
+                        key={branch.id}
+                        type="button"
+                        role="option"
+                        aria-selected={selectedBranchId === branch.id}
+                        className={selectedBranchId === branch.id ? 'on' : ''}
+                        onClick={() => setSelectedBranchId(branch.id)}
+                      >
+                        {branch.name}
+                      </button>
+                    ))}
+                  </div>,
+                  document.body,
+                )
+                : null}
+            </div>
           ) : null}
         </div>
 

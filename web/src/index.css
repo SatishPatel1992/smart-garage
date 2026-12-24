@@ -105,19 +105,70 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
   gap: 6px;
   margin-top: 12px;
 }
-.branch-switcher span {
+.branch-switcher-label {
   font-size: 0.7rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: rgba(255,255,255,0.55);
 }
-.branch-switcher select {
+.branch-switcher-trigger {
   width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   border: 1px solid rgba(255,255,255,0.12);
   background: rgba(255,255,255,0.06);
   color: #fff;
   border-radius: 8px;
   padding: 8px 10px;
+  text-align: left;
+}
+.branch-switcher-trigger:disabled {
+  opacity: 0.8;
+  cursor: default;
+}
+.branch-switcher-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #fff;
+}
+.branch-switcher-caret {
+  flex-shrink: 0;
+  color: rgba(255,255,255,0.7);
+  font-size: 0.75rem;
+}
+.branch-switcher-menu {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-md);
+  padding: 6px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.branch-switcher-menu button {
+  display: block;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #111827;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: normal;
+}
+.branch-switcher-menu button:hover { background: #f3f4f6; }
+.branch-switcher-menu button.on {
+  background: #2563eb;
+  color: #ffffff;
 }
 .brand-wordmark {
   display: block;
