@@ -1,4 +1,5 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useBranch } from '../context/BranchContext';
 import { canAccess } from '../utils/roleAccess';
@@ -61,6 +62,32 @@ const accountNav: Array<{ to: string; end: boolean; label: string; icon: string;
   { to: '/app/profile', end: true, label: 'My Profile', icon: 'profile', section: 'profile' },
 ];
 
+function fallbackTitle(pathname: string): string {
+  if (pathname.startsWith('/app/jobs/new')) return 'New Job Card';
+  if (/^\/app\/jobs\/[^/]+$/.test(pathname)) return 'Job';
+  if (pathname.startsWith('/app/jobs')) return 'Job Cards';
+  if (pathname.startsWith('/app/customers/new')) return 'Add Customer';
+  if (/^\/app\/customers\/[^/]+$/.test(pathname)) return 'Customer';
+  if (pathname.startsWith('/app/customers')) return 'Customers';
+  if (pathname.startsWith('/app/dashboard')) return 'Dashboard';
+  if (pathname.startsWith('/app/billing')) return 'Billing';
+  if (pathname.startsWith('/app/estimates')) return 'Estimates';
+  if (pathname.startsWith('/app/inventory')) return 'Inventory';
+  if (pathname.startsWith('/app/procurement')) return 'Procurement';
+  if (pathname.startsWith('/app/payments')) return 'Payments';
+  if (pathname.startsWith('/app/credit-notes')) return 'Credit Notes';
+  if (pathname.startsWith('/app/reports')) return 'Reports';
+  if (pathname.startsWith('/app/communications')) return 'Communications';
+  if (pathname.startsWith('/app/service-reminders')) return 'Service Reminders';
+  if (pathname.startsWith('/app/users')) return 'Users';
+  if (pathname.startsWith('/app/vehicle-makes')) return 'Vehicle Makes & Models';
+  if (pathname.startsWith('/app/branches')) return 'Branches';
+  if (pathname.startsWith('/app/subscription')) return 'My Subscription';
+  if (pathname.startsWith('/app/settings')) return 'Settings';
+  if (pathname.startsWith('/app/profile')) return 'My Profile';
+  return 'AutoCare';
+}
+
 export default function Layout() {
   const { user, logout, subscription, subscriptionLoading } = useAuth();
   const { branches, selectedBranchId, setSelectedBranchId } = useBranch();
@@ -68,6 +95,9 @@ export default function Layout() {
   const readOnly = subscription?.canWrite === false && !portalLocked;
   const trialReminder = subscription?.reminderDays;
   const navigate = useNavigate();
+  const location = useLocation();
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
   const visibleMainNav = mainNav.filter((item) => canAccess(user?.role, item.section));
   const visibleAdminNav = adminNav.filter((item) => canAccess(user?.role, item.section));
   const visibleAccountNav = accountNav.filter((item) => canAccess(user?.role, item.section));
@@ -76,9 +106,30 @@ export default function Layout() {
     : user?.email?.[0]?.toUpperCase() ?? 'U';
 
   const handleLogout = () => {
+    setProfileOpen(false);
     logout();
     navigate('/login');
   };
+
+  useEffect(() => {
+    setProfileOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!profileMenuRef.current?.contains(event.target as Node)) setProfileOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setProfileOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [profileOpen]);
 
   return (
     <div className="app">
@@ -178,17 +229,43 @@ export default function Layout() {
 
       <main className="main">
         <header className="app-topbar">
-          <div className="app-topbar-user">
-            <div className="sidebar-user-avatar">{initials}</div>
-            <div className="app-topbar-user-info">
-              <div className="app-topbar-user-name">{user?.name ?? user?.email}</div>
-              <div className="app-topbar-user-role">{user?.role ?? 'Staff'}</div>
+          <div id="app-topbar-left" className="app-topbar-left">
+            <div className="app-topbar-heading app-topbar-fallback">
+              <div className="app-topbar-copy">
+                <h1 className="page-title">{fallbackTitle(location.pathname)}</h1>
+              </div>
             </div>
           </div>
-          <button type="button" onClick={handleLogout} className="app-topbar-logout">
-            <span dangerouslySetInnerHTML={{ __html: icons.logout }} />
-            Log out
-          </button>
+          <div className="app-topbar-right">
+            <div id="app-topbar-actions" className="app-topbar-actions" />
+            <div className="app-profile-menu" ref={profileMenuRef}>
+              <button
+                type="button"
+                className="app-profile-trigger"
+                aria-haspopup="menu"
+                aria-expanded={profileOpen}
+                aria-label="Account menu"
+                onClick={() => setProfileOpen((open) => !open)}
+              >
+                <span className="sidebar-user-avatar">{initials}</span>
+              </button>
+              {profileOpen ? (
+                <div className="app-profile-dropdown" role="menu">
+                  <div className="app-profile-dropdown-user">
+                    <div className="app-topbar-user-name">{user?.name ?? user?.email}</div>
+                    <div className="app-topbar-user-role">{user?.role ?? 'Staff'}</div>
+                  </div>
+                  <Link to="/app/profile" role="menuitem" onClick={() => setProfileOpen(false)}>
+                    My Profile
+                  </Link>
+                  <button type="button" role="menuitem" onClick={handleLogout}>
+                    <span dangerouslySetInnerHTML={{ __html: icons.logout }} />
+                    Log out
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          </div>
         </header>
         {readOnly ? (
           <div className="subscription-banner warning">

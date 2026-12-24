@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import PageHeader from '../components/PageHeader';
 import { utils as xlsxUtils, writeFile as writeXlsxFile } from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -490,13 +491,11 @@ export default function Reports() {
 
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div>
-            <h1 className="page-title">Reports</h1>
-            <p className="page-subtitle">Analytics and business intelligence</p>
-          </div>
-          <div className="page-header-actions">
+      <PageHeader
+        title="Reports"
+        subtitle="Analytics and business intelligence"
+        actions={(
+          <>
             <select className="form-control" value="" onChange={(e) => {
               const v = e.target.value as 'thisMonth' | 'lastMonth' | 'last6Months' | 'financialYear';
               if (v) applyPreset(v);
@@ -513,9 +512,9 @@ export default function Reports() {
             <button type="button" className="btn btn-secondary" onClick={exportExcel}>Export Excel</button>
             <button type="button" className="btn btn-secondary" onClick={exportPdf}>Export PDF</button>
             <button type="button" className="btn btn-secondary" onClick={fetchAll}>↻ Refresh</button>
-          </div>
-        </div>
-      </div>
+          </>
+        )}
+      />
 
       <div className="page-content">
 

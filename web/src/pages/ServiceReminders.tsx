@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { customers as customersApi, jobs as jobsApi, reminders as remindersApi } from '../api/client';
 import type { CustomerWithVehiclesDto, JobCardDto, ReminderDto } from '../api/client';
+import PageHeader from '../components/PageHeader';
 
 // ─── types ───────────────────────────────────────────────────────────────────
 
@@ -547,14 +548,7 @@ export default function ServiceReminders() {
         />
       )}
 
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div>
-            <h1 className="page-title">Service Reminders</h1>
-            <p className="page-subtitle">Track upcoming service intervals and send proactive reminders to vehicle owners</p>
-          </div>
-        </div>
-      </div>
+      <PageHeader title="Service Reminders" subtitle="Track upcoming service intervals and send proactive reminders to vehicle owners" />
 
       <div className="page-content">
         {/* Summary cards */}

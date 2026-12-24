@@ -4,6 +4,7 @@ import { me as meApi } from '../api/client';
 import type { CreditNoteDto, InvoiceListItemDto } from '../api/client';
 import type { OrgInfo } from '../components/InvoicePDF';
 import { printCreditNote } from '../components/CreditNotePDF';
+import PageHeader from '../components/PageHeader';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -114,19 +115,15 @@ export default function CreditNotes() {
   return (
     <>
       {/* Page header */}
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div>
-            <h1 className="page-title">Credit Notes</h1>
-            <p className="page-subtitle">Issue and track credit notes against invoices</p>
-          </div>
-          <div className="page-header-actions">
-            <button className="btn btn-primary btn-create" onClick={() => openIssueModal()}>
-              Issue credit note
-            </button>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Credit Notes"
+        subtitle="Issue and track credit notes against invoices"
+        actions={(
+          <button className="btn btn-primary btn-create" onClick={() => openIssueModal()}>
+            Issue credit note
+          </button>
+        )}
+      />
 
       <div className="page-content">
         {error && (

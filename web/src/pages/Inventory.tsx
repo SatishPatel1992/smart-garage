@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { serviceItems as api, parts as partsApi } from '../api/client';
 import type { ServiceItemDto } from '../api/client';
+import PageHeader from '../components/PageHeader';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -330,18 +331,16 @@ export default function Inventory() {
   return (
     <>
       {/* ── Page Header ── */}
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div>
-            <h1 className="page-title">Inventory</h1>
-            <p className="page-subtitle">Parts catalogue, service items and pricing</p>
-          </div>
-          <div className="page-header-actions">
+      <PageHeader
+        title="Inventory"
+        subtitle="Parts catalogue, service items and pricing"
+        actions={(
+          <>
             <button type="button" className="btn btn-secondary btn-create" onClick={() => { setAddType('labour'); setShowAdd(true); }}>Labour item</button>
             <button type="button" className="btn btn-primary btn-create" onClick={() => { setAddType('part'); setShowAdd(true); }}>Add part</button>
-          </div>
-        </div>
-      </div>
+          </>
+        )}
+      />
 
       <div className="page-content">
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { branches as branchesApi } from '../api/client';
 import { useBranch } from '../context/BranchContext';
 import { useAuth } from '../context/AuthContext';
+import PageHeader from '../components/PageHeader';
 
 export default function Branches() {
   const { user } = useAuth();
@@ -48,29 +49,20 @@ export default function Branches() {
 
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div>
-            <h1 className="page-title">Branches</h1>
-            <p className="page-subtitle">
-              {branches.length} of {maxBranches} workshop{maxBranches === 1 ? '' : 's'} on this plan.
-              Customers stay shared. Jobs, stock, and purchase orders stay with the selected branch.
-            </p>
-          </div>
-          {isAdmin ? (
-            <div className="page-header-actions">
-              <button
-                type="button"
-                className="btn btn-primary btn-create"
-                onClick={() => setShowCreate((open) => !open)}
-                disabled={!canCreate && !showCreate}
-              >
-                {showCreate ? 'Cancel' : 'Create branch'}
-              </button>
-            </div>
-          ) : null}
-        </div>
-      </div>
+      <PageHeader
+        title="Branches"
+        subtitle={`${branches.length} of ${maxBranches} workshop${maxBranches === 1 ? '' : 's'} on this plan. Customers stay shared. Jobs, stock, and purchase orders stay with the selected branch.`}
+        actions={isAdmin ? (
+          <button
+            type="button"
+            className="btn btn-primary btn-create"
+            onClick={() => setShowCreate((open) => !open)}
+            disabled={!canCreate && !showCreate}
+          >
+            {showCreate ? 'Cancel' : 'Create branch'}
+          </button>
+        ) : null}
+      />
       <div className="page-content">
         {showCreate && isAdmin ? (
           <div className="card" style={{ maxWidth: 760, marginBottom: 16 }}>

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { subscriptions as subscriptionsApi } from '../api/client';
 import type { SubscriptionInvoiceDto, SubscriptionPlanDto } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import PageHeader from '../components/PageHeader';
 
 type BillingCycle = 'monthly' | 'annual';
 
@@ -138,14 +139,7 @@ export default function Subscription() {
 
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div>
-            <h1 className="page-title">My Subscription</h1>
-            <p className="page-subtitle">India pricing in INR, excluding GST. A 14-day Professional trial starts after onboarding.</p>
-          </div>
-        </div>
-      </div>
+      <PageHeader title="My Subscription" subtitle="India pricing in INR, excluding GST. A 14-day Professional trial starts after onboarding." />
       <div className="page-content">
         <div className={`alert ${subscription?.canWrite ? 'alert-success' : 'alert-warning'}`}>
           <div className="alert-icon">{subscription?.canWrite ? '✅' : '🔒'}</div>

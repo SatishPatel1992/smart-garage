@@ -24,6 +24,7 @@ import type { OrgInfo } from '../../components/InvoicePDF';
 import { printEstimate } from '../../components/EstimatePDF';
 import { buildEstimatePdfFile, buildInvoicePdfFile } from '../../components/PdfShare';
 import { getAppPreferences } from '../../utils/appPreferences';
+import PageHeader from '../../components/PageHeader';
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -633,16 +634,24 @@ export default function JobDetail() {
   // ── loading / error screens ───────────────────────────────────────────────────
 
   if (loading && !job) {
-    return <div className="loading"><div className="spinner" /></div>;
+    return (
+      <>
+        <PageHeader title="Job" leading={<Link to="/app/jobs" className="btn btn-ghost btn-sm">← Jobs</Link>} />
+        <div className="loading"><div className="spinner" /></div>
+      </>
+    );
   }
   if (error && !job) {
     return (
-      <div className="page-content">
-        <div className="card">
-          <p className="error-msg">{error}</p>
-          <Link to="/app/jobs" className="btn btn-secondary">← Back to Jobs</Link>
+      <>
+        <PageHeader title="Job" leading={<Link to="/app/jobs" className="btn btn-ghost btn-sm">← Jobs</Link>} />
+        <div className="page-content">
+          <div className="card">
+            <p className="error-msg">{error}</p>
+            <Link to="/app/jobs" className="btn btn-secondary">← Back to Jobs</Link>
+          </div>
         </div>
-      </div>
+      </>
     );
   }
   if (!job) return null;
@@ -654,23 +663,16 @@ export default function JobDetail() {
   return (
     <>
       {/* ── Page header ── */}
-      <div className="page-header job-detail-header">
-        <div className="page-header-inner">
-          <div className="job-detail-header-copy">
-            <div className="job-detail-heading">
-              <Link to="/app/jobs" className="btn btn-ghost btn-sm">← Jobs</Link>
-              <h1 className="page-title">{job.jobNumber}</h1>
-            </div>
-            <p className="page-subtitle">
-              {job.customer.name} · {job.vehicle.registrationNo} {job.vehicle.make} {job.vehicle.model}
-              {job.intakeMode === 'booking' && job.scheduledAt ? ` · Booked ${new Date(job.scheduledAt).toLocaleString()}` : ''}
-            </p>
-          </div>
+      <PageHeader
+        title={job.jobNumber}
+        subtitle={`${job.customer.name} · ${job.vehicle.registrationNo} ${job.vehicle.make} ${job.vehicle.model}${job.intakeMode === 'booking' && job.scheduledAt ? ` · Booked ${new Date(job.scheduledAt).toLocaleString()}` : ''}`}
+        leading={<Link to="/app/jobs" className="btn btn-ghost btn-sm">← Jobs</Link>}
+        actions={(
           <span className={`badge badge-${job.stage === 'pending' ? 'pending' : job.stage === 'work_in_progress' ? 'progress' : 'delivered'}`} style={{ fontSize: '0.8125rem', padding: '4px 12px' }}>
             {job.stage === 'work_in_progress' ? 'In Progress' : job.stage === 'delivered' ? 'Delivered' : 'Pending'}
           </span>
-        </div>
-      </div>
+        )}
+      />
 
       <div className="page-content job-detail-page">
         {error && (

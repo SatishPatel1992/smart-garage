@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { jobs as jobsApi, estimates as estimatesApi, publicEstimateUrl } from '../api/client';
 import type { JobCardDto, EstimateDto } from '../api/client';
+import PageHeader from '../components/PageHeader';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -460,14 +461,7 @@ export default function Communications() {
         />
       )}
 
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div>
-            <h1 className="page-title">Communications</h1>
-            <p className="page-subtitle">Send WhatsApp / SMS updates to customers for job status changes</p>
-          </div>
-        </div>
-      </div>
+      <PageHeader title="Communications" subtitle="Send WhatsApp / SMS updates to customers for job status changes" />
 
       <div className="page-content">
         {/* Tabs */}

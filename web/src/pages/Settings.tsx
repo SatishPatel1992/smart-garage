@@ -4,6 +4,7 @@ import type { MeResponse, OrgSettings } from '../api/client';
 import { getAppPreferences, saveAppPreferences } from '../utils/appPreferences';
 import { setOnboardingCompleted } from '../utils/onboardingStatus';
 import { useAuth } from '../context/AuthContext';
+import PageHeader from '../components/PageHeader';
 
 export default function Settings() {
   const { refreshSubscription } = useAuth();
@@ -114,14 +115,7 @@ export default function Settings() {
 
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div>
-            <h1 className="page-title">Settings</h1>
-            <p className="page-subtitle">Configure this client before going live</p>
-          </div>
-        </div>
-      </div>
+      <PageHeader title="Settings" subtitle="Configure this client before going live" />
       <div className="page-content">
         {msg && <div className="alert alert-success"><div className="alert-icon">✅</div><div className="alert-body">{msg}</div></div>}
         {error && <div className="alert alert-danger"><div className="alert-icon">⚠️</div><div className="alert-body">{error}</div></div>}

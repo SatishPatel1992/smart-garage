@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { customers as customersApi } from '../../api/client';
 import type { CustomerWithVehiclesDto } from '../../api/client';
+import PageHeader from '../../components/PageHeader';
 
 export default function CustomerList() {
   const [list, setList] = useState<CustomerWithVehiclesDto[]>([]);
@@ -24,17 +25,11 @@ export default function CustomerList() {
 
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div>
-            <h1 className="page-title">Customers</h1>
-            <p className="page-subtitle">Manage your customer base and vehicles</p>
-          </div>
-          <div className="page-header-actions">
-            <Link to="/app/customers/new" className="btn btn-primary btn-create">Add customer</Link>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Customers"
+        subtitle="Manage your customer base and vehicles"
+        actions={<Link to="/app/customers/new" className="btn btn-primary btn-create">Add customer</Link>}
+      />
       <div className="page-content">
         <div className="card list-card">
           <div className="card-header">

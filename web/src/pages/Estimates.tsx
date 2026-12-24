@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { estimates as estimatesApi } from '../api/client';
 import type { EstimateListItemDto, EstimateListParams } from '../api/client';
+import PageHeader from '../components/PageHeader';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -108,17 +109,11 @@ export default function Estimates() {
 
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div>
-            <h1 className="page-title">Estimates</h1>
-            <p className="page-subtitle">All job estimates — discover, track and navigate</p>
-          </div>
-          <div className="page-header-actions">
-            <Link to="/app/jobs/new" className="btn btn-primary btn-create">New job</Link>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Estimates"
+        subtitle="All job estimates — discover, track and navigate"
+        actions={<Link to="/app/jobs/new" className="btn btn-primary btn-create">New job</Link>}
+      />
 
       <div className="page-content">
 

@@ -5,6 +5,7 @@ import {
   purchaseOrders as poApi,
 } from '../api/client';
 import type { JobPartNeedsDto, PartDto, PurchaseOrderDto, SupplierDto } from '../api/client';
+import PageHeader from '../components/PageHeader';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -606,22 +607,20 @@ export default function Procurement() {
 
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div>
-            <h1 className="page-title">Procurement</h1>
-            <p className="page-subtitle">Manage suppliers, purchase orders & stock replenishment</p>
-          </div>
-          <div className="page-header-actions">
+      <PageHeader
+        title="Procurement"
+        subtitle="Manage suppliers, purchase orders & stock replenishment"
+        actions={(
+          <>
             <button type="button" className="btn btn-secondary btn-create" onClick={() => { setShowSupplierModal(true); }}>
               Add supplier
             </button>
             <button type="button" className="btn btn-primary btn-create" onClick={() => { setCreatePoInitialLines([]); setShowCreatePo(true); }}>
               Create PO
             </button>
-          </div>
-        </div>
-      </div>
+          </>
+        )}
+      />
 
       <div className="page-content">
         {error && <div className="alert alert-danger" style={{ marginBottom: 16 }}><div className="alert-body">{error}</div></div>}

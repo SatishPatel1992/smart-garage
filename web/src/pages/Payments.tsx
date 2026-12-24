@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { invoices as invoicesApi, payments as paymentsApi } from '../api/client';
 import type { DayCloseDto, InvoiceListItemDto } from '../api/client';
 import { getAppPreferences } from '../utils/appPreferences';
+import PageHeader from '../components/PageHeader';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -297,17 +298,11 @@ export default function Payments() {
   // ── render ────────────────────────────────────────────────────────────────
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div>
-            <h1 className="page-title">Payments</h1>
-            <p className="page-subtitle">Payment history and recording</p>
-          </div>
-          <div className="page-header-actions">
-            <Link to="/app/billing" className="btn btn-secondary">🧾 View Invoices</Link>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Payments"
+        subtitle="Payment history and recording"
+        actions={<Link to="/app/billing" className="btn btn-secondary">🧾 View Invoices</Link>}
+      />
 
       <div className="page-content">
         <div className="card" style={{ marginBottom: 16, padding: 16 }}>

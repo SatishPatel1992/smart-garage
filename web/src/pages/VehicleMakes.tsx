@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { vehicleMakes as api } from '../api/client';
 import type { VehicleMakeDto } from '../api/client';
+import PageHeader from '../components/PageHeader';
 
 type ModalState =
   | { type: 'addMake' }
@@ -124,19 +125,15 @@ export default function VehicleMakes() {
   return (
     <>
       {/* ── Page Header ── */}
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-            <div>
-              <h1 className="page-title">Vehicle Makes &amp; Models</h1>
-              <p className="page-subtitle">Master list of brands and models available when adding vehicles</p>
-            </div>
-            <button className="btn btn-primary btn-create" onClick={() => openModal({ type: 'addMake' })}>
-              Add make
-            </button>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Vehicle Makes & Models"
+        subtitle="Master list of brands and models available when adding vehicles"
+        actions={(
+          <button className="btn btn-primary btn-create" onClick={() => openModal({ type: 'addMake' })}>
+            Add make
+          </button>
+        )}
+      />
 
       <div className="page-content">
         {error && (

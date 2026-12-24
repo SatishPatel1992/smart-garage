@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { users as usersApi } from '../api/client';
 import type { UserDto } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import PageHeader from '../components/PageHeader';
 
 const ROLE_OPTIONS = [
   { value: 'admin', label: 'Admin' },
@@ -120,19 +121,15 @@ export default function Users() {
 
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div>
-            <h1 className="page-title">Users</h1>
-            <p className="page-subtitle">Manage user accounts and roles</p>
-          </div>
-          <div className="page-header-actions">
-            <button type="button" className="btn btn-primary btn-create" onClick={() => setShowCreate(true)}>
-              Create user
-            </button>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Users"
+        subtitle="Manage user accounts and roles"
+        actions={(
+          <button type="button" className="btn btn-primary btn-create" onClick={() => setShowCreate(true)}>
+            Create user
+          </button>
+        )}
+      />
       <div className="page-content">
         {showCreate && (
           <div className="card" style={{ maxWidth: 760 }}>

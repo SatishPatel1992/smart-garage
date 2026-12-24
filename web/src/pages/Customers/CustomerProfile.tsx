@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import PageHeader from '../../components/PageHeader';
 import {
   customers as customersApi,
   jobs as jobsApi,
@@ -138,7 +139,14 @@ export default function CustomerProfile() {
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
-  if (loading) return <div className="loading"><div className="spinner" /></div>;
+  if (loading) {
+    return (
+      <>
+        <PageHeader title="Customer" />
+        <div className="loading"><div className="spinner" /></div>
+      </>
+    );
+  }
 
   if (error || !customer) {
     return (
@@ -170,28 +178,12 @@ export default function CustomerProfile() {
   return (
     <>
       {/* ── Page Header ── */}
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <Link to="/app/customers" className="btn btn-secondary btn-sm">← Back</Link>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div className="customer-avatar" style={{ width: 52, height: 52, fontSize: 20 }}>{initials}</div>
-              <div>
-                <h1 className="page-title">{customer.name}</h1>
-                <p className="page-subtitle">
-                  {customer.phone}
-                  {customer.email ? ` · ${customer.email}` : ''}
-                  {' · '}
-                  {customer.vehicles.length} vehicle{customer.vehicles.length !== 1 ? 's' : ''}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="page-header-actions">
-            <Link to="/app/jobs/new" className="btn btn-primary btn-create">New job</Link>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title={customer.name}
+        subtitle={`${customer.phone}${customer.email ? ` · ${customer.email}` : ''} · ${customer.vehicles.length} vehicle${customer.vehicles.length !== 1 ? 's' : ''}`}
+        leading={<Link to="/app/customers" className="btn btn-secondary btn-sm">← Back</Link>}
+        actions={<Link to="/app/jobs/new" className="btn btn-primary btn-create">New job</Link>}
+      />
 
       <div className="page-content">
 

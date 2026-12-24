@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { jobs as jobsApi, customers as customersApi, users as usersApi } from '../../api/client';
 import type { CustomerWithVehiclesDto, UserDto } from '../../api/client';
+import PageHeader from '../../components/PageHeader';
 
 const AUTOCOMPLETE_MAX = 8;
 const FREQUENT_COMPLAINTS = [
@@ -194,12 +195,10 @@ export default function CreateJob() {
 
   return (
     <div className="jobcard-page">
-      <div className="page-header">
-        <div className="jobcard-header-inner">
-          <h1 className="jobcard-title">New Job Card</h1>
-          <Link to="/app/jobs" className="jobcard-back">← Back to Jobs</Link>
-        </div>
-      </div>
+      <PageHeader
+        title="New Job Card"
+        actions={<Link to="/app/jobs" className="jobcard-back">← Back to Jobs</Link>}
+      />
 
       <div className="jobcard-content">
         <form onSubmit={handleSubmit}>

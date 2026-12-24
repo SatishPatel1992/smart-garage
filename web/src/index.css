@@ -64,7 +64,7 @@ body {
 }
 #root { min-height: 100vh; display: flex; }
 a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
+a:hover { text-decoration: none; }
 button { font-family: inherit; cursor: pointer; }
 input, select, textarea { font-family: inherit; font-size: 14px; }
 
@@ -251,21 +251,46 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
 .app-topbar {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 12px;
-  min-height: 56px;
-  padding: 8px 24px;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  padding: 10px 24px;
   background: var(--bg-card);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 20;
 }
-.app-topbar-user {
+.app-topbar-left {
+  min-width: 0;
+  flex: 1;
+  position: relative;
+}
+.app-topbar-heading {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
-.app-topbar-user-info { min-width: 0; }
+.app-topbar-copy { min-width: 0; }
+.app-topbar-leading { flex-shrink: 0; }
+.app-topbar-left:has(.app-topbar-heading:not(.app-topbar-fallback)) .app-topbar-fallback { display: none; }
+.app-topbar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-shrink: 0;
+  max-width: 62%;
+}
+.app-topbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .app-topbar-user-name {
   font-size: 0.875rem;
   font-weight: 600;
@@ -279,19 +304,56 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
   color: var(--text-muted);
   text-transform: capitalize;
 }
-.app-topbar-logout {
+.app-profile-menu { position: relative; flex-shrink: 0; }
+.app-profile-trigger {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: 50%;
+}
+.app-profile-trigger:hover .sidebar-user-avatar,
+.app-profile-trigger[aria-expanded="true"] .sidebar-user-avatar {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+}
+.app-profile-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  min-width: 188px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  padding: 8px;
+  z-index: 30;
+}
+.app-profile-dropdown-user {
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--border-light);
+  margin-bottom: 6px;
+}
+.app-profile-dropdown a,
+.app-profile-dropdown button {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  padding: 7px 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
   border-radius: var(--radius);
   background: transparent;
-  border: 1px solid var(--border);
-  color: #dc2626;
-  font-size: 0.8125rem;
+  color: var(--text-primary);
+  font-size: 0.875rem;
   font-weight: 600;
+  text-align: left;
 }
-.app-topbar-logout:hover { background: #fef2f2; }
+.app-profile-dropdown a:hover,
+.app-profile-dropdown button:hover { background: var(--bg-hover); }
+.app-profile-dropdown button { color: #dc2626; }
+.app-profile-dropdown button:hover { background: #fef2f2; }
 .page-header {
   background: var(--bg-card);
   border-bottom: 1px solid var(--border);
@@ -798,7 +860,7 @@ p.empty-state { display: block; text-align: center; padding: 32px 16px; color: v
 .login-error { padding: 10px 12px; background: rgba(220,38,38,0.12); border: 1px solid rgba(220,38,38,0.3); border-radius: var(--radius); color: #fca5a5; font-size: 0.8125rem; margin-top: 12px; }
 .auth-switch-text { margin-top: 14px; color: #8b949e; font-size: 0.8125rem; text-align: center; }
 .auth-switch-text a { color: #7dd3fc; font-weight: 600; }
-.auth-switch-text a:hover { color: #bae6fd; text-decoration: underline; }
+.auth-switch-text a:hover { color: #bae6fd; text-decoration: none; }
 .onboarding-success-badge { margin-bottom: 12px; display: inline-flex; align-items: center; gap: 8px; background: rgba(22,163,74,0.14); border: 1px solid rgba(22,163,74,0.35); border-radius: var(--radius-full); padding: 5px 12px; color: #86efac; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
 
 /* ─── Dashboard ─────────────────────────────────────────────── */
@@ -850,13 +912,8 @@ p.empty-state { display: block; text-align: center; padding: 32px 16px; color: v
 .stepper-item.active .stepper-line { background: var(--accent); }
 
 /* ─── Jobcard page ──────────────────────────────────────────── */
-.jobcard-page .page-header { background: var(--jobcard-header-bg); border-bottom: 1px solid #c7d2fe; }
-.job-detail-header { padding: 4px 16px; }
-.job-detail-header .page-header-inner { gap: 8px; }
-.job-detail-header .page-subtitle { margin-top: 0; line-height: 1.25; }
-.job-detail-header-copy { min-width: 0; }
-.job-detail-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .job-detail-heading .page-title { line-height: 1.15; font-size: 1.05rem; }
+.app-topbar .page-subtitle { margin-top: 2px; }
 .job-detail-page { padding-top: 10px; }
 .jobcard-header-inner { max-width: 1200px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .jobcard-title { margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--text-primary); letter-spacing: -0.02em; }
@@ -937,7 +994,7 @@ p.empty-state { display: block; text-align: center; padding: 32px 16px; color: v
 .job-parts-add-btn { display: inline-flex; justify-content: center; width: 38px; height: 38px; min-width: 38px; flex-shrink: 0; background: #059669; color: #fff; border: none; border-radius: 50%; font-size: 1.375rem; cursor: pointer; transition: background 0.2s, transform 0.1s; box-shadow: 0 2px 4px rgba(5,150,105,0.25); }
 .job-parts-add-btn:hover { background: #047857; transform: scale(1.02); }
 .job-parts-add-catalog { font-size: 0.875rem; color: var(--accent); background: none; border: none; cursor: pointer; padding: 0; font-weight: 500; margin-bottom: 1.5rem; }
-.job-parts-add-catalog:hover { text-decoration: underline; }
+.job-parts-add-catalog:hover { text-decoration: none; }
 .job-parts-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 28px 32px; align-items: start; }
 @media (max-width: 1100px) { .job-parts-layout { grid-template-columns: 1fr; } }
 .job-parts-table-wrap { border: 1px solid var(--border); border-radius: var(--radius-md); overflow-x: auto; background: var(--bg-card); min-width: 0; }

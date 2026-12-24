@@ -1,4 +1,5 @@
 import { useAuth } from '../context/AuthContext';
+import PageHeader from '../components/PageHeader';
 
 export default function Profile() {
   const { user } = useAuth();
@@ -8,14 +9,7 @@ export default function Profile() {
 
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div>
-            <h1 className="page-title">My Profile</h1>
-            <p className="page-subtitle">Your account information</p>
-          </div>
-        </div>
-      </div>
+      <PageHeader title="My Profile" subtitle="Your account information" />
       <div className="page-content">
         <div className="card" style={{ maxWidth: 560 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 24 }}>

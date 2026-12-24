@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { invoices as invoicesApi, creditNotes as cnApi, payments as paymentsApi } from '../api/client';
 import type { InvoiceListItemDto, CreditNoteDto, DayCloseDto } from '../api/client';
+import PageHeader from '../components/PageHeader';
 
 function fmtDate(iso?: string) {
   if (!iso) return '—';
@@ -96,13 +97,11 @@ export default function Billing() {
 
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div>
-            <h1 className="page-title">Billing</h1>
-            <p className="page-subtitle">Invoices, payments and credit notes</p>
-          </div>
-          <div className="page-header-actions" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <PageHeader
+        title="Billing"
+        subtitle="Invoices, payments and credit notes"
+        actions={(
+          <>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.875rem', fontWeight: 600 }}>
               Month
               <input
@@ -117,9 +116,9 @@ export default function Billing() {
             <Link to="/app/credit-notes" className="btn btn-secondary">
               Credit Notes
             </Link>
-          </div>
-        </div>
-      </div>
+          </>
+        )}
+      />
 
       <div className="page-content">
         {error && <p className="error-msg">{error}</p>}

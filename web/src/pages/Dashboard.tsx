@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { dashboard as dashboardApi } from '../api/client';
+import PageHeader from '../components/PageHeader';
 import type { DashboardDto } from '../api/client';
 
 function formatTimeAgo(iso: string): string {
@@ -46,21 +47,27 @@ export default function Dashboard() {
 
   if (loading && !data) {
     return (
-      <div className="loading">
-        <div className="spinner" />
-        <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Loading dashboard…</span>
-      </div>
+      <>
+        <PageHeader title="Dashboard" subtitle="Owner summary of workshop performance and daily priorities" />
+        <div className="loading">
+          <div className="spinner" />
+          <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Loading dashboard…</span>
+        </div>
+      </>
     );
   }
 
   if (error && !data) {
     return (
-      <div className="page-content">
-        <div className="card">
-          <p className="error-msg">{error}</p>
-          <button type="button" className="btn btn-primary" onClick={fetchDashboard}>Retry</button>
+      <>
+        <PageHeader title="Dashboard" subtitle="Owner summary of workshop performance and daily priorities" />
+        <div className="page-content">
+          <div className="card">
+            <p className="error-msg">{error}</p>
+            <button type="button" className="btn btn-primary" onClick={fetchDashboard}>Retry</button>
+          </div>
         </div>
-      </div>
+      </>
     );
   }
 
@@ -100,22 +107,20 @@ export default function Dashboard() {
 
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div>
-            <h1 className="page-title">Dashboard</h1>
-            <p className="page-subtitle">Owner summary of workshop performance and daily priorities</p>
-          </div>
-          <div className="page-header-actions">
+      <PageHeader
+        title="Dashboard"
+        subtitle="Owner summary of workshop performance and daily priorities"
+        actions={(
+          <>
             <Link to="/app/reports" className="btn btn-secondary">
               View Reports
             </Link>
             <Link to="/app/jobs/new" className="btn btn-primary btn-create">
               New job
             </Link>
-          </div>
-        </div>
-      </div>
+          </>
+        )}
+      />
 
       <div className="page-content">
         <div className="dashboard-owner-hero">

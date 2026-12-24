@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { jobs as jobsApi } from '../../api/client';
 import type { JobCardDto } from '../../api/client';
+import PageHeader from '../../components/PageHeader';
 
 type JobStage = 'pending' | 'work_in_progress' | 'delivered';
 
@@ -52,17 +53,11 @@ export default function JobList() {
 
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div>
-            <h1 className="page-title">Job Cards</h1>
-            <p className="page-subtitle">Track and manage all workshop jobs</p>
-          </div>
-          <div className="page-header-actions">
-            <Link to="/app/jobs/new" className="btn btn-primary btn-create">Create job</Link>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Job Cards"
+        subtitle="Track and manage all workshop jobs"
+        actions={<Link to="/app/jobs/new" className="btn btn-primary btn-create">Create job</Link>}
+      />
 
       <div className="page-content">
         {error && (

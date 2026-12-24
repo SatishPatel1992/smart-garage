@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { customers as customersApi, vehicleMakes as vehicleMakesApi } from '../../api/client';
 import type { CreateCustomerBody, VehicleMakeDto } from '../../api/client';
+import PageHeader from '../../components/PageHeader';
 
 const VEHICLE_TYPES = ['Sedan', 'Hatchback', 'SUV', 'MUV', 'Two-wheeler', 'Other'];
 const FUEL_TYPES = ['Petrol', 'Diesel', 'CNG', 'Electric', 'Hybrid'];
@@ -103,19 +104,15 @@ export default function AddCustomer() {
 
   return (
     <>
-      <div className="page-header">
-        <div className="page-header-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate(returnTo || '/app/customers')}>
-              ← Back
-            </button>
-            <div>
-              <h1 className="page-title">Add Customer</h1>
-              <p className="page-subtitle">Create a new customer record with vehicles</p>
-            </div>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Add Customer"
+        subtitle="Create a new customer record with vehicles"
+        leading={(
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate(returnTo || '/app/customers')}>
+            ← Back
+          </button>
+        )}
+      />
 
       <div className="page-content">
         <form onSubmit={handleSubmit}>
