@@ -31,6 +31,5 @@
   ],
   "exclude": [
     "src/test/**"
-  ],
-  "extends": "expo/tsconfig.base"
+  ]
 }
