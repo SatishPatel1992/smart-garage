@@ -23,12 +23,15 @@ model User {
   role         String?  @default("staff") // e.g. admin, staff, mechanic
   organizationId String? @map("organization_id")
   organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  branchId     String?  @map("branch_id")
+  branch       Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
   isActive     Boolean  @default(true) @map("is_active")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
   refreshTokens RefreshToken[]
 
   @@index([organizationId])
+  @@index([branchId])
   @@index([email])
   @@map("users")
 }
@@ -59,6 +62,7 @@ model Organization {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
   users     User[]
+  branches  Branch[]
   customers Customer[]
   jobCards  JobCard[]
   mechanics Mechanic[]
@@ -76,6 +80,31 @@ model Organization {
   subscriptionAuditLogs SubscriptionAuditLog[]
 
   @@map("organizations")
+}
+
+/// A workshop location that belongs to one paying organisation.
+model Branch {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  code           String
+  address        String?
+  phone          String?
+  gstin          String?
+  isDefault      Boolean  @default(false) @map("is_default")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  users          User[]
+  jobCards       JobCard[]
+  parts          Part[]
+  purchaseOrders PurchaseOrder[]
+  mechanics      Mechanic[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+  @@map("branches")
 }
 
 /// Sellable plans. Prices are stored in paise and exclude GST.
@@ -376,6 +405,8 @@ model JobCard {
   id                  String    @id @default(uuid())
   organizationId      String?   @map("organization_id")
   organization        Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branchId            String?   @map("branch_id")
+  branch              Branch?   @relation(fields: [branchId], references: [id], onDelete: SetNull)
   jobNumber           String    @unique @map("job_number") // e.g. JC-2025-001
   customerId          String    @map("customer_id")
   customer            Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
@@ -403,6 +434,7 @@ model JobCard {
   @@index([stage])
   @@index([createdAt])
   @@index([organizationId])
+  @@index([branchId])
   @@index([deletedAt])
   @@index([insuranceCompanyId])
   @@map("job_cards")
@@ -428,6 +460,8 @@ model Mechanic {
   id             String   @id @default(uuid())
   organizationId String?  @map("organization_id")
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branchId       String?  @map("branch_id")
+  branch         Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
   name           String
   phone          String?
   isActive       Boolean  @default(true) @map("is_active")
@@ -437,6 +471,7 @@ model Mechanic {
   mechanicTasks  MechanicTask[]
 
   @@index([organizationId])
+  @@index([branchId])
   @@map("mechanics")
 }
 
@@ -639,6 +674,8 @@ model Part {
   id             String   @id @default(uuid())
   organizationId String?  @map("organization_id")
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branchId       String?  @map("branch_id")
+  branch         Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
   code           String   // SKU
   name           String
   quantity       Decimal  @default(0) @db.Decimal(12, 2)
@@ -653,8 +690,9 @@ model Part {
   stockMovements StockMovement[]
   purchaseOrderLines PurchaseOrderLine[]
 
-  @@unique([organizationId, code])
+  @@unique([organizationId, branchId, code])
   @@index([organizationId])
+  @@index([branchId])
   @@index([vendorId])
   @@index([code])
   @@index([name])
@@ -682,6 +720,8 @@ model PurchaseOrder {
   id              String   @id @default(uuid())
   organizationId  String?  @map("organization_id")
   organization    Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branchId        String?  @map("branch_id")
+  branch          Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
   poNumber        String   @unique @map("po_number")
   vendorId        String   @map("vendor_id")
   vendor          Vendor   @relation(fields: [vendorId], references: [id], onDelete: Restrict)
@@ -696,6 +736,7 @@ model PurchaseOrder {
   lines           PurchaseOrderLine[]
 
   @@index([organizationId])
+  @@index([branchId])
   @@index([vendorId])
   @@index([status])
   @@index([createdAt])

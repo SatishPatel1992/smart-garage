@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma.js';
 import { rejectIfDelivered } from '../lib/deliveredLock.js';
 import { requireAuth } from '../middleware/auth.js';
 import { asyncHandler, describeDbError, isUniqueConflict } from '../lib/dbError.js';
+import { branchWhere, resolveBranchScope, writeBranchId } from '../lib/branches.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -176,6 +177,7 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
     job = await prisma.jobCard.create({
       data: {
         organizationId: user.organizationId ?? undefined,
+        branchId: writeBranchId(await resolveBranchScope(req)),
         jobNumber,
         customerId,
         vehicleId,
@@ -206,6 +208,7 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
         job = await prisma.jobCard.create({
           data: {
             organizationId: user.organizationId ?? undefined,
+            branchId: writeBranchId(await resolveBranchScope(req)),
             jobNumber,
             customerId,
             vehicleId,
@@ -277,7 +280,8 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
 
 router.get('/', async (req: Request, res: Response): Promise<void> => {
   const user = (req as Request & { user: { organizationId: string | null } }).user;
-  const where: { deletedAt: null; organizationId?: string | null } = { deletedAt: null };
+  const scope = await resolveBranchScope(req);
+  const where: { deletedAt: null; organizationId?: string | null; branchId?: string } = { deletedAt: null, ...branchWhere(scope) };
   if (user.organizationId) where.organizationId = user.organizationId;
 
   const jobs = await prisma.jobCard.findMany({

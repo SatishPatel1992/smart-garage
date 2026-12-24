@@ -99,6 +99,26 @@ input, select, textarea { font-family: inherit; font-size: 14px; }
   color: var(--text-sidebar);
 }
 .sidebar-brand a:hover { text-decoration: none; opacity: 0.9; }
+.branch-switcher {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+.branch-switcher span {
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.55);
+}
+.branch-switcher select {
+  width: 100%;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.06);
+  color: #fff;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
 .brand-wordmark {
   display: block;
   height: 46px;

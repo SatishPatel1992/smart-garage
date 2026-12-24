@@ -7,6 +7,7 @@ import { rejectIfDelivered } from '../lib/deliveredLock.js';
 import { requireAuth } from '../middleware/auth.js';
 import { asyncHandler } from '../lib/dbError.js';
 import { StockError, syncApprovedJobStock } from '../lib/jobStock.js';
+import { branchWhere, resolveBranchScope } from '../lib/branches.js';
 
 const router = Router();
 
@@ -327,10 +328,11 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
   }
 
   // Build where clause for listing estimates
-  const where: { jobCard: { deletedAt: null; organizationId?: string | null }; status?: string } = {
+  const where: { jobCard: { deletedAt: null; organizationId?: string | null; branchId?: string }; status?: string } = {
     jobCard: {
       deletedAt: null,
       ...(user.organizationId ? { organizationId: user.organizationId } : {}),
+      ...branchWhere(await resolveBranchScope(req)),
     },
   };
 

@@ -10,7 +10,7 @@ const MODULES = [
   { title: 'Service reminders', text: 'Follow up on due services so advisors can bring vehicles back without relying on memory.', plan: 'Professional and Business' },
   { title: 'Insurance jobs', text: 'Track insurer details and keep insurance repair jobs separate from regular customer work.', plan: 'Professional and Business' },
   { title: 'Reports', text: 'Starter includes basic reports. Professional and Business unlock advanced workshop reporting.', plan: 'Advanced on Professional' },
-  { title: 'Multi-branch monitoring', text: 'Business plan workshops can run up to 3 branches with 25 users and consolidated visibility.', plan: 'Business' },
+  { title: 'Multi-branch monitoring', text: 'Professional supports up to 3 branches, Business up to 5, and Enterprise up to 10. Jobs and stock stay with the selected workshop.', plan: 'Professional and above' },
 ];
 
 export default function Features() {

@@ -9,7 +9,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
   const user = (req as Request & { user: { id: string; organizationId: string | null } }).user;
   const dbUser = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { id: true, email: true, name: true, role: true, organizationId: true },
+    select: { id: true, email: true, name: true, role: true, organizationId: true, branchId: true },
   });
   if (!dbUser) {
     res.status(404).json({ error: 'Not found', message: 'User not found.' });
@@ -24,7 +24,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     if (org) organization = { ...org, settings: org.settings ?? null };
   }
   res.json({
-    user: { id: dbUser.id, email: dbUser.email, name: dbUser.name, role: dbUser.role },
+    user: { id: dbUser.id, email: dbUser.email, name: dbUser.name, role: dbUser.role, branchId: dbUser.branchId },
     organization,
   });
 });

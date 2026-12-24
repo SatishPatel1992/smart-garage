@@ -29,6 +29,7 @@ import Subscription from './pages/Subscription';
 import Landing from './pages/Landing';
 import Pricing from './pages/Pricing';
 import Features from './pages/Features';
+import Branches from './pages/Branches';
 import { me as meApi, subscriptions as subscriptionsApi } from './api/client';
 import { getOnboardingCompleted, setOnboardingCompleted } from './utils/onboardingStatus';
 
@@ -109,6 +110,7 @@ export default function App() {
         <Route path="profile" element={<ProtectedRoute section="profile"><Profile /></ProtectedRoute>} />
         <Route path="users" element={<ProtectedRoute section="users"><Users /></ProtectedRoute>} />
         <Route path="vehicle-makes" element={<ProtectedRoute section="vehicleMakes"><VehicleMakes /></ProtectedRoute>} />
+        <Route path="branches" element={<ProtectedRoute section="branches"><Branches /></ProtectedRoute>} />
       </Route>
       <Route path="/jobs" element={<RedirectKeepSearch to="/app/jobs" />} />
       <Route path="/jobs/new" element={<Navigate to="/app/jobs/new" replace />} />

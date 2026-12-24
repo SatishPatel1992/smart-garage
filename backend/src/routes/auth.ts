@@ -139,6 +139,16 @@ router.post('/register-garage', async (req: Request, res: Response): Promise<voi
 
     await copySampleVehicleCatalog(tx, organization.id);
     await ensureDefaultServiceItemCatalog(tx.serviceItem, organization.id);
+    await tx.branch.create({
+      data: {
+        organizationId: organization.id,
+        name: garageName,
+        code: 'MAIN',
+        phone,
+        isDefault: true,
+        isActive: true,
+      },
+    });
 
     const user = await tx.user.create({
       data: {

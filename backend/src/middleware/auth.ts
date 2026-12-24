@@ -17,7 +17,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     const decoded = jwt.verify(token, ACCESS_SECRET) as JwtPayload;
     const user = await prisma.user.findUnique({
       where: { id: decoded.sub, isActive: true },
-      select: { id: true, email: true, name: true, role: true, organizationId: true },
+      select: { id: true, email: true, name: true, role: true, organizationId: true, branchId: true },
     });
     if (!user) {
       res.status(401).json({ error: 'Unauthorized', message: 'User not found or inactive.' });

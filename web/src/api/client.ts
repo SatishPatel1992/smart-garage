@@ -12,6 +12,24 @@ const API_PREFIX = '/api';
 let accessToken: string | null = null;
 
 const TOKEN_KEY = 'smart_garage_access_token';
+const BRANCH_KEY = 'smart_garage_branch_id';
+
+export function setActiveBranchId(branchId: string | null): void {
+  try {
+    if (branchId) localStorage.setItem(BRANCH_KEY, branchId);
+    else localStorage.removeItem(BRANCH_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function getActiveBranchId(): string | null {
+  try {
+    return localStorage.getItem(BRANCH_KEY);
+  } catch {
+    return null;
+  }
+}
 
 export function setAccessToken(token: string | null): void {
   accessToken = token;
@@ -47,6 +65,8 @@ async function request<T>(path: string, opts: RequestOpts = {}): Promise<T> {
   };
   const token = getAccessToken();
   if (token) headers['Authorization'] = `Bearer ${token}`;
+  const branchId = getActiveBranchId();
+  if (branchId) headers['X-Branch-Id'] = branchId;
 
   const res = await fetch(url, {
     ...init,
@@ -298,8 +318,34 @@ export const jobs = {
     request<JobCardDto>(`/jobs/${id}`, { method: 'PATCH', body: { stage } }),
 };
 
+export type BranchDto = {
+  id: string;
+  name: string;
+  code: string;
+  address: string | null;
+  phone: string | null;
+  gstin: string | null;
+  isDefault: boolean;
+  isActive: boolean;
+  createdAt: string;
+};
+
+export type BranchesResponse = {
+  branches: BranchDto[];
+  maxBranches: number;
+  canCreate: boolean;
+};
+
+export const branches = {
+  list: () => request<BranchesResponse>('/branches'),
+  create: (body: { name: string; address?: string; phone?: string; gstin?: string }) =>
+    request<BranchDto>('/branches', { method: 'POST', body }),
+  update: (id: string, body: { name?: string; address?: string | null; phone?: string | null; gstin?: string | null; isActive?: boolean }) =>
+    request<BranchDto>(`/branches/${id}`, { method: 'PATCH', body }),
+};
+
 export type MeResponse = {
-  user: { id: string; email: string; name: string | null; role: string | null };
+  user: { id: string; email: string; name: string | null; role: string | null; branchId?: string | null };
   organization: {
     id: string;
     name: string;

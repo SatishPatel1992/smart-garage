@@ -204,16 +204,17 @@ export async function loadEntitlements(organizationId: string | null): Promise<E
 
   if (row) row = await syncLifecycle(row);
 
-  const [users, customers, vehicles] = await Promise.all([
+  const [users, customers, vehicles, branches] = await Promise.all([
     prisma.user.count({ where: { organizationId, isActive: true } }),
     prisma.customer.count({ where: { organizationId } }),
     prisma.vehicle.count({ where: { customer: { organizationId } } }),
+    prisma.branch.count({ where: { organizationId, isActive: true } }),
   ]);
 
   if (!row) {
     return {
       ...emptyEntitlements('Complete garage onboarding to start the 14-day Professional trial.'),
-      usage: { users, maxUsers: null, branches: 1, maxBranches: 1, customers, vehicles },
+      usage: { users, maxUsers: null, branches: Math.max(branches, 1), maxBranches: 1, customers, vehicles },
     };
   }
 
@@ -229,7 +230,7 @@ export async function loadEntitlements(organizationId: string | null): Promise<E
     usage: {
       users,
       maxUsers: features.MAX_USERS?.limitValue ?? row.plan.maxUsers,
-      branches: 1,
+      branches: Math.max(branches, 1),
       maxBranches: features.MAX_BRANCHES?.limitValue ?? row.plan.maxBranches,
       customers,
       vehicles,

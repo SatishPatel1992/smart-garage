@@ -187,7 +187,7 @@ export default function Subscription() {
 
         <div className="cycle-toggle">
           <button type="button" className={cycle === 'monthly' ? 'on' : ''} onClick={() => setCycle('monthly')}>Monthly</button>
-          <button type="button" className={cycle === 'annual' ? 'on' : ''} onClick={() => setCycle('annual')}>Annual · save 2 months</button>
+          <button type="button" className={cycle === 'annual' ? 'on' : ''} onClick={() => setCycle('annual')}>Annual · 1 month free</button>
         </div>
 
         {loading ? (
@@ -220,7 +220,7 @@ export default function Subscription() {
                 );
               })}
             </div>
-            <p className="plan-gst-note">All prices are before applicable GST. Enterprise pricing is available for 5+ branches.</p>
+            <p className="plan-gst-note">All prices are before applicable GST. Enterprise pricing is available for up to 10 branches.</p>
             {isAdmin ? (
               <div className="subscription-actions">
                 <button type="button" className="btn btn-primary" onClick={pay} disabled={saving || !selected}>

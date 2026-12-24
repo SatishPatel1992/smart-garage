@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useBranch } from '../context/BranchContext';
 import { canAccess } from '../utils/roleAccess';
 import type { AppSection } from '../utils/roleAccess';
 
@@ -51,6 +52,7 @@ const mainNav: Array<{ to: string; end: boolean; label: string; icon: string; se
 const adminNav: Array<{ to: string; end: boolean; label: string; icon: string; section: AppSection }> = [
   { to: '/app/users', end: true, label: 'Users', icon: 'users', section: 'users' },
   { to: '/app/vehicle-makes', end: true, label: 'Vehicle Makes', icon: 'vehiclemakes', section: 'vehicleMakes' },
+  { to: '/app/branches', end: true, label: 'Branches', icon: 'dashboard', section: 'branches' },
 ];
 
 const accountNav: Array<{ to: string; end: boolean; label: string; icon: string; section: AppSection }> = [
@@ -60,6 +62,7 @@ const accountNav: Array<{ to: string; end: boolean; label: string; icon: string;
 
 export default function Layout() {
   const { user, logout, subscription, subscriptionLoading } = useAuth();
+  const { branches, selectedBranchId, setSelectedBranchId } = useBranch();
   const portalLocked = !subscriptionLoading && subscription?.canUse !== true && subscription?.active !== true;
   const readOnly = subscription?.canWrite === false && !portalLocked;
   const trialReminder = subscription?.reminderDays;
@@ -84,6 +87,21 @@ export default function Layout() {
           <a href={portalLocked ? '/app/subscription' : '/app/dashboard'}>
             <img src="/logo-full.png" alt="AutoCare" className="brand-wordmark" />
           </a>
+          {!portalLocked && branches.length > 0 ? (
+            <label className="branch-switcher">
+              <span>Branch</span>
+              <select
+                value={selectedBranchId}
+                onChange={(e) => setSelectedBranchId(e.target.value)}
+                disabled={user?.role !== 'admin' && Boolean(user?.branchId)}
+              >
+                {user?.role === 'admin' && branches.length > 1 ? <option value="all">All branches</option> : null}
+                {branches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>{branch.name}</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
         </div>
 
         {/* Main nav */}
@@ -190,7 +208,7 @@ export default function Layout() {
             Professional trial is active until {new Date(subscription.subscription.endsAt).toLocaleDateString('en-IN')}.
           </div>
         ) : null}
-        <Outlet />
+        <Outlet key={selectedBranchId || 'default'} />
       </main>
     </div>
   );

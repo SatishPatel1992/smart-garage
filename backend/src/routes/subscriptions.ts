@@ -37,7 +37,7 @@ function orgId(req: Request): string | null {
 router.get('/plans', async (_req: Request, res: Response): Promise<void> => {
   await ensurePlanCatalog();
   const plans = await prisma.subscriptionPlan.findMany({
-    where: { isActive: true },
+    where: { isActive: true, code: { not: 'enterprise' } },
     include: { features: true },
     orderBy: { sortOrder: 'asc' },
   });
@@ -84,8 +84,8 @@ async function createCheckout(req: Request, res: Response): Promise<void> {
   }
   await ensurePlanCatalog();
   const plan = await prisma.subscriptionPlan.findFirst({ where: { code: parsed.data.planCode, isActive: true } });
-  if (!plan) {
-    res.status(404).json({ error: 'Not found', message: 'That plan is not available.' });
+  if (!plan || plan.code === 'enterprise') {
+    res.status(404).json({ error: 'Not found', message: 'That plan is not available for online checkout. Contact AutoCare for Enterprise.' });
     return;
   }
 

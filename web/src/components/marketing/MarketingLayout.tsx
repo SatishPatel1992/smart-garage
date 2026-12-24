@@ -53,7 +53,7 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
           </div>
           <div>
             <h3>Plans</h3>
-            <Link to="/pricing">Starter · ₹799/month</Link>
+            <Link to="/pricing">Starter · ₹999/month</Link>
             <Link to="/pricing">Professional · ₹1,499/month</Link>
             <Link to="/pricing">Business · ₹2,999/month</Link>
             <Link to="/pricing">Enterprise</Link>

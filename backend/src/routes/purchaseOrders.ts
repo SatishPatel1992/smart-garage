@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
 import { issueWaitingJobsForPart } from '../lib/jobStock.js';
+import { branchWhere, resolveBranchScope, writeBranchId } from '../lib/branches.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -61,7 +62,7 @@ const receiveBody = z.object({
 router.get('/', async (req: Request, res: Response): Promise<void> => {
   const user = (req as Request & { user: { organizationId: string | null } }).user;
   const purchaseOrders = await prisma.purchaseOrder.findMany({
-    where: { organizationId: user.organizationId ?? undefined },
+    where: { organizationId: user.organizationId ?? undefined, ...branchWhere(await resolveBranchScope(req)) },
     include: {
       vendor: true,
       lines: { include: { part: true } },
@@ -99,7 +100,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
 router.get('/reorder-suggestions', async (req: Request, res: Response): Promise<void> => {
   const user = (req as Request & { user: { organizationId: string | null } }).user;
   const parts = await prisma.part.findMany({
-    where: { organizationId: user.organizationId ?? undefined },
+    where: { organizationId: user.organizationId ?? undefined, ...branchWhere(await resolveBranchScope(req)) },
     orderBy: { name: 'asc' },
     include: { vendor: true },
   });
@@ -159,6 +160,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
   const created = await prisma.purchaseOrder.create({
     data: {
       organizationId: user.organizationId ?? undefined,
+      branchId: writeBranchId(await resolveBranchScope(req)),
       poNumber,
       vendorId: d.vendorId,
       status: 'draft',

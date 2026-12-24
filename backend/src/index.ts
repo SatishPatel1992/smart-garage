@@ -22,6 +22,7 @@ import stockMovementRoutes from './routes/stockMovements.js';
 import recurringContractRoutes from './routes/recurringContracts.js';
 import reminderRoutes from './routes/reminders.js';
 import subscriptionRoutes from './routes/subscriptions.js';
+import branchRoutes from './routes/branches.js';
 import webhookRoutes from './routes/webhooks.js';
 import { requireAuth } from './middleware/auth.js';
 import { isSubscriptionExempt, requireActiveSubscription } from './middleware/subscription.js';
@@ -45,7 +46,7 @@ app.use(
   cors({
     origin: corsOriginOption(),
     credentials: true,
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Branch-Id'],
   })
 );
 app.use('/webhooks/razorpay', express.raw({ type: 'application/json' }));
@@ -82,6 +83,7 @@ app.use('/stock-movements', stockMovementRoutes);
 app.use('/recurring-contracts', recurringContractRoutes);
 app.use('/reminders', reminderRoutes);
 app.use('/subscriptions', subscriptionRoutes);
+app.use('/branches', branchRoutes);
 app.use('/webhooks', webhookRoutes);
 
 app.get('/health', (_req, res) => {

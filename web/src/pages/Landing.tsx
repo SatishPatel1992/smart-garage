@@ -8,7 +8,7 @@ const PROBLEMS = [
   { title: 'Stop spare-part leakage', text: 'See stock, issue parts to jobs, and raise purchase orders before the shelf runs empty.' },
   { title: 'Bring customers back', text: 'Service reminders and complete vehicle history help advisors follow up at the right time.' },
   { title: 'Give every role a clear view', text: 'Admins, advisors, mechanics, and accounts staff work from the same garage records.' },
-  { title: 'Grow beyond one branch', text: 'Business plan workshops can monitor up to 3 branches with shared users and consolidated reporting.' },
+  { title: 'Grow beyond one branch', text: 'Professional supports up to 3 branches. Business supports 5, and Enterprise supports up to 10.' },
 ];
 
 const FEATURES = [
@@ -24,9 +24,9 @@ const FAQS = [
   { q: 'What is AutoCare?', a: 'AutoCare is garage management software for Indian workshops. It covers job cards, customers, vehicles, estimates, GST invoices, payments, inventory, and reports.' },
   { q: 'How does the 14-day trial work?', a: 'After you create your garage and complete onboarding, AutoCare starts a 14-day Professional trial. No payment method is required upfront.' },
   { q: 'What happens if the trial ends?', a: 'You get a 7-day grace period, then the garage stays in read-only mode. Customer, vehicle, job card, and invoice data is preserved so you can subscribe and continue.' },
-  { q: 'Are the listed prices inclusive of GST?', a: 'No. Starter, Professional, and Business prices are in INR and exclude GST. Annual billing saves two months compared with paying monthly.' },
+  { q: 'Are the listed prices inclusive of GST?', a: 'No. Starter, Professional, and Business prices are in INR and exclude GST. Annual billing gives 1 month free compared with paying monthly.' },
   { q: 'Can I use AutoCare on Android?', a: 'Yes. Existing subscribers can sign in on the Android app. New subscriptions are purchased on the AutoCare website.' },
-  { q: 'Which plan should a small garage choose?', a: 'Starter is for small garages with 1 branch and 3 users. Professional is the recommended plan for growing workshops. Business supports up to 3 branches and 25 users.' },
+  { q: 'Which plan should a small garage choose?', a: 'Starter is for small garages with 1 branch and 3 users. Professional is the recommended plan and supports up to 3 branches. Business supports 5 branches, and Enterprise supports up to 10.' },
 ];
 
 export default function Landing() {
@@ -129,18 +129,18 @@ export default function Landing() {
         <div className="home-price-row">
           <article>
             <span>Starter</span>
-            <strong>₹799</strong>
+            <strong>₹999</strong>
             <p>/month · 1 branch · 3 users</p>
           </article>
           <article className="featured">
             <span>Professional</span>
             <strong>₹1,499</strong>
-            <p>/month · 1 branch · 10 users</p>
+            <p>/month · 3 branches · 10 users</p>
           </article>
           <article>
             <span>Business</span>
             <strong>₹2,999</strong>
-            <p>/month · 3 branches · 25 users</p>
+            <p>/month · 5 branches · 25 users</p>
           </article>
         </div>
         <div className="center-actions">

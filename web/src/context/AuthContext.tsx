@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { auth as apiAuth, setAccessToken, getAccessToken, me as meApi, subscriptions as subscriptionsApi } from '../api/client';
 import type { SubscriptionAccessDto } from '../api/client';
 
-type User = { id: string; email: string; name: string | null; role: string | null };
+type User = { id: string; email: string; name: string | null; role: string | null; branchId?: string | null };
 
 type AuthState = {
   user: User | null;

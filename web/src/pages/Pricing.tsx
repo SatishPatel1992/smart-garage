@@ -9,9 +9,9 @@ const PLANS = [
     code: 'starter',
     name: 'Starter',
     audience: 'Best for small garages going digital',
-    monthly: 799,
-    annual: 7990,
-    save: 1598,
+    monthly: 999,
+    annual: 10989,
+    save: 999,
     featured: false,
     features: [
       '1 branch and 3 users',
@@ -29,11 +29,11 @@ const PLANS = [
     name: 'Professional',
     audience: 'Best for growing garages and workshops',
     monthly: 1499,
-    annual: 14990,
-    save: 2998,
+    annual: 16489,
+    save: 1499,
     featured: true,
     features: [
-      '1 branch and 10 users',
+      'Up to 3 branches and 10 users',
       'Everything in Starter',
       'Advanced inventory',
       'Purchase orders and vendors',
@@ -49,11 +49,11 @@ const PLANS = [
     name: 'Business',
     audience: 'Best for medium workshops with more than one branch',
     monthly: 2999,
-    annual: 29990,
-    save: 5998,
+    annual: 32989,
+    save: 2999,
     featured: false,
     features: [
-      'Up to 3 branches',
+      'Up to 5 branches',
       '25 users across branches',
       'Everything in Professional',
       'Multi-branch dashboard',
@@ -66,7 +66,7 @@ const PLANS = [
 ];
 
 const COMPARE = [
-  ['Branches', '1', '1', '3'],
+  ['Branches', '1', '3', '5'],
   ['Users', '3', '10', '25'],
   ['Customers, vehicles, job cards', 'Unlimited', 'Unlimited', 'Unlimited'],
   ['Estimates and GST invoices', 'Yes', 'Yes', 'Yes'],
@@ -74,7 +74,7 @@ const COMPARE = [
   ['Purchase orders and vendors', 'Basic', 'Advanced', 'Advanced'],
   ['Service reminders', 'Basic', 'Advanced', 'Advanced'],
   ['Reports', 'Basic', 'Advanced', 'Advanced'],
-  ['Multi-branch dashboard', 'No', 'No', 'Yes'],
+  ['Multi-branch dashboard', 'No', 'Yes', 'Yes'],
 ];
 
 function formatInr(amount: number): string {
@@ -91,7 +91,7 @@ export default function Pricing() {
         <p>India pricing in INR. All amounts exclude GST. Every new garage starts with a 14-day Professional trial.</p>
         <div className="cycle-switch">
           <button type="button" className={cycle === 'monthly' ? 'on' : ''} onClick={() => setCycle('monthly')}>Monthly</button>
-          <button type="button" className={cycle === 'annual' ? 'on' : ''} onClick={() => setCycle('annual')}>Annual · save 2 months</button>
+          <button type="button" className={cycle === 'annual' ? 'on' : ''} onClick={() => setCycle('annual')}>Annual · 1 month free</button>
         </div>
       </section>
 
@@ -126,7 +126,7 @@ export default function Pricing() {
         <div className="enterprise-card">
           <div>
             <h2>Enterprise</h2>
-            <p>Custom pricing for 5+ branches, larger garage chains, and customised integrations.</p>
+            <p>Custom pricing for up to 10 branches, larger garage chains, and customised integrations.</p>
           </div>
           <a href="mailto:support@sptechsolution.com" className="site-cta">Talk to us</a>
         </div>

@@ -26,9 +26,13 @@ async function findPartByName(
   tx: Prisma.TransactionClient,
   organizationId: string | null,
   name: string,
+  branchId?: string | null,
 ) {
   const parts = await tx.part.findMany({
-    where: { organizationId: organizationId ?? undefined },
+    where: {
+      organizationId: organizationId ?? undefined,
+      ...(branchId ? { branchId } : {}),
+    },
   });
   return parts.find((part) => nameKey(part.name) === nameKey(name)) ?? null;
 }
@@ -37,13 +41,15 @@ async function ensurePart(
   tx: Prisma.TransactionClient,
   organizationId: string | null,
   name: string,
+  branchId?: string | null,
 ) {
-  const existing = await findPartByName(tx, organizationId, name);
+  const existing = await findPartByName(tx, organizationId, name, branchId);
   if (existing) return existing;
   const code = `JOB-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
   return tx.part.create({
     data: {
       organizationId: organizationId ?? undefined,
+      branchId: branchId ?? undefined,
       code,
       name: name.trim(),
       quantity: 0,
@@ -59,11 +65,16 @@ export async function syncJobPartStock(
   tx: Prisma.TransactionClient,
   opts: {
     organizationId: string | null;
+    branchId?: string | null;
     jobCardId: string;
     jobNumber: string;
     lines: StockLine[];
   },
 ): Promise<void> {
+  const jobBranchId = opts.branchId ?? (await tx.jobCard.findUnique({
+    where: { id: opts.jobCardId },
+    select: { branchId: true },
+  }))?.branchId;
   const desired = new Map<string, { name: string; qty: number }>();
   for (const line of opts.lines) {
     if (line.type !== 'part') continue;
@@ -99,7 +110,7 @@ export async function syncJobPartStock(
     if (Math.abs(delta) < 0.001) continue;
 
     const name = desired.get(key)?.name ?? issued.get(key)!.name;
-    const part = await ensurePart(tx, opts.organizationId, name);
+    const part = await ensurePart(tx, opts.organizationId, name, jobBranchId);
 
     if (delta > 0) {
       const onShelf = Number(part.quantity);
@@ -203,6 +214,7 @@ export async function syncOpenJobsForTracking(
       const approved = enabled && estimate.status === 'approved';
       await syncJobPartStock(tx, {
         organizationId: job.organizationId,
+        branchId: job.branchId,
         jobCardId: job.id,
         jobNumber: job.jobNumber,
         lines: approved ? estimateLines(estimate.lines) : [],
@@ -242,6 +254,7 @@ export async function issueWaitingJobsForPart(
     if (!needsPart) continue;
     await syncJobPartStock(tx, {
       organizationId: job.organizationId,
+      branchId: job.branchId,
       jobCardId: job.id,
       jobNumber: job.jobNumber,
       lines: estimate.lines.map((line) => ({

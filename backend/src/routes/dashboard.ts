@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
+import { branchWhere, resolveBranchScope } from '../lib/branches.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -8,7 +9,11 @@ router.use(requireAuth);
 /** GET /dashboard – stats, recent activity, and attention items for the dashboard */
 router.get('/', async (req: Request, res: Response): Promise<void> => {
   const user = (req as Request & { user: { organizationId: string | null } }).user;
-  const orgFilter = user.organizationId ? { organizationId: user.organizationId } : {};
+  const scope = await resolveBranchScope(req);
+  const orgFilter = {
+    ...(user.organizationId ? { organizationId: user.organizationId } : {}),
+    ...branchWhere(scope),
+  };
 
   const baseJobWhere = {
     deletedAt: null,

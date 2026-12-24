@@ -77,6 +77,19 @@ async function main() {
 
   await ensureDefaultServiceItemCatalog(prisma.serviceItem, org.id);
 
+  const defaultBranch = await prisma.branch.findFirst({ where: { organizationId: org.id, isDefault: true } });
+  if (!defaultBranch) {
+    await prisma.branch.create({
+      data: {
+        organizationId: org.id,
+        name: org.name,
+        code: 'MAIN',
+        isDefault: true,
+        isActive: true,
+      },
+    });
+  }
+
   // ---------------------------------------------------------------------------
   // Backfill Vehicle Makes/Models from existing customer vehicles.
   // This makes sure the dropdown lookup tables contain "existing" values

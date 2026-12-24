@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
 import { issueWaitingJobsForPart, listJobPartNeeds } from '../lib/jobStock.js';
+import { branchWhere, resolveBranchScope, writeBranchId } from '../lib/branches.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -36,8 +37,9 @@ router.get('/job-needs', async (req: Request, res: Response): Promise<void> => {
 
 router.get('/', async (req: Request, res: Response): Promise<void> => {
   const user = (req as Request & { user: { organizationId: string | null } }).user;
+  const scope = await resolveBranchScope(req);
   const parts = await prisma.part.findMany({
-    where: { organizationId: user.organizationId ?? undefined },
+    where: { organizationId: user.organizationId ?? undefined, ...branchWhere(scope) },
     include: { vendor: true },
     orderBy: { name: 'asc' },
   });
@@ -69,6 +71,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
   const created = await prisma.part.create({
     data: {
       organizationId: user.organizationId ?? undefined,
+      branchId: writeBranchId(await resolveBranchScope(req)),
       code: d.code.trim().toUpperCase(),
       name: d.name.trim(),
       quantity: d.quantity ?? 0,

@@ -5,6 +5,7 @@ import { getNextDocumentNumber } from '../lib/documentNumber.js';
 import { rejectIfDelivered } from '../lib/deliveredLock.js';
 import { requireAuth } from '../middleware/auth.js';
 import { asyncHandler } from '../lib/dbError.js';
+import { branchWhere, resolveBranchScope } from '../lib/branches.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -388,6 +389,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
       jobCard: {
         deletedAt: null,
         ...(user.organizationId ? { organizationId: user.organizationId } : {}),
+        ...branchWhere(await resolveBranchScope(req)),
       },
     },
     include: {
