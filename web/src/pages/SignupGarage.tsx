@@ -173,7 +173,7 @@ export default function SignupGarage() {
             <p className="login-subtitle">
               {step === 'signup'
                 ? 'Set up your workspace and start today'
-                : 'Add your garage details, then choose a subscription to open the portal'}
+                : 'Add your garage details to start the 14-day Professional trial'}
             </p>
           </div>
 

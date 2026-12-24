@@ -27,6 +27,8 @@ import PublicEstimate from './pages/PublicEstimate';
 import SignupGarage from './pages/SignupGarage';
 import Subscription from './pages/Subscription';
 import Landing from './pages/Landing';
+import Pricing from './pages/Pricing';
+import Features from './pages/Features';
 import { me as meApi, subscriptions as subscriptionsApi } from './api/client';
 import { getOnboardingCompleted, setOnboardingCompleted } from './utils/onboardingStatus';
 
@@ -72,6 +74,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
+      <Route path="/pricing" element={<Pricing />} />
+      <Route path="/features" element={<Features />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<SignupGarage />} />
       <Route path="/public/estimate/:estimateId" element={<PublicEstimate />} />

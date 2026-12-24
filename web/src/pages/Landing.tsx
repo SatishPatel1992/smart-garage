@@ -1,205 +1,174 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import './Landing.css';
+import MarketingLayout from '../components/marketing/MarketingLayout';
 
-const ANDROID_APP_URL =
-  import.meta.env.VITE_ANDROID_APP_URL || 'https://expo.dev/accounts/satishpatel1992/projects/smart-garage/builds';
-const IOS_APP_URL = import.meta.env.VITE_IOS_APP_URL || 'https://apps.apple.com/';
+const PROBLEMS = [
+  { title: 'Keep every job on track', text: 'Replace paper job cards with a live workshop board for pending, in-progress, and delivered vehicles.' },
+  { title: 'Bill faster with GST invoices', text: 'Turn estimates into tax invoices, track payments, and keep customer history ready for the next visit.' },
+  { title: 'Stop spare-part leakage', text: 'See stock, issue parts to jobs, and raise purchase orders before the shelf runs empty.' },
+  { title: 'Bring customers back', text: 'Service reminders and complete vehicle history help advisors follow up at the right time.' },
+  { title: 'Give every role a clear view', text: 'Admins, advisors, mechanics, and accounts staff work from the same garage records.' },
+  { title: 'Grow beyond one branch', text: 'Business plan workshops can monitor up to 3 branches with shared users and consolidated reporting.' },
+];
+
+const FEATURES = [
+  { title: 'Smart job cards', text: 'Capture the vehicle, complaints, parts, labour, and status from intake to delivery.' },
+  { title: 'Estimates and approvals', text: 'Share GST-ready estimates and keep a clear record of what the customer approved.' },
+  { title: 'Inventory and procurement', text: 'Track parts, vendors, purchase orders, and low-stock alerts from one catalogue.' },
+  { title: 'Reports that owners can use', text: 'See jobs, billing, collections, and workshop load without exporting spreadsheets.' },
+  { title: 'Works on web and Android', text: 'Run the front desk on the web and keep the workshop moving from the Android app.' },
+  { title: 'Secure garage workspace', text: 'Each garage gets its own organisation, users, and subscription-controlled access.' },
+];
+
+const FAQS = [
+  { q: 'What is AutoCare?', a: 'AutoCare is garage management software for Indian workshops. It covers job cards, customers, vehicles, estimates, GST invoices, payments, inventory, and reports.' },
+  { q: 'How does the 14-day trial work?', a: 'After you create your garage and complete onboarding, AutoCare starts a 14-day Professional trial. No payment method is required upfront.' },
+  { q: 'What happens if the trial ends?', a: 'You get a 7-day grace period, then the garage stays in read-only mode. Customer, vehicle, job card, and invoice data is preserved so you can subscribe and continue.' },
+  { q: 'Are the listed prices inclusive of GST?', a: 'No. Starter, Professional, and Business prices are in INR and exclude GST. Annual billing saves two months compared with paying monthly.' },
+  { q: 'Can I use AutoCare on Android?', a: 'Yes. Existing subscribers can sign in on the Android app. New subscriptions are purchased on the AutoCare website.' },
+  { q: 'Which plan should a small garage choose?', a: 'Starter is for small garages with 1 branch and 3 users. Professional is the recommended plan for growing workshops. Business supports up to 3 branches and 25 users.' },
+];
 
 export default function Landing() {
+  const [openFaq, setOpenFaq] = useState(0);
+
   return (
-    <div className="landing-page">
-      <nav>
-        <a className="nav-logo" href="#top">
-          <img src="/logo-full.png" alt="AutoCare" className="brand-wordmark" />
-        </a>
-        <ul className="nav-links">
-          <li><a href="#features">Features</a></li>
-          <li><a href="#how-it-works">How It Works</a></li>
-          <li><a href="#pricing">Pricing</a></li>
-        </ul>
-        <div className="nav-actions">
-          <Link to="/login" className="btn-ghost">Log in</Link>
-          <Link to="/signup" className="btn-primary">Sign up free →</Link>
+    <MarketingLayout>
+      <section className="hero-split">
+        <div className="hero-copy">
+          <p className="hero-kicker">Built for Indian garages and workshops</p>
+          <h1>Smart garage management software</h1>
+          <p className="hero-lead">for modern workshops</p>
+          <p className="hero-text">
+            Run job cards, estimates, GST invoices, inventory, and customer history from one AutoCare workspace.
+            Start with a 14-day Professional trial.
+          </p>
+          <div className="hero-actions">
+            <Link to="/signup" className="site-cta large">Start 14-day trial</Link>
+            <Link to="/pricing" className="site-cta-outline">View pricing</Link>
+          </div>
+          <div className="hero-pills">
+            <span>GST-ready billing</span>
+            <span>Web + Android</span>
+            <span>Unlimited job cards</span>
+          </div>
         </div>
-      </nav>
-
-      <section className="hero" id="top">
-        <div className="hero-bg">
-          <div className="hero-glow" />
-          <div className="hero-grid" />
-        </div>
-
-        <div className="hero-badge">
-          <div className="hero-badge-dot" />
-          Now with GST-ready invoices and estimates
-        </div>
-
-        <h1 className="hero-title">
-          Run your garage
-          <br />
-          <span>smarter, faster.</span>
-        </h1>
-
-        <p className="hero-sub">
-          Complete garage management — job cards, estimates, billing, customers, inventory, and
-          reports in one unified platform.
-        </p>
-
-        <div className="hero-cta">
-          <Link to="/signup" className="btn-hero">Start for free →</Link>
-          <Link to="/login" className="btn-hero-outline">Sign in to dashboard</Link>
-        </div>
-
-        <div className="hero-cta" style={{ marginTop: 14 }}>
-          <a href={ANDROID_APP_URL} target="_blank" rel="noreferrer" className="btn-hero">
-            Download Android App
-          </a>
-          <a href={IOS_APP_URL} target="_blank" rel="noreferrer" className="btn-hero-outline">
-            Download iOS App
-          </a>
-        </div>
-
-        <div className="hero-stats">
-          <div className="hero-stat"><div className="hero-stat-num">100%</div><div className="hero-stat-label">GST Ready</div></div>
-          <div className="hero-stat"><div className="hero-stat-num">∞</div><div className="hero-stat-label">Job Cards</div></div>
-          <div className="hero-stat"><div className="hero-stat-num">Multi</div><div className="hero-stat-label">User Roles</div></div>
-          <div className="hero-stat"><div className="hero-stat-num">Real-time</div><div className="hero-stat-label">Dashboard</div></div>
-        </div>
-      </section>
-
-      <section className="mockup-section">
-        <div className="mockup-wrapper">
-          <div className="mockup-glow" />
-          <div className="mockup-frame">
-            <div className="mockup-bar">
-              <div className="mockup-dot" style={{ background: '#ff5f57' }} />
-              <div className="mockup-dot" style={{ background: '#febc2e' }} />
-              <div className="mockup-dot" style={{ background: '#28c840' }} />
-              <div className="mockup-url">app.autocare.io/app/dashboard</div>
-            </div>
-            <div className="mockup-dash">
-              <div className="mockup-sidebar">
-                <div className="mockup-nav-item active"><span>📊</span> Dashboard</div>
-                <div className="mockup-nav-item"><span>🔧</span> Jobs</div>
-                <div className="mockup-nav-item"><span>👥</span> Customers</div>
-                <div className="mockup-nav-item"><span>💰</span> Billing</div>
-                <div className="mockup-nav-item"><span>📦</span> Inventory</div>
-                <div className="mockup-nav-item"><span>📋</span> Estimates</div>
+        <div className="hero-visual">
+          <div className="hero-photo">
+            <div className="hero-dash">
+              <div className="hero-dash-top">
+                <strong>Today’s workshop</strong>
+                <span>AutoCare dashboard</span>
               </div>
-              <div className="mockup-main">
-                <div className="mockup-header-row">
-                  <div>
-                    <div className="mockup-page-title">Good morning 👋</div>
-                    <div className="mockup-page-sub">Here&apos;s what&apos;s happening at your garage today.</div>
-                  </div>
-                  <div className="mockup-add-btn">+ New Job</div>
-                </div>
-                <div className="mockup-stats-grid">
-                  <div className="mockup-stat-card"><div className="label">Today&apos;s Jobs</div><div className="val blue">12</div></div>
-                  <div className="mockup-stat-card"><div className="label">In Progress</div><div className="val amber">5</div></div>
-                  <div className="mockup-stat-card"><div className="label">Awaiting Approval</div><div className="val red">3</div></div>
-                  <div className="mockup-stat-card"><div className="label">Ready for Delivery</div><div className="val green">4</div></div>
-                </div>
+              <div className="hero-dash-stats">
+                <div><b>12</b><span>Open jobs</span></div>
+                <div><b>5</b><span>In progress</span></div>
+                <div><b>4</b><span>Ready</span></div>
+              </div>
+              <div className="hero-dash-list">
+                <div><em>JC-2041</em> Swift · Periodic service</div>
+                <div><em>JC-2042</em> Creta · Brake inspection</div>
+                <div><em>JC-2043</em> Innova · Insurance job</div>
               </div>
             </div>
           </div>
+          <div className="float-card card-a">Smart job cards</div>
+          <div className="float-card card-b">GST invoices</div>
+          <div className="float-card card-c">Workshop reports</div>
         </div>
       </section>
 
-      <hr className="divider-line" />
-
-      <section className="section" id="features">
-        <div className="section-label">Features</div>
-        <h2 className="section-title">Everything your garage needs</h2>
-        <p className="section-sub">From job intake to final invoice — AutoCare handles every step of your workflow.</p>
-      </section>
-
-      <section className="section" id="how-it-works" style={{ paddingTop: 0 }}>
-        <div className="section-label">How it works</div>
-        <h2 className="section-title">Up and running in minutes</h2>
-        <div className="steps-grid">
-          <div className="step"><div className="step-num">1</div><div className="step-title">Create your garage</div></div>
-          <div className="step"><div className="step-num">2</div><div className="step-title">Add customers and vehicles</div></div>
-          <div className="step"><div className="step-num">3</div><div className="step-title">Manage jobs and billing</div></div>
+      <section className="stats-band">
+        <div>
+          <h2>One workshop system for the full repair journey</h2>
+          <p>From vehicle intake to invoice, AutoCare keeps the front desk, workshop floor, and accounts team on the same record.</p>
+        </div>
+        <div className="stats-grid">
+          <div><strong>14 days</strong><span>Professional trial</span></div>
+          <div><strong>GST</strong><span>Estimates and invoices</span></div>
+          <div><strong>Unlimited</strong><span>Customers and vehicles</span></div>
+          <div><strong>3 plans</strong><span>Starter to Business</span></div>
         </div>
       </section>
 
-      <div className="plans-wrapper" id="pricing">
-        <div className="plans-inner">
-          <div className="plans-header">
-            <div className="section-label" style={{ textAlign: 'center' }}>Pricing</div>
-            <h2 className="section-title" style={{ textAlign: 'center' }}>Simple, transparent pricing</h2>
-            <p className="plans-sub">India · INR · prices exclude GST · 14-day Professional trial</p>
-          </div>
-          <div className="pricing-grid">
-            <article className="pricing-card">
-              <div className="pricing-kicker">Small garages</div>
-              <h3>Starter</h3>
-              <div className="pricing-amount">₹799<span>/month</span></div>
-              <p>₹7,990/year · Save ₹1,598</p>
-              <ul>
-                <li>1 branch · 3 users</li>
-                <li>Unlimited customers and vehicles</li>
-                <li>Job cards, estimates, GST invoices</li>
-                <li>Basic inventory and reports</li>
-              </ul>
-              <Link to="/signup" className="btn-hero-outline">Start free trial</Link>
+      <section className="section-block" id="problems">
+        <div className="section-head">
+          <h2>Key problems we solve</h2>
+          <p>Garages lose time when job cards, parts, billing, and follow-ups live in different notebooks. AutoCare brings those daily jobs into one system built for Indian workshops.</p>
+        </div>
+        <div className="problem-grid">
+          {PROBLEMS.map((item) => (
+            <article key={item.title}>
+              <h3>{item.title}</h3>
+              <p>{item.text}</p>
             </article>
-            <article className="pricing-card featured">
-              <div className="pricing-kicker">Recommended</div>
-              <h3>Professional</h3>
-              <div className="pricing-amount">₹1,499<span>/month</span></div>
-              <p>₹14,990/year · Save ₹2,998</p>
-              <ul>
-                <li>1 branch · 10 users</li>
-                <li>Everything in Starter</li>
-                <li>Advanced inventory, reminders, reports</li>
-                <li>Purchase orders, insurance, mechanics</li>
-              </ul>
-              <Link to="/signup" className="btn-hero">Start 14-day trial</Link>
-            </article>
-            <article className="pricing-card">
-              <div className="pricing-kicker">Medium workshops</div>
-              <h3>Business</h3>
-              <div className="pricing-amount">₹2,999<span>/month</span></div>
-              <p>₹29,990/year · Save ₹5,998</p>
-              <ul>
-                <li>Up to 3 branches · 25 users</li>
-                <li>Everything in Professional</li>
-                <li>Multi-branch dashboard</li>
-                <li>Priority onboarding and support</li>
-              </ul>
-              <Link to="/signup" className="btn-hero-outline">Start free trial</Link>
-            </article>
-          </div>
-          <p className="plans-note">Enterprise is custom priced for 5+ branches, garage chains, and integrations. All prices are before applicable GST.</p>
-        </div>
-      </div>
-
-      <section className="cta-strip">
-        <div className="cta-glow" />
-        <h2 className="cta-title">Ready to modernise your garage?</h2>
-        <p className="cta-sub">Join workshops across India using AutoCare to run faster, smarter operations every day.</p>
-        <div className="cta-actions">
-          <Link to="/signup" className="btn-hero">Create free account →</Link>
-          <Link to="/login" className="btn-hero-outline">Sign in →</Link>
+          ))}
         </div>
       </section>
 
-      <footer>
-        <div className="footer-inner">
-          <div>
-            <a className="footer-brand" href="#top">
-              <img src="/logo-full.png" alt="AutoCare" className="brand-wordmark" />
-            </a>
-            <p className="footer-tagline">Modern garage management software built for Indian workshops.</p>
-          </div>
-          <div className="footer-bottom">
-            <span>© 2026 AutoCare. All rights reserved.</span>
-            <span>Built for modern garages</span>
-          </div>
+      <section className="section-block muted" id="why-autocare">
+        <div className="section-head">
+          <h2>Why workshops choose AutoCare</h2>
+          <p>The product is designed around the way Indian garages already work: job cards, GST billing, parts, and customer history.</p>
         </div>
-      </footer>
-    </div>
+        <div className="feature-grid">
+          {FEATURES.map((item) => (
+            <article key={item.title}>
+              <h3>{item.title}</h3>
+              <p>{item.text}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="section-block">
+        <div className="section-head">
+          <h2>Simple pricing for growing workshops</h2>
+          <p>Start on Professional for 14 days, then choose Starter, Professional, or Business. All prices exclude GST.</p>
+        </div>
+        <div className="home-price-row">
+          <article>
+            <span>Starter</span>
+            <strong>₹799</strong>
+            <p>/month · 1 branch · 3 users</p>
+          </article>
+          <article className="featured">
+            <span>Professional</span>
+            <strong>₹1,499</strong>
+            <p>/month · 1 branch · 10 users</p>
+          </article>
+          <article>
+            <span>Business</span>
+            <strong>₹2,999</strong>
+            <p>/month · 3 branches · 25 users</p>
+          </article>
+        </div>
+        <div className="center-actions">
+          <Link to="/pricing" className="site-cta">See full pricing</Link>
+        </div>
+      </section>
+
+      <section className="section-block muted" id="faq">
+        <div className="section-head">
+          <h2>Frequently asked questions</h2>
+        </div>
+        <div className="faq-list">
+          {FAQS.map((item, index) => (
+            <div key={item.q} className={`faq-item ${openFaq === index ? 'open' : ''}`}>
+              <button type="button" onClick={() => setOpenFaq(openFaq === index ? -1 : index)}>
+                {item.q}
+              </button>
+              {openFaq === index ? <p>{item.a}</p> : null}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="trial-band">
+        <h2>Manage your workshop with AutoCare</h2>
+        <p>Create your garage, complete onboarding, and use the Professional plan free for 14 days.</p>
+        <Link to="/signup" className="site-cta large">Create free account</Link>
+      </section>
+    </MarketingLayout>
   );
 }
