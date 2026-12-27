@@ -648,6 +648,8 @@ export const estimates = {
     request<EstimateDto>(`/estimates?jobCardId=${encodeURIComponent(jobCardId)}`),
   updateStatus: (id: string, status: 'draft' | 'sent' | 'approved' | 'rejected') =>
     request<EstimateDto>(`/estimates/${id}`, { method: 'PATCH', body: { status } }),
+  updateDiscount: (id: string, discountAmount: number) =>
+    request<EstimateDto>(`/estimates/${id}`, { method: 'PATCH', body: { discountAmount } }),
   addRevision: (id: string, body: AddRevisionBody) =>
     request<EstimateDto>(`/estimates/${id}/revisions`, { method: 'POST', body }),
   getPublic: (id: string) =>

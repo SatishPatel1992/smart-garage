@@ -720,13 +720,15 @@ describe('Login Page', () => {
 
 // ─── 17. Business Logic – Invoice Totals ─────────────────────────────────────
 describe('Business Logic – Invoice Totals', () => {
-  it('total = parts + labour + tax – discount', () => {
-    const partsAmount = 3000;
-    const labourAmount = 2000;
-    const taxAmount = 900;
-    const discountAmount = 200;
-    const total = partsAmount + labourAmount + taxAmount - discountAmount;
-    expect(total).toBe(5700);
+  it('applies discount to pre-tax taxable value before GST', () => {
+    const taxable = 1000;
+    const discountAmount = 100;
+    const taxableAfterDiscount = taxable - discountAmount;
+    const taxAmount = taxableAfterDiscount * 0.18;
+    const total = taxableAfterDiscount + taxAmount;
+    expect(taxableAfterDiscount).toBe(900);
+    expect(taxAmount).toBe(162);
+    expect(total).toBe(1062);
   });
 
   it('outstanding balance = totalAmount – paidAmount', () => {

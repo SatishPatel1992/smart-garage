@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { estimates, type PublicEstimateDto } from '../api/client';
+import { computeEstimateTotals } from '../utils/gstDiscount';
 
 function fmtDate(v?: string) {
   if (!v) return '-';
@@ -33,9 +34,13 @@ export default function PublicEstimate() {
       .finally(() => setLoading(false));
   }, [estimateId]);
 
-  const subtotal = useMemo(() => data?.lines.reduce((s, l) => s + l.quantity * l.unitPrice, 0) ?? 0, [data]);
-  const tax = useMemo(() => data?.lines.reduce((s, l) => s + Math.max(0, l.amount - l.quantity * l.unitPrice), 0) ?? 0, [data]);
-  const discount = data?.discountAmount ?? 0;
+  const totals = useMemo(
+    () => computeEstimateTotals(data?.lines ?? [], data?.discountAmount ?? 0),
+    [data],
+  );
+  const subtotal = totals.grossTaxable;
+  const tax = totals.taxAmount;
+  const discount = totals.discount;
 
   const handleApprove = async () => {
     if (!estimateId || approved) return;
@@ -86,15 +91,15 @@ export default function PublicEstimate() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.lines.map((l) => (
-                    <tr key={l.id}>
+                  {totals.allocated.map((l, index) => (
+                    <tr key={`${l.description}-${index}`}>
                       <td style={{ padding: 10, borderBottom: '1px solid #f1f5f9' }}>{l.description}</td>
                       <td style={{ padding: 10, borderBottom: '1px solid #f1f5f9', textAlign: 'right' }}>{l.quantity}</td>
                       <td style={{ padding: 10, borderBottom: '1px solid #f1f5f9', textAlign: 'right' }}>{l.unitPrice.toLocaleString('en-IN')}</td>
                       <td style={{ padding: 10, borderBottom: '1px solid #f1f5f9', textAlign: 'right' }}>
-                        {(l.amount - l.quantity * l.unitPrice).toLocaleString('en-IN')}
+                        {l.taxAmt.toLocaleString('en-IN')}
                       </td>
-                      <td style={{ padding: 10, borderBottom: '1px solid #f1f5f9', textAlign: 'right' }}>{l.amount.toLocaleString('en-IN')}</td>
+                      <td style={{ padding: 10, borderBottom: '1px solid #f1f5f9', textAlign: 'right' }}>{l.total.toLocaleString('en-IN')}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -103,9 +108,10 @@ export default function PublicEstimate() {
 
             <div style={{ marginTop: 12, textAlign: 'right' }}>
               <div>Sub total: ₹{subtotal.toLocaleString('en-IN')}</div>
-              <div>Tax: ₹{tax.toLocaleString('en-IN')}</div>
               {discount > 0 ? <div>Discount: - ₹{discount.toLocaleString('en-IN')}</div> : null}
-              <div style={{ fontWeight: 700, marginTop: 6 }}>Total: ₹{data.totalAmount.toLocaleString('en-IN')}</div>
+              {discount > 0 ? <div>Taxable value: ₹{totals.taxableValue.toLocaleString('en-IN')}</div> : null}
+              <div>Tax: ₹{tax.toLocaleString('en-IN')}</div>
+              <div style={{ fontWeight: 700, marginTop: 6 }}>Total: ₹{totals.totalAmount.toLocaleString('en-IN')}</div>
             </div>
 
             <div style={{ marginTop: 18, display: 'flex', justifyContent: 'flex-end' }}>

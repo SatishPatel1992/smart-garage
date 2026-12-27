@@ -8,6 +8,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { asyncHandler } from '../lib/dbError.js';
 import { StockError, syncApprovedJobStock } from '../lib/jobStock.js';
 import { branchWhere, resolveBranchScope } from '../lib/branches.js';
+import { computeEstimateTotals, toEstimateMoneyLines } from '../lib/gstDiscount.js';
 
 const router = Router();
 
@@ -38,7 +39,10 @@ router.get('/public/:id', async (req: Request, res: Response): Promise<void> => 
     id: estimate.id,
     estimateNumber: estimate.estimateNumber,
     status: estimate.status,
-    totalAmount: Number(estimate.totalAmount),
+    totalAmount: computeEstimateTotals(
+      toEstimateMoneyLines(estimate.lines, Number),
+      Number(estimate.discountAmount ?? 0),
+    ).totalAmount,
     discountAmount: Number(estimate.discountAmount ?? 0),
     validUntil: estimate.validUntil?.toISOString().split('T')[0],
     sentAt: estimate.sentAt?.toISOString(),
@@ -146,7 +150,10 @@ const createBody = z.object({
 });
 
 const updateStatusBody = z.object({
-  status: z.enum(['draft', 'sent', 'approved', 'rejected']),
+  status: z.enum(['draft', 'sent', 'approved', 'rejected']).optional(),
+  discountAmount: z.number().min(0).optional(),
+}).refine((body) => body.status !== undefined || body.discountAmount !== undefined, {
+  message: 'status or discountAmount is required',
 });
 
 const addRevisionBody = z.object({
@@ -171,7 +178,10 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
     res.status(400).json({ error: 'Validation failed', details: parsed.error.flatten() });
     return;
   }
-  const { jobCardId, lines, totalAmount, discountAmount, validUntil } = parsed.data;
+  const { jobCardId, lines, discountAmount, validUntil } = parsed.data;
+  const computed = computeEstimateTotals(lines, discountAmount);
+  const totalAmount = computed.totalAmount;
+  const cappedDiscount = computed.discount;
 
   const job = await prisma.jobCard.findFirst({
     where: {
@@ -215,7 +225,7 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
         estimateNumber,
         status: 'draft',
         totalAmount,
-        discountAmount,
+        discountAmount: cappedDiscount,
         validUntil: validUntilDate,
         lines: {
           create: lines.map((l, i) => ({
@@ -249,7 +259,10 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
     estimateNumber: estimate.estimateNumber,
     jobCardId: estimate.jobCardId,
     status: estimate.status,
-    totalAmount: Number(estimate.totalAmount),
+    totalAmount: computeEstimateTotals(
+      toEstimateMoneyLines(estimate.lines, Number),
+      Number(estimate.discountAmount ?? 0),
+    ).totalAmount,
     discountAmount: Number(estimate.discountAmount ?? 0),
     validUntil: estimate.validUntil?.toISOString().split('T')[0],
     lines: estimate.lines.map((l) => ({
@@ -302,7 +315,10 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
       estimateNumber: estimate.estimateNumber,
       jobCardId: estimate.jobCardId,
       status: estimate.status,
-      totalAmount: Number(estimate.totalAmount),
+      totalAmount: computeEstimateTotals(
+        toEstimateMoneyLines(estimate.lines, Number),
+        Number(estimate.discountAmount ?? 0),
+      ).totalAmount,
       discountAmount: Number(estimate.discountAmount ?? 0),
       validUntil: estimate.validUntil?.toISOString().split('T')[0],
       sentAt: estimate.sentAt?.toISOString(),
@@ -404,7 +420,7 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
     res.status(400).json({ error: 'Validation failed', details: parsed.error.flatten() });
     return;
   }
-  const { status } = parsed.data;
+  const { status, discountAmount } = parsed.data;
 
   const estimate = await prisma.estimate.findFirst({
     where: {
@@ -428,18 +444,41 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
 
   if (rejectIfDelivered(res, estimate.jobCard.stage)) return;
 
+  if (discountAmount !== undefined && estimate.status !== 'draft' && estimate.status !== 'sent') {
+    res.status(400).json({ error: 'Bad request', message: 'Discount can only be changed on a draft or sent estimate.' });
+    return;
+  }
+
   const now = new Date();
-  const data: { status: string; sentAt?: Date | null; approvedAt?: Date | null; rejectedAt?: Date | null } = { status };
-  if (status === 'sent') {
-    data.sentAt = now;
-    data.approvedAt = null;
-    data.rejectedAt = null;
+  const data: {
+    status?: string;
+    sentAt?: Date | null;
+    approvedAt?: Date | null;
+    rejectedAt?: Date | null;
+    discountAmount?: number;
+    totalAmount?: number;
+  } = {};
+  if (status) {
+    data.status = status;
+    if (status === 'sent') {
+      data.sentAt = now;
+      data.approvedAt = null;
+      data.rejectedAt = null;
+    }
+    if (status === 'approved') {
+      data.approvedAt = now;
+      data.rejectedAt = null;
+    }
+    if (status === 'rejected') data.rejectedAt = now;
   }
-  if (status === 'approved') {
-    data.approvedAt = now;
-    data.rejectedAt = null;
+  if (discountAmount !== undefined) {
+    const computed = computeEstimateTotals(
+      toEstimateMoneyLines(estimate.lines, Number),
+      discountAmount,
+    );
+    data.discountAmount = computed.discount;
+    data.totalAmount = computed.totalAmount;
   }
-  if (status === 'rejected') data.rejectedAt = now;
 
   let updated;
   try {
@@ -452,17 +491,19 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
           revisions: { orderBy: { version: 'asc' } },
         },
       });
-      await syncApprovedJobStock(tx, {
-        organizationId: estimate.jobCard.organizationId,
-        jobCardId: estimate.jobCard.id,
-        jobNumber: estimate.jobCard.jobNumber,
-        approved: status === 'approved',
-        lines: row.lines.map((line) => ({
-          description: line.description,
-          type: line.type,
-          quantity: Number(line.quantity),
-        })),
-      });
+      if (status) {
+        await syncApprovedJobStock(tx, {
+          organizationId: estimate.jobCard.organizationId,
+          jobCardId: estimate.jobCard.id,
+          jobNumber: estimate.jobCard.jobNumber,
+          approved: status === 'approved',
+          lines: row.lines.map((line) => ({
+            description: line.description,
+            type: line.type,
+            quantity: Number(line.quantity),
+          })),
+        });
+      }
       return row;
     });
   } catch (error) {
@@ -478,7 +519,10 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
     estimateNumber: updated.estimateNumber,
     jobCardId: updated.jobCardId,
     status: updated.status,
-    totalAmount: Number(updated.totalAmount),
+    totalAmount: computeEstimateTotals(
+      toEstimateMoneyLines(updated.lines, Number),
+      Number(updated.discountAmount ?? 0),
+    ).totalAmount,
     discountAmount: Number(updated.discountAmount ?? 0),
     validUntil: updated.validUntil?.toISOString().split('T')[0],
     sentAt: updated.sentAt?.toISOString(),
@@ -517,7 +561,7 @@ router.post('/:id/revisions', async (req: Request, res: Response): Promise<void>
     res.status(400).json({ error: 'Validation failed', details: parsed.error.flatten() });
     return;
   }
-  const { lines, totalAmount, discountAmount, note } = parsed.data;
+  const { lines, discountAmount, note } = parsed.data;
 
   const estimate = await prisma.estimate.findFirst({
     where: {
@@ -536,6 +580,9 @@ router.post('/:id/revisions', async (req: Request, res: Response): Promise<void>
   }
 
   if (rejectIfDelivered(res, estimate.jobCard.stage)) return;
+
+  const computed = computeEstimateTotals(lines, discountAmount ?? Number(estimate.discountAmount ?? 0));
+  const totalAmount = computed.totalAmount;
 
   const version = (estimate.revisions?.length ?? 0) + 1;
   const linesSnapshot = lines.map((l) => ({
@@ -563,7 +610,7 @@ router.post('/:id/revisions', async (req: Request, res: Response): Promise<void>
         where: { id },
         data: {
           totalAmount,
-          ...(discountAmount !== undefined ? { discountAmount } : {}),
+          discountAmount: computed.discount,
           lines: {
             create: lines.map((l, i) => ({
               sortOrder: i,
@@ -612,7 +659,10 @@ router.post('/:id/revisions', async (req: Request, res: Response): Promise<void>
     estimateNumber: updated.estimateNumber,
     jobCardId: updated.jobCardId,
     status: updated.status,
-    totalAmount: Number(updated.totalAmount),
+    totalAmount: computeEstimateTotals(
+      toEstimateMoneyLines(updated.lines, Number),
+      Number(updated.discountAmount ?? 0),
+    ).totalAmount,
     discountAmount: Number(updated.discountAmount ?? 0),
     validUntil: updated.validUntil?.toISOString().split('T')[0],
     sentAt: updated.sentAt?.toISOString(),

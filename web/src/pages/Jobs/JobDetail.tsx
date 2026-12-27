@@ -24,6 +24,7 @@ import type { OrgInfo } from '../../components/InvoicePDF';
 import { printEstimate } from '../../components/EstimatePDF';
 import { buildEstimatePdfFile, buildInvoicePdfFile } from '../../components/PdfShare';
 import { getAppPreferences } from '../../utils/appPreferences';
+import { allocatePreTaxDiscount, computeEstimateTotals, computePartyInvoice, splitGst } from '../../utils/gstDiscount';
 import PageHeader from '../../components/PageHeader';
 
 // ─── constants ────────────────────────────────────────────────────────────────
@@ -305,13 +306,24 @@ export default function JobDetail() {
   // ── computed totals ──────────────────────────────────────────────────────────
 
   const subtotal    = useMemo(() => round2(estimateLines.reduce((s, l) => s + l.quantity * l.unitPrice, 0)), [estimateLines]);
-  const totalTax    = useMemo(() => round2(estimateLines.reduce((s, l) => s + l.taxAmount, 0)), [estimateLines]);
-  const estimateDiscount = useMemo(() => {
-    const raw = Number(discountInput);
-    if (!Number.isFinite(raw) || raw <= 0) return 0;
-    return round2(Math.min(raw, subtotal + totalTax));
-  }, [discountInput, subtotal, totalTax]);
-  const totalAmount = useMemo(() => round2(subtotal + totalTax - estimateDiscount), [subtotal, totalTax, estimateDiscount]);
+  const allocatedLines = useMemo(() => allocatePreTaxDiscount(
+    estimateLines.map((l) => ({
+      ...l,
+      taxable: round2(l.quantity * l.unitPrice),
+      taxPct: includeGST ? l.taxRatePercent : 0,
+    })),
+    Number(discountInput) || 0,
+  ), [estimateLines, discountInput, includeGST]);
+  const estimateDiscount = useMemo(
+    () => round2(allocatedLines.reduce((s, l) => s + l.discount, 0)),
+    [allocatedLines],
+  );
+  const taxableValue = useMemo(
+    () => round2(allocatedLines.reduce((s, l) => s + l.taxableAfter, 0)),
+    [allocatedLines],
+  );
+  const totalTax    = useMemo(() => round2(allocatedLines.reduce((s, l) => s + l.taxAmt, 0)), [allocatedLines]);
+  const totalAmount = useMemo(() => round2(taxableValue + totalTax), [taxableValue, totalTax]);
   const printOrg: OrgInfo = {
     name: org.name,
     address: job?.branch?.address || org.address,
@@ -319,27 +331,24 @@ export default function JobDetail() {
     gstin: job?.branch?.gstin || org.gstin,
     estimateTerms: orgSettings.estimateTerms,
   };
-  const sgst        = round2(totalTax / 2);
-  const cgst        = round2(totalTax / 2);
+  const { sgst, cgst } = splitGst(totalTax);
 
+  const moneyLines = useMemo(() => estimateLines.map((l) => ({
+    description: l.description,
+    type: l.type,
+    quantity: l.quantity,
+    unitPrice: l.unitPrice,
+    amount: l.lineTotal,
+    insurancePayableMode: l.insurancePayableMode,
+    insurancePayableValue: l.insurancePayableValue,
+  })), [estimateLines]);
   const insuranceTotal = useMemo(
-    // Insurance payable = insurance pre-tax share + insurance proportional GST share
-    () => round2(estimateLines.reduce((s, l) => {
-      const insPct = l.insurancePayableMode === 'percent' ? (l.insurancePayableValue ?? 0) : 0;
-      const taxOnIns = round2(l.taxAmount * insPct / 100);
-      return s + l.insurancePayableAmount + taxOnIns;
-    }, 0)),
-    [estimateLines]
+    () => computePartyInvoice(moneyLines, estimateDiscount, 'insurance').totalAmount,
+    [moneyLines, estimateDiscount],
   );
   const customerTotal = useMemo(
-    // Customer pays pre-tax share + their proportional tax (same % as their subtotal share)
-    () => round2(estimateLines.reduce((s, l) => {
-      const insPct = l.insurancePayableMode === 'percent' ? (l.insurancePayableValue ?? 0) : 0;
-      const custPct = 100 - insPct;
-      const custTax = round2(l.taxAmount * custPct / 100);
-      return s + l.customerPayableAmount + custTax;
-    }, 0)),
-    [estimateLines]
+    () => computePartyInvoice(moneyLines, estimateDiscount, hasInsurance ? 'customer' : 'full').totalAmount,
+    [moneyLines, estimateDiscount, hasInsurance],
   );
 
   const paidAmount = invoices.length > 0
@@ -456,9 +465,19 @@ export default function JobDetail() {
     } finally { setUpdating(false); }
   };
 
+  const persistDiscount = async () => {
+    if (!estimate || (estimate.status !== 'draft' && estimate.status !== 'sent')) return estimate;
+    if (round2(estimate.discountAmount ?? 0) === estimateDiscount) return estimate;
+    const d = await estimatesApi.updateDiscount(estimate.id, estimateDiscount);
+    setEstimate(d);
+    setDiscountInput(String(d.discountAmount ?? estimateDiscount));
+    return d;
+  };
+
   const markStatus = async (status: 'draft' | 'sent' | 'approved' | 'rejected') => {
     if (!estimate) return;
     try {
+      await persistDiscount();
       const d = await estimatesApi.updateStatus(estimate.id, status);
       setEstimate(d);
     } catch (e) {
@@ -494,11 +513,12 @@ export default function JobDetail() {
     const labourTotal = estimate.lines.filter(l => l.type === 'labour').reduce((s, l) => s + l.amount, 0);
     setUpdating(true);
     try {
+      await persistDiscount();
       const res = await invoicesApi.create({
         jobCardId: jobId, estimateId: estimate.id, format: 'tax',
         partsAmount: round2(partsTotal), labourAmount: round2(labourTotal),
-        taxAmount: totalTax, discountAmount: estimate.discountAmount ?? estimateDiscount,
-        totalAmount: estimate.totalAmount,
+        taxAmount: totalTax, discountAmount: estimateDiscount,
+        totalAmount,
         lines: estimate.lines.map(l => ({
           description: l.description, type: l.type as 'part' | 'labour',
           quantity: l.quantity, unitPrice: l.unitPrice, amount: l.amount,
@@ -560,7 +580,7 @@ export default function JobDetail() {
   const handleSendWhatsApp = () => {
     if (!estimate) return;
     const link    = getViewEstimateLink(estimate.id);
-    const message = `Hi${job?.customer.name ? ' ' + job.customer.name : ''}, your vehicle service estimate is ready.\n\nEstimate: ${estimate.estimateNumber}\nAmount: ₹${estimate.totalAmount.toLocaleString('en-IN')}\nValid until: ${fmtDate(estimate.validUntil)}\n\nView & approve: ${link}`;
+    const message = `Hi${job?.customer.name ? ' ' + job.customer.name : ''}, your vehicle service estimate is ready.\n\nEstimate: ${estimate.estimateNumber}\nAmount: ₹${totalAmount.toLocaleString('en-IN')}\nValid until: ${fmtDate(estimate.validUntil)}\n\nView & approve: ${link}`;
     const phone = normalizeIndianPhone(job?.customer.phone);
     window.open(`https://web.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(message)}`, '_blank');
     markStatus('sent');
@@ -571,7 +591,7 @@ export default function JobDetail() {
     if (!estimate || !job?.customer.email) return;
     const link    = getViewEstimateLink(estimate.id);
     const subject = `Service Estimate ${estimate.estimateNumber}`;
-    const body    = `Dear ${job.customer.name ?? 'Customer'},\n\nYour service estimate is ready.\n\nEstimate No: ${estimate.estimateNumber}\nTotal: ₹${estimate.totalAmount.toLocaleString('en-IN')}\nValid until: ${fmtDate(estimate.validUntil)}\n\nView & approve online: ${link}\n\nThank you.`;
+    const body    = `Dear ${job.customer.name ?? 'Customer'},\n\nYour service estimate is ready.\n\nEstimate No: ${estimate.estimateNumber}\nTotal: ₹${totalAmount.toLocaleString('en-IN')}\nValid until: ${fmtDate(estimate.validUntil)}\n\nView & approve online: ${link}\n\nThank you.`;
     window.open(`mailto:${job.customer.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
     markStatus('sent');
     setShowSendModal(false);
@@ -982,6 +1002,7 @@ export default function JobDetail() {
                     customerTotal={customerTotal}
                     paidAmount={estimate ? paidAmount : 0}
                     discountAmount={estimateDiscount}
+                    taxableValue={taxableValue}
                     balanceAmount={estimate ? balanceAmount : totalAmount}
                     showFinancials={!!estimate}
                     discountEditable={!estimate || estimate.status === 'draft' || estimate.status === 'sent'}
@@ -1060,8 +1081,9 @@ export default function JobDetail() {
                   onShareInvoiceWhatsApp={handleSendInvoicePdfWhatsApp}
                   whatsappLoadingKey={whatsappLoading}
                   // pass computed lines for summary when viewing
-                  subtotal={estimateLines.reduce((s,l) => s + l.quantity * l.unitPrice, 0)}
-                  sgst={sgst} cgst={cgst} totalAmount={estimate.totalAmount}
+                  subtotal={subtotal}
+                  taxableValue={taxableValue}
+                  sgst={sgst} cgst={cgst} totalAmount={totalAmount}
                 />
               )}
 
@@ -1584,12 +1606,12 @@ function Cell({ children, center, right }: {
 function EstimateSummary({
   subtotal, totalTax, sgst, cgst, totalAmount, includeGST,
   hasInsurance, insuranceTotal, customerTotal,
-  paidAmount, discountAmount, balanceAmount, showFinancials,
+  paidAmount, discountAmount, taxableValue, balanceAmount, showFinancials,
   discountEditable, discountInput, onDiscountChange,
 }: {
   subtotal: number; totalTax: number; sgst: number; cgst: number; totalAmount: number;
   includeGST: boolean; hasInsurance: boolean; insuranceTotal: number; customerTotal: number;
-  paidAmount: number; discountAmount: number; balanceAmount: number; showFinancials: boolean;
+  paidAmount: number; discountAmount: number; taxableValue?: number; balanceAmount: number; showFinancials: boolean;
   discountEditable?: boolean; discountInput?: string; onDiscountChange?: (value: string) => void;
 }) {
   return (
@@ -1602,12 +1624,6 @@ function EstimateSummary({
         Estimate Summary
       </div>
       <SummaryRow label="Sub total"     value={`₹${subtotal.toLocaleString('en-IN')}`} />
-      {includeGST && (
-        <>
-          <SummaryRow label="SGST"    value={`₹${sgst.toLocaleString('en-IN', { minimumFractionDigits: 1 })}`} />
-          <SummaryRow label="CGST"    value={`₹${cgst.toLocaleString('en-IN', { minimumFractionDigits: 1 })}`} />
-        </>
-      )}
       {discountEditable && onDiscountChange ? (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', gap: 12 }}>
           <span style={{ color: '#4b5563' }}>Discount (₹)</span>
@@ -1624,6 +1640,15 @@ function EstimateSummary({
       ) : discountAmount > 0 ? (
         <SummaryRow label="Discount" value={`- ₹${discountAmount.toLocaleString('en-IN')}`} valueColor="#d97706" />
       ) : null}
+      {discountAmount > 0 && taxableValue != null ? (
+        <SummaryRow label="Taxable value" value={`₹${taxableValue.toLocaleString('en-IN')}`} />
+      ) : null}
+      {includeGST && (
+        <>
+          <SummaryRow label="SGST"    value={`₹${sgst.toLocaleString('en-IN', { minimumFractionDigits: 1 })}`} />
+          <SummaryRow label="CGST"    value={`₹${cgst.toLocaleString('en-IN', { minimumFractionDigits: 1 })}`} />
+        </>
+      )}
       {hasInsurance && insuranceTotal > 0 && (
         <>
           <div style={{ height: 1, background: '#bbf7d0', margin: '8px 0' }} />
@@ -1665,7 +1690,7 @@ function EstimateView({
   onPrintEstimate, onSaveRevision, onToggleVersionHistory, showVersionHistory,
   onCreateInvoice, onRecordPayment, onDeleteInvoice, locked,
   org: _org, onPrintInvoice, onShareInvoiceWhatsApp, whatsappLoadingKey,
-  subtotal, sgst, cgst, totalAmount,
+  subtotal, taxableValue, sgst, cgst, totalAmount,
 }: {
   estimate: EstimateDto;
   job: JobCardDto;
@@ -1698,11 +1723,13 @@ function EstimateView({
   onShareInvoiceWhatsApp: (inv: InvoiceDto, mode: 'customer' | 'insurance') => void;
   whatsappLoadingKey: string | null;
   subtotal: number;
+  taxableValue: number;
   sgst: number;
   cgst: number;
   totalAmount: number;
 }) {
   const isSendable = estimate.status === 'draft' || estimate.status === 'sent';
+  const discounted = computeEstimateTotals(estimate.lines, estimate.discountAmount ?? 0);
 
   return (
     <div>
@@ -1724,16 +1751,15 @@ function EstimateView({
               </tr>
             </thead>
             <tbody>
-              {estimate.lines.map(l => {
-                const subtotalLine = round2(l.quantity * l.unitPrice);
-                const taxAmt       = round2(l.amount - subtotalLine);
-                const taxPct       = subtotalLine > 0 ? round2((taxAmt / subtotalLine) * 100) : 0;
+              {discounted.allocated.map((l, index) => {
+                const taxAmt       = l.taxAmt;
+                const taxPct       = l.taxPct;
                 const insurancePct = l.insurancePayableMode === 'percent'
                   ? Math.min(100, Math.max(0, l.insurancePayableValue ?? 0))
                   : 0;
                 const customerPct = Math.max(0, 100 - insurancePct);
                 return (
-                  <tr key={l.id}>
+                  <tr key={`${l.description}-${index}`}>
                     <td style={{ fontWeight: 500 }}>{l.description}</td>
                     <td><span className={`badge ${l.type === 'part' ? 'badge-draft' : 'badge-progress'}`} style={{ fontSize: '0.625rem' }}>{l.type.toUpperCase()}</span></td>
                     <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{l.quantity}</td>
@@ -1758,7 +1784,7 @@ function EstimateView({
                         {taxAmt > 0 ? `₹${taxAmt.toFixed(2)}` : '—'}
                       </td>
                     )}
-                    <td style={{ textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>₹{l.amount.toLocaleString('en-IN')}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>₹{l.total.toLocaleString('en-IN')}</td>
                   </tr>
                 );
               })}
@@ -1772,7 +1798,7 @@ function EstimateView({
         subtotal={subtotal} totalTax={totalTax} sgst={sgst} cgst={cgst}
         totalAmount={totalAmount} includeGST={includeGST}
         hasInsurance={hasInsurance} insuranceTotal={insuranceTotal} customerTotal={customerTotal}
-        paidAmount={paidAmount} discountAmount={invoices.length > 0 ? discountAmount : (estimate.discountAmount ?? 0)} balanceAmount={balanceAmount}
+        paidAmount={paidAmount} discountAmount={invoices.length > 0 ? discountAmount : (estimate.discountAmount ?? 0)} taxableValue={taxableValue} balanceAmount={balanceAmount}
         showFinancials={invoices.length > 0}
       />
 

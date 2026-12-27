@@ -10,6 +10,7 @@
 
 import { publicEstimateUrl, type EstimateDto, type JobCardDto } from '../api/client';
 import type { OrgInfo } from './InvoicePDF';
+import { computeEstimateTotals, splitGst } from '../utils/gstDiscount';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -77,32 +78,26 @@ export function buildEstimateHtml({ estimate, job, org }: PrintEstimateParams, a
     total: number;
   }
 
-  const lines: DisplayLine[] = estimate.lines.map((l, i) => {
-    const subtotal = round2(l.quantity * l.unitPrice);
-    const taxAmt   = round2(l.amount - subtotal);
-    const taxPct   = subtotal > 0 ? round2((taxAmt / subtotal) * 100) : 0;
-    return {
-      sr: i + 1,
-      description: l.description,
-      type: l.type as 'part' | 'labour',
-      qty: l.quantity,
-      unitPrice: l.unitPrice,
-      subtotal,
-      taxPct,
-      taxAmt,
-      total: l.amount,
-    };
-  });
+  const totals = computeEstimateTotals(estimate.lines, estimate.discountAmount ?? 0);
+  const lines: DisplayLine[] = totals.allocated.map((l, i) => ({
+    sr: i + 1,
+    description: l.description ?? '',
+    type: l.type as 'part' | 'labour',
+    qty: l.quantity,
+    unitPrice: l.unitPrice,
+    subtotal: l.taxableAfter,
+    taxPct: l.taxPct,
+    taxAmt: l.taxAmt,
+    total: l.total,
+  }));
 
   const partsLines  = lines.filter(l => l.type === 'part');
   const labourLines = lines.filter(l => l.type === 'labour');
 
-  const subTotal   = round2(lines.reduce((s, l) => s + l.subtotal, 0));
-  const totalTax   = round2(lines.reduce((s, l) => s + l.taxAmt, 0));
-  const sgst       = round2(totalTax / 2);
-  const cgst       = round2(totalTax / 2);
-  const grandTotal = round2(subTotal + totalTax);
-  const hasGST     = totalTax > 0;
+  const subTotal   = totals.grossTaxable;
+  const totalTax   = totals.taxAmount;
+  const { cgst, sgst } = splitGst(totalTax);
+  const hasGST     = totalTax > 0 || lines.some((l) => l.taxPct > 0);
   const partsTotal = round2(partsLines.reduce((s, l) => s + l.total, 0));
   const labourTotal= round2(labourLines.reduce((s, l) => s + l.total, 0));
 
@@ -122,8 +117,9 @@ export function buildEstimateHtml({ estimate, job, org }: PrintEstimateParams, a
   const sc = statusColors[estimate.status] ?? statusColors.draft;
 
   // Row renderer helper
-  const discount = Math.min(Math.max(0, estimate.discountAmount ?? 0), round2(subTotal + totalTax));
-  const payable = round2(Math.max(0, grandTotal - discount));
+  const discount = totals.discount;
+  const payable = totals.totalAmount;
+  const taxableValue = totals.taxableValue;
   const taxGroups = [...lines.reduce((groups, line) => {
     if (line.taxPct <= 0 || line.taxAmt <= 0) return groups;
     const rate = line.taxPct;
@@ -598,7 +594,7 @@ export function buildEstimateHtml({ estimate, job, org }: PrintEstimateParams, a
       <div class="org-detail">
         ${org.address ? org.address.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>') + '<br>' : ''}
         ${org.phone ? 'Ph: ' + org.phone : ''}
-        ${org.gstin ? ' &nbsp;|&nbsp; GSTIN: ' + org.gstin : ''}
+        ${org.gstin ? '<br>GSTIN: ' + org.gstin : ''}
       </div>
     </div>
     <div class="doc-title-block">
@@ -703,8 +699,8 @@ export function buildEstimateHtml({ estimate, job, org }: PrintEstimateParams, a
           <tr>
             <td>${fmtINR(group.taxable)}</td>
             <td>${rate}%</td>
-            <td>${fmtINR(round2(group.tax / 2))}</td>
-            <td>${fmtINR(round2(group.tax / 2))}</td>
+            <td>${fmtINR(splitGst(group.tax).cgst)}</td>
+            <td>${fmtINR(splitGst(group.tax).sgst)}</td>
             <td><strong>${fmtINR(group.tax)}</strong></td>
           </tr>`).join('')}
         </tbody>
@@ -716,10 +712,11 @@ export function buildEstimateHtml({ estimate, job, org }: PrintEstimateParams, a
     </div>
     <div class="summary-col">
       <div class="sum-row"><span class="sum-label">Sub Total</span><span class="sum-value">${fmtINR(subTotal)}</span></div>
+      ${discount > 0 ? `<div class="sum-row"><span class="sum-label">Discount</span><span class="sum-value" style="color:#d97706">- ${fmtINR(discount)}</span></div>` : ''}
+      ${discount > 0 ? `<div class="sum-row"><span class="sum-label">Taxable Value</span><span class="sum-value">${fmtINR(taxableValue)}</span></div>` : ''}
       ${hasGST ? `
       <div class="sum-row"><span class="sum-label">CGST</span><span class="sum-value">${fmtINR(cgst)}</span></div>
       <div class="sum-row"><span class="sum-label">SGST</span><span class="sum-value">${fmtINR(sgst)}</span></div>` : ''}
-      ${discount > 0 ? `<div class="sum-row"><span class="sum-label">Discount</span><span class="sum-value" style="color:#d97706">- ${fmtINR(discount)}</span></div>` : ''}
       <div class="sum-row grand">
         <span class="sum-label">Total Estimate</span>
         <span class="sum-value">${fmtINR(payable)}</span>

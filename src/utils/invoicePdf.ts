@@ -1,4 +1,5 @@
 import type { Invoice, InvoiceFormat, JobCard, Estimate } from '../types/models';
+import { computePartyInvoice, round2 as gstRound2, splitGst } from './gstDiscount';
 
 export type InvoiceCompanyInfo = {
   name: string;
@@ -82,61 +83,57 @@ export function buildInvoiceHtml(
   interface Row {
     sr: number; description: string; type: string;
     qty: number; unitPrice: number;
-    insPct: number; insShare: number; custShare: number;
     taxPct: number; taxOnShare: number; payable: number;
+    hsnSac: string; taxable: number;
   }
 
   const sourceLines = est?.lines ?? [];
-  const allRows: Row[] = sourceLines.map((l, i) => {
-    const fullSub = round2(l.quantity * l.unitPrice);
-    const fullTax = round2(l.amount - fullSub);
-    const taxPct = fullSub > 0 ? round2((fullTax / fullSub) * 100) : 0;
-    let insPct = 0;
-    if (l.insurancePayableMode === 'percent') {
-      insPct = l.insurancePayableValue ?? 0;
-    } else if (l.insurancePayableMode === 'rupees') {
-      insPct = fullSub > 0 ? round2(((l.insurancePayableValue ?? 0) / fullSub) * 100) : 0;
-    }
-    const insSharePreTax = round2(fullSub * insPct / 100);
-    const custSharePreTax = round2(fullSub - insSharePreTax);
-    const taxOnIns = round2(fullTax * insPct / 100);
-    const taxOnCust = round2(fullTax - taxOnIns);
-    return {
-      sr: i + 1,
-      description: l.description,
-      type: l.type,
-      qty: l.quantity,
-      unitPrice: l.unitPrice,
-      insPct,
-      insShare: insSharePreTax,
-      custShare: custSharePreTax,
-      taxPct,
-      taxOnShare: isIns ? taxOnIns : taxOnCust,
-      payable: isIns ? round2(insSharePreTax + taxOnIns) : round2(custSharePreTax + taxOnCust),
-    };
-  }).filter((r) => r.payable > 0);
+  const hasInsuranceSplit = sourceLines.some((l) => (l.insurancePayableValue ?? 0) > 0);
+  const party = computePartyInvoice(
+    sourceLines,
+    est?.discountAmount ?? inv.discountAmount ?? 0,
+    isIns ? 'insurance' : (hasInsuranceSplit ? 'customer' : 'full'),
+  );
+  const allRows: Row[] = party.lines.map((line, i) => ({
+    sr: i + 1,
+    description: line.description,
+    type: line.type,
+    qty: line.quantity,
+    unitPrice: line.quantity > 0 ? gstRound2(line.grossTaxable / line.quantity) : line.unitPrice,
+    taxPct: line.taxPct,
+    taxOnShare: showGst ? line.taxAmt : 0,
+    payable: showGst ? line.payable : line.amount,
+    hsnSac: line.hsnSac,
+    taxable: line.amount,
+  }));
 
   const parts = allRows.filter((r) => r.type === 'part');
   const labour = allRows.filter((r) => r.type === 'labour');
-  const subTotal = round2(allRows.reduce((s, r) => s + (isIns ? r.insShare : r.custShare), 0));
-  const totalTax = showGst ? round2(allRows.reduce((s, r) => s + r.taxOnShare, 0)) : 0;
-  const sgst = round2(totalTax / 2);
-  const cgst = round2(totalTax / 2);
-  const grandTotal = showGst
-    ? round2(allRows.reduce((s, r) => s + r.payable, 0))
-    : round2(allRows.reduce((s, r) => s + (isIns ? r.insShare : r.custShare), 0));
-  const partsAmt = round2(parts.reduce((s, r) => s + (showGst ? r.payable : (isIns ? r.insShare : r.custShare)), 0));
-  const labourAmt = round2(labour.reduce((s, r) => s + (showGst ? r.payable : (isIns ? r.insShare : r.custShare)), 0));
-  const discount = inv.discountAmount > 0 ? inv.discountAmount : 0;
-  const payableAfterDiscount = round2(Math.max(0, grandTotal - discount));
+  const subTotal = gstRound2(party.lines.reduce((s, r) => s + r.grossTaxable, 0));
+  const discount = party.discountAmount;
+  const taxableValue = party.taxableValue;
+  const totalTax = showGst ? party.taxAmount : 0;
+  const { cgst, sgst } = splitGst(totalTax);
+  const grandTotal = showGst ? party.totalAmount : taxableValue;
+  const partsAmt = showGst ? party.partsAmount : gstRound2(parts.reduce((s, r) => s + r.taxable, 0));
+  const labourAmt = showGst ? party.labourAmount : gstRound2(labour.reduce((s, r) => s + r.taxable, 0));
+  const payableAfterDiscount = grandTotal;
   const paidAmt = isIns ? 0 : (inv.paidAmount ?? 0);
   const balance = round2(payableAfterDiscount - paidAmt);
+  const taxGroups = [...allRows.reduce((groups, row) => {
+    const key = `${row.hsnSac}|${row.taxPct}`;
+    const current = groups.get(key) ?? { hsnSac: row.hsnSac, taxPct: row.taxPct, taxable: 0, tax: 0 };
+    current.taxable = gstRound2(current.taxable + row.taxable);
+    current.tax = gstRound2(current.tax + row.taxOnShare);
+    groups.set(key, current);
+    return groups;
+  }, new Map<string, { hsnSac: string; taxPct: number; taxable: number; tax: number }>()).values()];
 
   const renderRow = (r: Row) => `
     <tr>
       <td align="center">${r.sr}</td>
       <td>${escapeHtml(r.description)}</td>
-      <td align="center">—</td>
+      <td align="center">${r.hsnSac}</td>
       <td align="center">${r.qty}</td>
       <td align="right">${fmtINR(r.unitPrice)}</td>
       <td align="right">${showGst ? fmtINR(r.taxOnShare) : '—'}</td>
@@ -237,8 +234,8 @@ export function buildInvoiceHtml(
       <div class="org-name">${escapeHtml(org.name)}</div>
       <div class="org-detail">
         ${org.address ? escapeHtml(org.address) + '<br>' : ''}
-        ${org.phone ? 'Ph: ' + escapeHtml(org.phone) : ''}
-        ${org.gstin ? ' &nbsp;|&nbsp; GSTIN: ' + escapeHtml(org.gstin) : ''}
+        ${org.phone ? 'Ph: ' + escapeHtml(org.phone) + '<br>' : ''}
+        ${org.gstin ? 'GSTIN: ' + escapeHtml(org.gstin) : ''}
       </div>
     </div>
     <div class="inv-badge">
@@ -327,13 +324,17 @@ export function buildInvoiceHtml(
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td>—</td>
-            <td>${fmtINR(subTotal)}</td>
-            <td>${showGst ? '9%' : '—'}</td><td>${fmtINR(cgst)}</td>
-            <td>${showGst ? '9%' : '—'}</td><td>${fmtINR(sgst)}</td>
-            <td><b>${fmtINR(totalTax)}</b></td>
-          </tr>
+          ${taxGroups.map((group) => {
+            const half = splitGst(group.tax);
+            const halfRate = gstRound2(group.taxPct / 2);
+            return `<tr>
+            <td>${group.hsnSac}</td>
+            <td>${fmtINR(group.taxable)}</td>
+            <td>${showGst ? halfRate + '%' : '—'}</td><td>${fmtINR(half.cgst)}</td>
+            <td>${showGst ? halfRate + '%' : '—'}</td><td>${fmtINR(half.sgst)}</td>
+            <td><b>${fmtINR(group.tax)}</b></td>
+          </tr>`;
+          }).join('')}
         </tbody>
       </table>
       <div class="sub-line">
@@ -344,9 +345,10 @@ export function buildInvoiceHtml(
     </div>
     <div class="sum-block">
       <div class="sum-row"><span class="sum-lbl">Sub Total</span><span class="sum-val">${fmtINR(subTotal)}</span></div>
-      ${showGst ? `<div class="sum-row"><span class="sum-lbl">SGST (9%)</span><span class="sum-val">${fmtINR(sgst)}</span></div>
-      <div class="sum-row"><span class="sum-lbl">CGST (9%)</span><span class="sum-val">${fmtINR(cgst)}</span></div>` : ''}
       ${discount > 0 ? `<div class="sum-row"><span class="sum-lbl">Discount</span><span class="sum-val" style="color:#d97706">- ${fmtINR(discount)}</span></div>` : ''}
+      ${discount > 0 ? `<div class="sum-row"><span class="sum-lbl">Taxable Value</span><span class="sum-val">${fmtINR(taxableValue)}</span></div>` : ''}
+      ${showGst ? `<div class="sum-row"><span class="sum-lbl">SGST</span><span class="sum-val">${fmtINR(sgst)}</span></div>
+      <div class="sum-row"><span class="sum-lbl">CGST</span><span class="sum-val">${fmtINR(cgst)}</span></div>` : ''}
       <div class="sum-row sum-grand"><span class="sum-lbl">Total Payable</span><span class="sum-val">${fmtINR(payableAfterDiscount)}</span></div>
       ${!isIns ? `<div class="sum-row sum-paid"><span class="sum-lbl">Paid</span><span class="sum-val">${fmtINR(paidAmt)}</span></div>
       <div class="sum-row sum-bal"><span class="sum-lbl">Balance</span><span class="sum-val">${fmtINR(balance)}</span></div>` : ''}

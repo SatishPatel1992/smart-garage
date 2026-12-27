@@ -6,6 +6,7 @@ import { rejectIfDelivered } from '../lib/deliveredLock.js';
 import { requireAuth } from '../middleware/auth.js';
 import { asyncHandler } from '../lib/dbError.js';
 import { branchWhere, resolveBranchScope } from '../lib/branches.js';
+import { computePartyInvoice, toEstimateMoneyLines } from '../lib/gstDiscount.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -44,6 +45,48 @@ function toNum(v: unknown): number {
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
+}
+
+async function refreshUnpaidInvoiceTotals(jobCardId: string): Promise<void> {
+  const estimate = await prisma.estimate.findFirst({
+    where: { jobCardId, status: 'approved' },
+    include: { lines: { orderBy: { sortOrder: 'asc' } } },
+  });
+  if (!estimate) return;
+
+  const invoices = await prisma.invoice.findMany({ where: { jobCardId } });
+  const unpaid = invoices.filter((inv) => toNum(inv.paidAmount) <= 0);
+  if (unpaid.length === 0) return;
+
+  const moneyLines = toEstimateMoneyLines(estimate.lines, toNum);
+  const discountAmount = toNum(estimate.discountAmount);
+  const hasInsuranceSplit = estimate.lines.some((line) => {
+    if (!line.insurancePayableMode) return false;
+    const value = toNum(line.insurancePayableValue);
+    return !isNaN(value) && value > 0;
+  });
+
+  for (const invoice of unpaid) {
+    const party = hasInsuranceSplit
+      ? (invoice.billToType === 'insurance' ? 'insurance' : 'customer')
+      : 'full';
+    const computed = computePartyInvoice(moneyLines, discountAmount, party);
+    const same =
+      round2(toNum(invoice.totalAmount)) === computed.totalAmount &&
+      round2(toNum(invoice.taxAmount)) === computed.taxAmount &&
+      round2(toNum(invoice.discountAmount)) === computed.discountAmount;
+    if (same) continue;
+    await prisma.invoice.update({
+      where: { id: invoice.id },
+      data: {
+        partsAmount: computed.partsAmount,
+        labourAmount: computed.labourAmount,
+        taxAmount: computed.taxAmount,
+        discountAmount: computed.discountAmount,
+        totalAmount: computed.totalAmount,
+      },
+    });
+  }
 }
 
 function mapInvoiceToDto(inv: {
@@ -101,12 +144,6 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
     jobCardId,
     estimateId,
     format,
-    partsAmount,
-    labourAmount,
-    taxAmount,
-    discountAmount,
-    totalAmount,
-    lines,
   } = parsed.data;
 
   const job = await prisma.jobCard.findFirst({
@@ -175,83 +212,12 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
     });
 
   if (hasInsuranceSplit && jobWithInsurance && estimateWithLines) {
-    let insuranceParts = 0,
-      insuranceLabour = 0,
-      customerParts = 0,
-      customerLabour = 0;
-    const insuranceInvoiceLines: Array<{
-      sortOrder: number;
-      description: string;
-      type: 'part' | 'labour';
-      quantity: number;
-      unitPrice: number;
-      amount: number;
-    }> = [];
-    const customerInvoiceLines: Array<{
-      sortOrder: number;
-      description: string;
-      type: 'part' | 'labour';
-      quantity: number;
-      unitPrice: number;
-      amount: number;
-    }> = [];
-    for (const line of estimateWithLines.lines) {
-      const amount = toNum(line.amount);
-      const quantity = toNum(line.quantity);
-      const unitPrice = toNum(line.unitPrice);
-      const lineSubtotal = round2(quantity * unitPrice);
-      let splitRatio = 0;
-      if (line.insurancePayableMode === 'percent' && line.insurancePayableValue != null) {
-        splitRatio = Math.min(1, Math.max(0, toNum(line.insurancePayableValue) / 100));
-      } else if (line.insurancePayableMode === 'rupees' && line.insurancePayableValue != null) {
-        const insuranceRupees = Math.min(lineSubtotal, Math.max(0, toNum(line.insurancePayableValue)));
-        splitRatio = lineSubtotal > 0 ? insuranceRupees / lineSubtotal : 0;
-      }
-      // IMPORTANT:
-      // invoice "lines.amount" should be the pre-tax share (subtotal share).
-      // Tax for each party is computed separately below using the total pre-tax ratio.
-      const insuranceShare = round2(lineSubtotal * splitRatio);
-      const customerShare = round2(lineSubtotal - insuranceShare);
-      const insuranceUnitPrice = round2(unitPrice * splitRatio);
-      const customerUnitPrice = round2(unitPrice - insuranceUnitPrice);
-      if (line.type === 'part') {
-        insuranceParts += insuranceShare;
-        customerParts += customerShare;
-      } else {
-        insuranceLabour += insuranceShare;
-        customerLabour += customerShare;
-      }
-      if (insuranceShare > 0) {
-        insuranceInvoiceLines.push({
-          sortOrder: insuranceInvoiceLines.length,
-          description: line.description,
-          type: line.type as 'part' | 'labour',
-          quantity,
-          unitPrice: insuranceUnitPrice,
-          amount: insuranceShare,
-        });
-      }
-      if (customerShare > 0) {
-        customerInvoiceLines.push({
-          sortOrder: customerInvoiceLines.length,
-          description: line.description,
-          type: line.type as 'part' | 'labour',
-          quantity,
-          unitPrice: customerUnitPrice,
-          amount: customerShare,
-        });
-      }
-    }
-    const totalInsurance = insuranceParts + insuranceLabour;
-    const totalCustomer = customerParts + customerLabour;
-    const subtotal = totalInsurance + totalCustomer;
-    const ratio = subtotal > 0 ? totalInsurance / subtotal : 0.5;
-    const insuranceTax = taxAmount * ratio;
-    const customerTax = taxAmount * (1 - ratio);
-    const insuranceDiscount = (discountAmount ?? 0) * ratio;
-    const customerDiscount = (discountAmount ?? 0) * (1 - ratio);
-    const insuranceTotal = totalInsurance + insuranceTax - insuranceDiscount;
-    const customerTotal = totalCustomer + customerTax - customerDiscount;
+    const moneyLines = toEstimateMoneyLines(estimateWithLines.lines, toNum);
+    const discountAmount = toNum(estimateWithLines.discountAmount);
+    const customerInvoice = computePartyInvoice(moneyLines, discountAmount, 'customer');
+    const insuranceInvoice = computePartyInvoice(moneyLines, discountAmount, 'insurance');
+    const customerInvoiceLines = customerInvoice.lines.map((line, index) => ({ ...line, sortOrder: index }));
+    const insuranceInvoiceLines = insuranceInvoice.lines.map((line, index) => ({ ...line, sortOrder: index }));
 
     const invNum1 = await getNextDocumentNumber('invoice_number', 'INV');
     const invNum2 = await getNextDocumentNumber('invoice_number', 'INV');
@@ -264,11 +230,11 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
           billToType: 'customer',
           invoiceNumber: invNum1,
           format,
-          partsAmount: customerParts,
-          labourAmount: customerLabour,
-          taxAmount: customerTax,
-          discountAmount: customerDiscount,
-          totalAmount: customerTotal,
+          partsAmount: customerInvoice.partsAmount,
+          labourAmount: customerInvoice.labourAmount,
+          taxAmount: customerInvoice.taxAmount,
+          discountAmount: customerInvoice.discountAmount,
+          totalAmount: customerInvoice.totalAmount,
           paidAmount: 0,
           lines: {
             create: customerInvoiceLines.length > 0
@@ -278,9 +244,8 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
                 description: 'Customer payable',
                 type: 'labour',
                 quantity: 1,
-                // Pre-tax fallback line (tax is in invoice.taxAmount)
-                unitPrice: totalCustomer,
-                amount: totalCustomer,
+                unitPrice: customerInvoice.taxableValue,
+                amount: customerInvoice.taxableValue,
               }],
           },
         },
@@ -293,11 +258,11 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
           billToType: 'insurance',
           invoiceNumber: invNum2,
           format,
-          partsAmount: insuranceParts,
-          labourAmount: insuranceLabour,
-          taxAmount: insuranceTax,
-          discountAmount: insuranceDiscount,
-          totalAmount: insuranceTotal,
+          partsAmount: insuranceInvoice.partsAmount,
+          labourAmount: insuranceInvoice.labourAmount,
+          taxAmount: insuranceInvoice.taxAmount,
+          discountAmount: insuranceInvoice.discountAmount,
+          totalAmount: insuranceInvoice.totalAmount,
           paidAmount: 0,
           lines: {
             create: insuranceInvoiceLines.length > 0
@@ -307,9 +272,8 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
                 description: 'Insurance claim',
                 type: 'labour',
                 quantity: 1,
-                // Pre-tax fallback line (tax is in invoice.taxAmount)
-                unitPrice: totalInsurance,
-                amount: totalInsurance,
+                unitPrice: insuranceInvoice.taxableValue,
+                amount: insuranceInvoice.taxableValue,
               }],
           },
         },
@@ -325,6 +289,11 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
   }
 
   const invoiceNumber = await getNextDocumentNumber('invoice_number', 'INV');
+  const fullInvoice = computePartyInvoice(
+    toEstimateMoneyLines(estimateWithLines?.lines ?? [], toNum),
+    toNum(estimateWithLines?.discountAmount ?? 0),
+    'full',
+  );
 
   const invoice = await prisma.$transaction(async (tx) => {
     const inv = await tx.invoice.create({
@@ -334,14 +303,14 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
         billToType: 'customer',
         invoiceNumber,
         format,
-        partsAmount,
-        labourAmount,
-        taxAmount,
-        discountAmount: discountAmount ?? 0,
-        totalAmount,
+        partsAmount: fullInvoice.partsAmount,
+        labourAmount: fullInvoice.labourAmount,
+        taxAmount: fullInvoice.taxAmount,
+        discountAmount: fullInvoice.discountAmount,
+        totalAmount: fullInvoice.totalAmount,
         paidAmount: 0,
         lines: {
-          create: lines.map((l, i) => ({
+          create: fullInvoice.lines.map((l, i) => ({
             sortOrder: i,
             description: l.description,
             type: l.type,
@@ -367,6 +336,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
   const jobCardId = req.query.jobCardId as string | undefined;
 
   if (jobCardId) {
+    await refreshUnpaidInvoiceTotals(jobCardId);
     const invoices = await prisma.invoice.findMany({
       where: {
         jobCardId,
@@ -398,8 +368,28 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     },
     orderBy: { createdAt: 'desc' },
   });
+  const unpaidJobIds = [...new Set(invoices.filter((inv) => toNum(inv.paidAmount) <= 0).map((inv) => inv.jobCardId))];
+  for (const unpaidJobId of unpaidJobIds) {
+    await refreshUnpaidInvoiceTotals(unpaidJobId);
+  }
+  const refreshed = unpaidJobIds.length > 0
+    ? await prisma.invoice.findMany({
+      where: {
+        jobCard: {
+          deletedAt: null,
+          ...(user.organizationId ? { organizationId: user.organizationId } : {}),
+          ...branchWhere(await resolveBranchScope(req)),
+        },
+      },
+      include: {
+        lines: { orderBy: { sortOrder: 'asc' } },
+        jobCard: { select: { jobNumber: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    })
+    : invoices;
   res.json({
-    invoices: invoices.map((inv) => ({
+    invoices: refreshed.map((inv) => ({
       ...mapInvoiceToDto(inv),
       jobNumber: inv.jobCard?.jobNumber ?? undefined,
     })),
@@ -435,13 +425,23 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  const totalAmount = Number(invoice.totalAmount);
+  await refreshUnpaidInvoiceTotals(invoice.jobCardId);
+  const current = await prisma.invoice.findFirst({
+    where: { id },
+    include: { lines: { orderBy: { sortOrder: 'asc' } } },
+  });
+  if (!current) {
+    res.status(404).json({ error: 'Not found', message: 'Invoice not found.' });
+    return;
+  }
+
+  const totalAmount = Number(current.totalAmount);
   if (paidAmount > totalAmount) {
     res.status(400).json({ error: 'Bad request', message: 'Paid amount cannot exceed total amount.' });
     return;
   }
 
-  const previousPaid = Number(invoice.paidAmount);
+  const previousPaid = Number(current.paidAmount);
   const increment = amount != null ? amount : round2(paidAmount - previousPaid);
   const updated = await prisma.$transaction(async (tx) => {
     const row = await tx.invoice.update({

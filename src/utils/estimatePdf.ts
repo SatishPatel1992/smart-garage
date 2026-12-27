@@ -1,5 +1,6 @@
 import type { Estimate, JobCard } from '../types/models';
 import type { InvoiceCompanyInfo } from './invoicePdf';
+import { computeEstimateTotals, splitGst } from './gstDiscount';
 
 function publicEstimateUrl(estimateId: string): string {
   const base = (process.env.EXPO_PUBLIC_WEB_URL || 'https://autocare.sptechsolution.com').trim().replace(/\/$/, '');
@@ -49,30 +50,24 @@ export function buildEstimateHtml(
   job: JobCard,
   org: InvoiceCompanyInfo,
 ): string {
-  const lines = estimate.lines.map((l, i) => {
-    const subtotal = round2(l.quantity * l.unitPrice);
-    const taxAmt = round2(l.amount - subtotal);
-    const taxPct = subtotal > 0 ? round2((taxAmt / subtotal) * 100) : 0;
-    return {
-      sr: i + 1,
-      description: l.description,
-      type: l.type,
-      qty: l.quantity,
-      unitPrice: l.unitPrice,
-      subtotal,
-      taxPct,
-      taxAmt,
-      total: l.amount,
-    };
-  });
+  const totals = computeEstimateTotals(estimate.lines, estimate.discountAmount ?? 0);
+  const lines = totals.allocated.map((l, i) => ({
+    sr: i + 1,
+    description: l.description ?? '',
+    type: l.type,
+    qty: l.quantity,
+    unitPrice: l.unitPrice,
+    subtotal: l.taxableAfter,
+    taxPct: l.taxPct,
+    taxAmt: l.taxAmt,
+    total: l.total,
+  }));
   const partsLines = lines.filter((l) => l.type === 'part');
   const labourLines = lines.filter((l) => l.type === 'labour');
-  const subTotal = round2(lines.reduce((s, l) => s + l.subtotal, 0));
-  const totalTax = round2(lines.reduce((s, l) => s + l.taxAmt, 0));
-  const sgst = round2(totalTax / 2);
-  const cgst = round2(totalTax / 2);
-  const grandTotal = round2(subTotal + totalTax);
-  const hasGST = totalTax > 0;
+  const subTotal = totals.grossTaxable;
+  const totalTax = totals.taxAmount;
+  const { cgst, sgst } = splitGst(totalTax);
+  const hasGST = totalTax > 0 || lines.some((l) => l.taxPct > 0);
   const partsTotal = round2(partsLines.reduce((s, l) => s + l.total, 0));
   const labourTotal = round2(labourLines.reduce((s, l) => s + l.total, 0));
   const isExpired = estimate.validUntil ? new Date(estimate.validUntil) < new Date() : false;
@@ -85,8 +80,9 @@ export function buildEstimateHtml(
   const sc = statusColors[estimate.status] ?? statusColors.draft;
   const orgName = org.name?.trim() || 'AutoCare';
   const cols = hasGST ? 7 : 5;
-  const discount = Math.min(Math.max(0, estimate.discountAmount ?? 0), round2(subTotal + totalTax));
-  const payable = round2(Math.max(0, grandTotal - discount));
+  const discount = totals.discount;
+  const payable = totals.totalAmount;
+  const taxableValue = totals.taxableValue;
   const taxGroups = [...lines.reduce((groups, line) => {
     if (line.taxPct <= 0 || line.taxAmt <= 0) return groups;
     const current = groups.get(line.taxPct) ?? { taxable: 0, tax: 0 };
@@ -221,7 +217,7 @@ export function buildEstimateHtml(
       <div class="org-detail">
         ${org.address ? escapeHtml(org.address).replace(/\n/g, '<br>') + '<br>' : ''}
         ${org.phone ? 'Ph: ' + escapeHtml(org.phone) : ''}
-        ${org.gstin ? ' &nbsp;|&nbsp; GSTIN: ' + escapeHtml(org.gstin) : ''}
+        ${org.gstin ? '<br>GSTIN: ' + escapeHtml(org.gstin) : ''}
       </div>
     </div>
     <div class="doc-title-block">
@@ -288,7 +284,7 @@ export function buildEstimateHtml(
       <table class="gst-table">
         <thead><tr><th>Taxable Amt</th><th>GST %</th><th>CGST Amt</th><th>SGST Amt</th><th>Total Tax</th></tr></thead>
         <tbody>${taxGroups.map(([rate, group]) => `<tr>
-          <td>${fmtINR(group.taxable)}</td><td>${rate}%</td><td>${fmtINR(round2(group.tax / 2))}</td><td>${fmtINR(round2(group.tax / 2))}</td><td><strong>${fmtINR(group.tax)}</strong></td>
+          <td>${fmtINR(group.taxable)}</td><td>${rate}%</td><td>${fmtINR(splitGst(group.tax).cgst)}</td><td>${fmtINR(splitGst(group.tax).sgst)}</td><td><strong>${fmtINR(group.tax)}</strong></td>
         </tr>`).join('')}</tbody>
       </table>` : '<div class="gst-title">No GST applied on this estimate</div>'}
       <div class="subtotals">
@@ -298,9 +294,10 @@ export function buildEstimateHtml(
     </div>
     <div class="summary-col">
       <div class="sum-row"><span class="sum-label">Sub Total</span><span class="sum-value">${fmtINR(subTotal)}</span></div>
+      ${discount > 0 ? `<div class="sum-row"><span class="sum-label">Discount</span><span class="sum-value">- ${fmtINR(discount)}</span></div>` : ''}
+      ${discount > 0 ? `<div class="sum-row"><span class="sum-label">Taxable Value</span><span class="sum-value">${fmtINR(taxableValue)}</span></div>` : ''}
       ${hasGST ? `<div class="sum-row"><span class="sum-label">CGST</span><span class="sum-value">${fmtINR(cgst)}</span></div>
       <div class="sum-row"><span class="sum-label">SGST</span><span class="sum-value">${fmtINR(sgst)}</span></div>` : ''}
-      ${discount > 0 ? `<div class="sum-row"><span class="sum-label">Discount</span><span class="sum-value">- ${fmtINR(discount)}</span></div>` : ''}
       <div class="sum-row grand"><span class="sum-label">Total Estimate</span><span class="sum-value">${fmtINR(payable)}</span></div>
     </div>
   </div>
