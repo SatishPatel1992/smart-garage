@@ -61,6 +61,7 @@ export function buildEstimateHtml(
     taxPct: l.taxPct,
     taxAmt: l.taxAmt,
     total: l.total,
+    discount: l.discount,
   }));
   const partsLines = lines.filter((l) => l.type === 'part');
   const labourLines = lines.filter((l) => l.type === 'labour');
@@ -79,8 +80,9 @@ export function buildEstimateHtml(
   };
   const sc = statusColors[estimate.status] ?? statusColors.draft;
   const orgName = org.name?.trim() || 'AutoCare';
-  const cols = hasGST ? 7 : 5;
   const discount = totals.discount;
+  const showLineDiscount = discount > 0;
+  const cols = (hasGST ? 7 : 5) + (showLineDiscount ? 1 : 0);
   const payable = totals.totalAmount;
   const taxableValue = totals.taxableValue;
   const taxGroups = [...lines.reduce((groups, line) => {
@@ -107,6 +109,7 @@ export function buildEstimateHtml(
       <td class="desc">${escapeHtml(l.description)}</td>
       <td class="num">${l.qty}</td>
       <td class="num">${fmtINR(l.unitPrice)}</td>
+      ${showLineDiscount ? `<td class="num">${fmtINR(l.discount)}</td>` : ''}
       ${hasGST ? `<td class="num tax-col">${l.taxPct > 0 ? l.taxPct + '%' : '—'}</td>` : ''}
       ${hasGST ? `<td class="num tax-col">${l.taxAmt > 0 ? fmtINR(l.taxAmt) : '—'}</td>` : ''}
       <td class="num total-col">${fmtINR(l.total)}</td>
@@ -266,6 +269,7 @@ export function buildEstimateHtml(
           <th>Description</th>
           <th class="num" style="width:34px">Qty</th>
           <th class="num" style="width:80px">Unit (₹)</th>
+          ${showLineDiscount ? '<th class="num" style="width:72px">Discount</th>' : ''}
           ${hasGST ? '<th class="num" style="width:46px">GST %</th>' : ''}
           ${hasGST ? '<th class="num" style="width:72px">Tax (₹)</th>' : ''}
           <th class="num" style="width:90px">Amount</th>

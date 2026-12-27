@@ -76,6 +76,7 @@ export function buildEstimateHtml({ estimate, job, org }: PrintEstimateParams, a
     taxPct: number;
     taxAmt: number;
     total: number;
+    discount: number;
   }
 
   const totals = computeEstimateTotals(estimate.lines, estimate.discountAmount ?? 0);
@@ -89,6 +90,7 @@ export function buildEstimateHtml({ estimate, job, org }: PrintEstimateParams, a
     taxPct: l.taxPct,
     taxAmt: l.taxAmt,
     total: l.total,
+    discount: l.discount,
   }));
 
   const partsLines  = lines.filter(l => l.type === 'part');
@@ -144,7 +146,8 @@ export function buildEstimateHtml({ estimate, job, org }: PrintEstimateParams, a
   const termsHtml = (terms.length > 0 ? terms : defaultTerms)
     .map((line) => `<li>${line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`)
     .join('');
-  const colSpan = hasGST ? 7 : 5;
+  const showLineDiscount = discount > 0;
+  const colSpan = (hasGST ? 7 : 5) + (showLineDiscount ? 1 : 0);
 
   const renderLine = (l: DisplayLine) => `
     <tr>
@@ -152,6 +155,7 @@ export function buildEstimateHtml({ estimate, job, org }: PrintEstimateParams, a
       <td class="desc">${l.description}</td>
       <td class="num">${l.qty}</td>
       <td class="num">${fmtINR(l.unitPrice)}</td>
+      ${showLineDiscount ? `<td class="num">${fmtINR(l.discount)}</td>` : ''}
       ${hasGST ? `<td class="num tax-col">${l.taxPct > 0 ? l.taxPct + '%' : '—'}</td>` : ''}
       ${hasGST ? `<td class="num tax-col">${l.taxAmt > 0 ? fmtINR(l.taxAmt) : '—'}</td>` : ''}
       <td class="num total-col">${fmtINR(l.total)}</td>
@@ -663,6 +667,7 @@ export function buildEstimateHtml({ estimate, job, org }: PrintEstimateParams, a
           <th>Description</th>
           <th class="num" style="width:34px">Qty</th>
           <th class="num" style="width:80px">Unit (₹)</th>
+          ${showLineDiscount ? '<th class="num" style="width:72px">Discount</th>' : ''}
           ${hasGST ? '<th class="num" style="width:46px">GST %</th>' : ''}
           ${hasGST ? '<th class="num" style="width:72px">Tax (₹)</th>' : ''}
           <th class="num" style="width:90px">Amount</th>

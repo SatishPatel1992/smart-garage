@@ -84,7 +84,7 @@ export function buildInvoiceHtml(
     sr: number; description: string; type: string;
     qty: number; unitPrice: number;
     taxPct: number; taxOnShare: number; payable: number;
-    hsnSac: string; taxable: number;
+    hsnSac: string; taxable: number; discount: number;
   }
 
   const sourceLines = est?.lines ?? [];
@@ -105,6 +105,7 @@ export function buildInvoiceHtml(
     payable: showGst ? line.payable : line.amount,
     hsnSac: line.hsnSac,
     taxable: line.amount,
+    discount: line.discount,
   }));
 
   const parts = allRows.filter((r) => r.type === 'part');
@@ -118,6 +119,8 @@ export function buildInvoiceHtml(
   const partsAmt = showGst ? party.partsAmount : gstRound2(parts.reduce((s, r) => s + r.taxable, 0));
   const labourAmt = showGst ? party.labourAmount : gstRound2(labour.reduce((s, r) => s + r.taxable, 0));
   const payableAfterDiscount = grandTotal;
+  const showLineDiscount = discount > 0;
+  const itemCols = showLineDiscount ? 9 : 8;
   const paidAmt = isIns ? 0 : (inv.paidAmount ?? 0);
   const balance = round2(payableAfterDiscount - paidAmt);
   const taxGroups = [...allRows.reduce((groups, row) => {
@@ -136,6 +139,7 @@ export function buildInvoiceHtml(
       <td align="center">${r.hsnSac}</td>
       <td align="center">${r.qty}</td>
       <td align="right">${fmtINR(r.unitPrice)}</td>
+      ${showLineDiscount ? `<td align="right">${fmtINR(r.discount)}</td>` : ''}
       <td align="right">${showGst ? fmtINR(r.taxOnShare) : '—'}</td>
       <td align="center">${showGst ? `(${r.taxPct}%)` : '—'}</td>
       <td align="right"><b>${fmtINR(showGst ? r.payable : (isIns ? r.insShare : r.custShare))}</b></td>
@@ -298,14 +302,15 @@ export function buildInvoiceHtml(
         <th style="width:64px" align="center">HSN/SAC</th>
         <th style="width:30px" align="center">Qty</th>
         <th style="width:80px" align="right">Unit Price (₹)</th>
+        ${showLineDiscount ? '<th style="width:68px" align="right">Discount</th>' : ''}
         <th style="width:68px" align="right">Tax (₹)</th>
         <th style="width:38px" align="center">%</th>
         <th style="width:80px" align="right">Amount</th>
       </tr>
     </thead>
     <tbody>
-      ${parts.length > 0 ? `<tr class="section-row"><td colspan="8">PART</td></tr>${parts.map(renderRow).join('')}` : ''}
-      ${labour.length > 0 ? `<tr class="section-row"><td colspan="8">LABOR</td></tr>${labour.map(renderRow).join('')}` : ''}
+      ${parts.length > 0 ? `<tr class="section-row"><td colspan="${itemCols}">PART</td></tr>${parts.map(renderRow).join('')}` : ''}
+      ${labour.length > 0 ? `<tr class="section-row"><td colspan="${itemCols}">LABOR</td></tr>${labour.map(renderRow).join('')}` : ''}
     </tbody>
   </table>
   <div class="totals-wrap">

@@ -79,6 +79,7 @@ export function buildInvoiceHtml(
     payable: number;
     hsnSac: string;
     taxable: number;
+    discount: number;
   }
 
   const allRows: Row[] = party.lines.map((line, i) => ({
@@ -92,6 +93,7 @@ export function buildInvoiceHtml(
     payable: line.payable,
     hsnSac: line.hsnSac,
     taxable: line.amount,
+    discount: line.discount,
   }));
 
   const parts  = allRows.filter(r => r.type === 'part');
@@ -109,6 +111,8 @@ export function buildInvoiceHtml(
   const paidAmt  = isIns ? 0 : (inv.paidAmount ?? 0);
   const balance  = round2(grandTotal - paidAmt);
   const invLabel = isIns ? `${inv.invoiceNumber}-INS` : inv.invoiceNumber;
+  const showLineDiscount = discount > 0;
+  const itemCols = showLineDiscount ? 9 : 8;
 
   const taxGroups = [...allRows.reduce((groups, row) => {
     const key = `${row.hsnSac}|${row.taxPct}`;
@@ -126,6 +130,7 @@ export function buildInvoiceHtml(
       <td align="center">${r.hsnSac}</td>
       <td align="center">${r.qty}</td>
       <td align="right">${fmtINR(r.unitPrice)}</td>
+      ${showLineDiscount ? `<td align="right">${fmtINR(r.discount)}</td>` : ''}
       <td align="right">${fmtINR(r.taxOnShare)}</td>
       <td align="center">(${r.taxPct}%)</td>
       <td align="right"><b>${fmtINR(r.payable)}</b></td>
@@ -322,6 +327,7 @@ export function buildInvoiceHtml(
         <th style="width:64px" align="center">HSN/SAC</th>
         <th style="width:30px" align="center">Qty</th>
         <th style="width:80px" align="right">Unit Price (₹)</th>
+        ${showLineDiscount ? '<th style="width:68px" align="right">Discount</th>' : ''}
         <th style="width:68px" align="right">Tax (₹)</th>
         <th style="width:38px" align="center">%</th>
         <th style="width:80px" align="right">Amount</th>
@@ -329,10 +335,10 @@ export function buildInvoiceHtml(
     </thead>
     <tbody>
       ${parts.length > 0 ? `
-      <tr class="section-row"><td colspan="8">PART</td></tr>
+      <tr class="section-row"><td colspan="${itemCols}">PART</td></tr>
       ${parts.map(renderRow).join('')}` : ''}
       ${labour.length > 0 ? `
-      <tr class="section-row"><td colspan="8">LABOR</td></tr>
+      <tr class="section-row"><td colspan="${itemCols}">LABOR</td></tr>
       ${labour.map(renderRow).join('')}` : ''}
     </tbody>
   </table>

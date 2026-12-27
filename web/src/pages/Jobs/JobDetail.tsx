@@ -980,6 +980,7 @@ export default function JobDetail() {
                         lines={estimateLines}
                         includeGST={includeGST}
                         hasInsurance={hasInsurance}
+                        lineFigures={new Map(allocatedLines.map((line) => [line.id, { discount: line.discount, taxAmt: line.taxAmt, total: line.total }]))}
                         selectedLineIds={selectedLineIds}
                         onToggleSelect={toggleLineSelection}
                         onSelectAll={selectAllLines}
@@ -1319,7 +1320,7 @@ export default function JobDetail() {
 
 function LineTable({
   lines, includeGST, hasInsurance, selectedLineIds,
-  onToggleSelect, onSelectAll, onUpdate, onRemove,
+  onToggleSelect, onSelectAll, onUpdate, onRemove, lineFigures,
 }: {
   lines: EstimateLineEdit[];
   includeGST: boolean;
@@ -1329,17 +1330,20 @@ function LineTable({
   onSelectAll: (checked: boolean) => void;
   onUpdate: (id: string, updates: Partial<EstimateLineEdit>) => void;
   onRemove: (id: string) => void;
+  lineFigures?: Map<string, { discount: number; taxAmt: number; total: number }>;
 }) {
   const allSelected = lines.length > 0 && selectedLineIds.size === lines.length;
 
-  // Grid template: cb | # | item | qty | unit | [ins%] | [cust%] | [cust₹] | gst% | tax | total | del
+  const showLineDiscount = [...(lineFigures?.values() ?? [])].some((figure) => figure.discount > 0);
+  // Grid template: cb | # | item | qty | unit | [discount] | [ins%] | [cust%] | [cust₹] | gst% | tax | total | del
   const cols = [
     '28px', '28px',                            // cb, #
     'minmax(160px,1fr)',                        // item
     '64px',                                    // qty
     '100px',                                   // unit price
+    ...(showLineDiscount ? ['84px'] : []),
     ...(hasInsurance ? ['76px', '76px', '90px'] : []), // ins%, cust%, cust₹
-    ...(includeGST ? ['72px', '80px'] : []),   // gst%, tax₹   ← tax on cust share
+    ...(includeGST ? ['72px', '80px'] : []),   // gst%, tax₹
     '100px',                                   // total
     '32px',                                    // del
   ].join(' ');
@@ -1355,6 +1359,7 @@ function LineTable({
         <HeaderCell>Items</HeaderCell>
         <HeaderCell center>Qty</HeaderCell>
         <HeaderCell right>Unit Price (₹)</HeaderCell>
+        {showLineDiscount && <HeaderCell right>Discount</HeaderCell>}
         {hasInsurance && <HeaderCell center style={{ color: '#0369a1', background: '#f0f9ff' }}>Ins %</HeaderCell>}
         {hasInsurance && <HeaderCell center style={{ color: '#0369a1', background: '#f0f9ff' }}>Cust %</HeaderCell>}
         {hasInsurance && <HeaderCell right style={{ color: '#0369a1', background: '#f0f9ff' }}>Customer ₹</HeaderCell>}
@@ -1372,6 +1377,9 @@ function LineTable({
             ? Math.min(100, Math.max(0, line.insurancePayableValue))
             : 0;
         const customerPct = Math.max(0, 100 - insurancePct);
+        const figure = lineFigures?.get(line.id);
+        const lineTax = figure?.taxAmt ?? line.taxAmount;
+        const lineTotal = figure?.total ?? line.lineTotal;
         return (
           <div
             key={line.id}
@@ -1433,6 +1441,14 @@ function LineTable({
                 onChange={e => { const n = e.target.value === '' ? 0 : parseFloat(e.target.value); if (!isNaN(n) && n >= 0) onUpdate(line.id, { unitPrice: n }); }}
                 style={{ ...compactInputStyle, textAlign: 'right' }} />
             </Cell>
+
+            {showLineDiscount && (
+              <Cell right>
+                <span style={{ fontSize: '0.8125rem', color: '#d97706', fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
+                  {(figure?.discount ?? 0) > 0 ? `₹${(figure?.discount ?? 0).toFixed(2)}` : '—'}
+                </span>
+              </Cell>
+            )}
 
             {/* Insurance % — BEFORE tax; leave blank when not set */}
             {hasInsurance && (
@@ -1522,7 +1538,7 @@ function LineTable({
             {includeGST && (
               <Cell right>
                 <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
-                  {line.taxAmount > 0 ? `₹${line.taxAmount.toFixed(2)}` : '—'}
+                  {lineTax > 0 ? `₹${lineTax.toFixed(2)}` : '—'}
                 </span>
               </Cell>
             )}
@@ -1530,7 +1546,7 @@ function LineTable({
             {/* Line total */}
             <Cell right>
               <span style={{ fontWeight: 700, fontSize: '0.9375rem', color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
-                ₹{line.lineTotal.toLocaleString('en-IN')}
+                ₹{lineTotal.toLocaleString('en-IN')}
               </span>
             </Cell>
 
@@ -1743,6 +1759,7 @@ function EstimateView({
                 <th>Type</th>
                 <th style={{ textAlign: 'right' }}>Qty</th>
                 <th style={{ textAlign: 'right' }}>Unit (₹)</th>
+                {discounted.discount > 0 && <th style={{ textAlign: 'right' }}>Discount</th>}
                 {hasInsurance && <th style={{ textAlign: 'right' }}>Ins %</th>}
                 {hasInsurance && <th style={{ textAlign: 'right' }}>Cust %</th>}
                 {includeGST && <th style={{ textAlign: 'right' }}>Tax %</th>}
@@ -1764,6 +1781,11 @@ function EstimateView({
                     <td><span className={`badge ${l.type === 'part' ? 'badge-draft' : 'badge-progress'}`} style={{ fontSize: '0.625rem' }}>{l.type.toUpperCase()}</span></td>
                     <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{l.quantity}</td>
                     <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>₹{l.unitPrice.toLocaleString('en-IN')}</td>
+                    {discounted.discount > 0 && (
+                      <td style={{ textAlign: 'right', color: '#d97706', fontVariantNumeric: 'tabular-nums' }}>
+                        {l.discount > 0 ? `₹${l.discount.toFixed(2)}` : '—'}
+                      </td>
+                    )}
                     {hasInsurance && (
                       <td style={{ textAlign: 'right', color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
                         {insurancePct > 0 ? `${insurancePct}%` : '—'}

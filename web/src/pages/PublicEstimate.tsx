@@ -86,6 +86,7 @@ export default function PublicEstimate() {
                     <th style={{ textAlign: 'left', padding: 10, borderBottom: '1px solid #e5e7eb' }}>Item</th>
                     <th style={{ textAlign: 'right', padding: 10, borderBottom: '1px solid #e5e7eb' }}>Qty</th>
                     <th style={{ textAlign: 'right', padding: 10, borderBottom: '1px solid #e5e7eb' }}>Unit (₹)</th>
+                    {discount > 0 ? <th style={{ textAlign: 'right', padding: 10, borderBottom: '1px solid #e5e7eb' }}>Discount</th> : null}
                     <th style={{ textAlign: 'right', padding: 10, borderBottom: '1px solid #e5e7eb' }}>Tax (₹)</th>
                     <th style={{ textAlign: 'right', padding: 10, borderBottom: '1px solid #e5e7eb' }}>Amount (₹)</th>
                   </tr>
@@ -96,6 +97,9 @@ export default function PublicEstimate() {
                       <td style={{ padding: 10, borderBottom: '1px solid #f1f5f9' }}>{l.description}</td>
                       <td style={{ padding: 10, borderBottom: '1px solid #f1f5f9', textAlign: 'right' }}>{l.quantity}</td>
                       <td style={{ padding: 10, borderBottom: '1px solid #f1f5f9', textAlign: 'right' }}>{l.unitPrice.toLocaleString('en-IN')}</td>
+                      {discount > 0 ? (
+                        <td style={{ padding: 10, borderBottom: '1px solid #f1f5f9', textAlign: 'right' }}>{l.discount.toLocaleString('en-IN')}</td>
+                      ) : null}
                       <td style={{ padding: 10, borderBottom: '1px solid #f1f5f9', textAlign: 'right' }}>
                         {l.taxAmt.toLocaleString('en-IN')}
                       </td>
