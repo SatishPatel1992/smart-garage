@@ -162,9 +162,9 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
   if (insuranceCompanyId) {
     const company = await prisma.insuranceCompany.findUnique({
       where: { id: insuranceCompanyId },
-      select: { id: true },
+      select: { id: true, organizationId: true },
     });
-    if (!company) {
+    if (!company || (user.organizationId && company.organizationId !== user.organizationId)) {
       res.status(400).json({ error: 'Validation failed', message: 'Insurance company is invalid.' });
       return;
     }
@@ -349,6 +349,7 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
       vehicle: true,
       mechanic: true,
       insuranceCompany: true,
+      branch: true,
       photos: { orderBy: { sortOrder: 'asc' } },
     },
   });
@@ -381,6 +382,15 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
     },
     insuranceCompanyId: job.insuranceCompanyId ?? undefined,
     insuranceCompany: job.insuranceCompany ? { id: job.insuranceCompany.id, name: job.insuranceCompany.name } : undefined,
+    branch: job.branch
+      ? {
+          id: job.branch.id,
+          name: job.branch.name,
+          address: job.branch.address,
+          phone: job.branch.phone,
+          gstin: job.branch.gstin,
+        }
+      : undefined,
     complaints: job.complaints,
     odometerReading: job.odometerReading,
     photos: job.photos.map((p) => p.filePath),
@@ -426,6 +436,7 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
       vehicle: true,
       mechanic: true,
       insuranceCompany: true,
+      branch: true,
       photos: { orderBy: { sortOrder: 'asc' } },
     },
   });
@@ -483,9 +494,9 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
     if (insuranceCompanyId) {
       const company = await prisma.insuranceCompany.findUnique({
         where: { id: insuranceCompanyId },
-        select: { id: true },
+        select: { id: true, organizationId: true },
       });
-      if (!company) {
+      if (!company || (user.organizationId && company.organizationId !== user.organizationId)) {
         res.status(400).json({ error: 'Validation failed', message: 'Insurance company is invalid.' });
         return;
       }
@@ -501,6 +512,7 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
       vehicle: true,
       mechanic: true,
       insuranceCompany: true,
+      branch: true,
       photos: { orderBy: { sortOrder: 'asc' } },
     },
   });
@@ -528,6 +540,15 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
     },
     insuranceCompanyId: updated.insuranceCompanyId ?? undefined,
     insuranceCompany: updated.insuranceCompany ? { id: updated.insuranceCompany.id, name: updated.insuranceCompany.name } : undefined,
+    branch: updated.branch
+      ? {
+          id: updated.branch.id,
+          name: updated.branch.name,
+          address: updated.branch.address,
+          phone: updated.branch.phone,
+          gstin: updated.branch.gstin,
+        }
+      : undefined,
     complaints: updated.complaints,
     odometerReading: updated.odometerReading,
     photos: updated.photos.map((p) => p.filePath),

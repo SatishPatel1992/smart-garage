@@ -53,7 +53,7 @@ app.use('/webhooks/razorpay', express.raw({ type: 'application/json' }));
 app.use(express.json());
 
 app.use((req, res, next) => {
-  if (isSubscriptionExempt(req.path)) {
+  if (isSubscriptionExempt(req.path) || (req.method === 'GET' && (req.path === '/branches' || req.path.startsWith('/branches/')))) {
     next();
     return;
   }

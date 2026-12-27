@@ -16,6 +16,7 @@ export type OrgInfo = {
   address?: string | null;
   phone?: string | null;
   gstin?: string | null;
+  estimateTerms?: string | null;
 };
 
 export type PrintMode = 'customer' | 'insurance';

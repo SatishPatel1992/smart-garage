@@ -29,6 +29,13 @@ export default function Settings() {
     invoiceDefaultFormat: 'tax' as 'tax' | 'proforma',
     logoUrl: '',
     defaultTaxRatesCsv: '0,5,12,18,28',
+    estimateTerms: [
+      'This estimate is valid for the period mentioned above. Prices may change after the validity date.',
+      'Final invoice may vary slightly if additional repairs are discovered during service.',
+      'Parts replaced remain the property of the customer. Old parts will be returned on request.',
+      'Payment is due upon delivery of the vehicle. We accept Cash, UPI, Card & Bank Transfer.',
+      'Warranty on parts: as per manufacturer warranty. Labour warranty: 30 days or 1,000 km, whichever is earlier.',
+    ].join('\n'),
   });
 
   const [prefs, setPrefs] = useState(getAppPreferences());
@@ -56,6 +63,13 @@ export default function Settings() {
           invoiceDefaultFormat: s.invoiceDefaultFormat ?? 'tax',
           logoUrl: s.logoUrl ?? '',
           defaultTaxRatesCsv: (s.defaultTaxRates ?? [0, 5, 12, 18, 28]).join(','),
+          estimateTerms: (s.estimateTerms ?? '').trim() || [
+            'This estimate is valid for the period mentioned above. Prices may change after the validity date.',
+            'Final invoice may vary slightly if additional repairs are discovered during service.',
+            'Parts replaced remain the property of the customer. Old parts will be returned on request.',
+            'Payment is due upon delivery of the vehicle. We accept Cash, UPI, Card & Bank Transfer.',
+            'Warranty on parts: as per manufacturer warranty. Labour warranty: 30 days or 1,000 km, whichever is earlier.',
+          ].join('\n'),
         });
       })
       .catch(() => setError('Failed to load settings'))
@@ -86,6 +100,7 @@ export default function Settings() {
           invoiceDefaultFormat: orgForm.invoiceDefaultFormat,
           logoUrl: orgForm.logoUrl.trim() || null,
           defaultTaxRates: parsedRates.length > 0 ? parsedRates : [0, 5, 12, 18, 28],
+          estimateTerms: orgForm.estimateTerms.trim() || null,
           onboardingCompleted: true,
         },
       });
@@ -196,6 +211,19 @@ export default function Settings() {
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                 <label>Logo URL (optional)</label>
                 <input className="form-control" value={orgForm.logoUrl} onChange={(e) => setOrgForm((p) => ({ ...p, logoUrl: e.target.value }))} placeholder="https://..." />
+              </div>
+              <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                <label>Estimate terms &amp; conditions</label>
+                <textarea
+                  className="form-control"
+                  rows={6}
+                  value={orgForm.estimateTerms}
+                  onChange={(e) => setOrgForm((p) => ({ ...p, estimateTerms: e.target.value }))}
+                  placeholder="One term per line"
+                />
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                  These lines print on the estimate PDF. Enter one term per line.
+                </div>
               </div>
               <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Organization ID: <span style={{ fontFamily: 'var(--font-mono)' }}>{orgId ?? '—'}</span></div>

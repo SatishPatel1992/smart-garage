@@ -573,6 +573,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
             address: settings.organization.address,
             phone: settings.organization.phone,
             gstin: settings.organization.gstin,
+            estimateTerms: settings.organization.settings?.estimateTerms,
           }
         : { name: 'AutoCare' };
       const html = buildEstimateHtml(jobEstimate, job, org);

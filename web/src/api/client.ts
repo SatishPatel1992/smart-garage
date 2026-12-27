@@ -279,6 +279,7 @@ export type JobCardDto = {
   vehicle: { id: string; registrationNo: string; make: string; model: string; year?: number; vin?: string; type?: string; fuel?: string };
   insuranceCompanyId?: string;
   insuranceCompany?: { id: string; name: string };
+  branch?: { id: string; name: string; address?: string | null; phone?: string | null; gstin?: string | null };
   complaints: string;
   odometerReading: number;
   photos: string[];
@@ -366,6 +367,7 @@ export type OrgSettings = {
   logoUrl?: string | null;
   gstEnabled?: boolean;
   inventoryTrackingEnabled?: boolean;
+  estimateTerms?: string | null;
   onboardingCompleted?: boolean;
 };
 
@@ -488,6 +490,12 @@ export type InsuranceCompanyDto = { id: string; name: string };
 
 export const insurance = {
   list: () => request<{ companies: InsuranceCompanyDto[] }>('/insurance-companies'),
+  create: (body: { name: string }) =>
+    request<InsuranceCompanyDto>('/insurance-companies', { method: 'POST', body }),
+  update: (id: string, body: { name: string }) =>
+    request<InsuranceCompanyDto>(`/insurance-companies/${id}`, { method: 'PATCH', body }),
+  delete: (id: string) =>
+    request<{ ok: boolean }>(`/insurance-companies/${id}`, { method: 'DELETE' }),
 };
 
 export type EstimateLineDto = {
@@ -517,6 +525,7 @@ export type EstimateDto = {
   jobCardId: string;
   status: string;
   totalAmount: number;
+  discountAmount?: number;
   validUntil?: string;
   sentAt?: string;
   approvedAt?: string;
@@ -537,6 +546,7 @@ export type PublicEstimateDto = {
   approvedAt?: string;
   rejectedAt?: string;
   createdAt: string;
+  discountAmount?: number;
   customer: { name: string; phone: string };
   vehicle: { registrationNo: string; make: string; model: string };
   complaints?: string;
@@ -562,6 +572,7 @@ export type CreateEstimateBody = {
     insurancePayableValue?: number;
   }>;
   totalAmount: number;
+  discountAmount?: number;
   validUntil?: string;
 };
 
@@ -576,6 +587,7 @@ export type AddRevisionBody = {
     insurancePayableValue?: number;
   }>;
   totalAmount: number;
+  discountAmount?: number;
   note?: string;
 };
 

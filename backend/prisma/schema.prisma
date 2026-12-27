@@ -74,6 +74,7 @@ model Organization {
   serviceItems ServiceItem[]
   purchaseOrders PurchaseOrder[]
   vehicleMakes VehicleMake[]
+  insuranceCompanies InsuranceCompany[]
   subscription Subscription?
   subscriptionPayments SubscriptionPayment[]
   subscriptionInvoices SubscriptionInvoice[]
@@ -501,6 +502,7 @@ model Estimate {
   estimateNumber String    @unique @map("estimate_number") // e.g. EST-JC-2025-001-ABC123
   status         String    @default("draft") // draft | sent | approved | rejected
   totalAmount    Decimal   @map("total_amount") @db.Decimal(12, 2)
+  discountAmount Decimal   @default(0) @map("discount_amount") @db.Decimal(12, 2)
   validUntil     DateTime? @map("valid_until") @db.Date
   sentAt         DateTime? @map("sent_at")
   approvedAt     DateTime? @map("approved_at")
@@ -764,12 +766,16 @@ model PurchaseOrderLine {
 // LOOKUPS (ESTIMATE BUILDER / DROPDOWNS)
 // =============================================================================
 
-/// Insurance companies for estimate (insurance split).
+/// Insurance companies for estimate (insurance split), scoped to one garage.
 model InsuranceCompany {
-  id       String    @id @default(uuid())
-  name     String
-  jobCards JobCard[]
+  id             String       @id @default(uuid())
+  organizationId String       @map("organization_id")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  jobCards       JobCard[]
 
+  @@unique([organizationId, name])
+  @@index([organizationId])
   @@map("insurance_companies")
 }
 

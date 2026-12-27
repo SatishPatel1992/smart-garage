@@ -26,6 +26,7 @@ const settingsBody = z.object({
     logoUrl: z.string().max(500).optional().nullable(),
     gstEnabled: z.boolean().optional(),
     inventoryTrackingEnabled: z.boolean().optional(),
+    estimateTerms: z.string().max(4000).optional().nullable(),
     onboardingCompleted: z.boolean().optional(),
   }).optional(),
 });

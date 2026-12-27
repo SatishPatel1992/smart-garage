@@ -10,6 +10,7 @@ type BranchContextValue = {
   maxBranches: number;
   canCreate: boolean;
   loading: boolean;
+  error: string | null;
   setSelectedBranchId: (id: string) => void;
   refreshBranches: () => Promise<void>;
 };
@@ -17,16 +18,18 @@ type BranchContextValue = {
 const BranchContext = createContext<BranchContextValue | null>(null);
 
 export function BranchProvider({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, subscription } = useAuth();
   const [list, setList] = useState<BranchDto[]>([]);
   const [selectedBranchId, setSelectedState] = useState<string>(getActiveBranchId() ?? '');
   const [maxBranches, setMaxBranches] = useState(1);
   const [canCreate, setCanCreate] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const refreshBranches = useCallback(async () => {
     if (!isAuthenticated) {
       setList([]);
+      setError(null);
       return;
     }
     setLoading(true);
@@ -36,6 +39,7 @@ export function BranchProvider({ children }: { children: React.ReactNode }) {
       setList(active);
       setMaxBranches(res.maxBranches);
       setCanCreate(res.canCreate);
+      setError(null);
       const stored = getActiveBranchId();
       const assigned = user?.branchId && user.role !== 'admin' ? user.branchId : null;
       const fallback = active.find((branch) => branch.isDefault)?.id ?? active[0]?.id ?? '';
@@ -49,12 +53,14 @@ export function BranchProvider({ children }: { children: React.ReactNode }) {
               : fallback;
       setSelectedState(next);
       setActiveBranchId(next || null);
-    } catch {
+    } catch (err) {
       setList([]);
+      setCanCreate(false);
+      setError(err instanceof Error ? err.message : 'Could not load branches.');
     } finally {
       setLoading(false);
     }
-  }, [isAuthenticated, user?.branchId, user?.role]);
+  }, [isAuthenticated, user?.branchId, user?.role, subscription?.canUse]);
 
   useEffect(() => {
     void refreshBranches();
@@ -72,9 +78,10 @@ export function BranchProvider({ children }: { children: React.ReactNode }) {
     maxBranches,
     canCreate,
     loading,
+    error,
     setSelectedBranchId,
     refreshBranches,
-  }), [list, selectedBranchId, maxBranches, canCreate, loading, setSelectedBranchId, refreshBranches]);
+  }), [list, selectedBranchId, maxBranches, canCreate, loading, error, setSelectedBranchId, refreshBranches]);
 
   return <BranchContext.Provider value={value}>{children}</BranchContext.Provider>;
 }

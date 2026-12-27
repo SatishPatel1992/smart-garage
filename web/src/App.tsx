@@ -23,6 +23,7 @@ import CreditNotes from './pages/CreditNotes';
 import Communications from './pages/Communications';
 import ServiceReminders from './pages/ServiceReminders';
 import VehicleMakes from './pages/VehicleMakes';
+import InsuranceCompanies from './pages/InsuranceCompanies';
 import PublicEstimate from './pages/PublicEstimate';
 import SignupGarage from './pages/SignupGarage';
 import Subscription from './pages/Subscription';
@@ -110,6 +111,7 @@ export default function App() {
         <Route path="profile" element={<ProtectedRoute section="profile"><Profile /></ProtectedRoute>} />
         <Route path="users" element={<ProtectedRoute section="users"><Users /></ProtectedRoute>} />
         <Route path="vehicle-makes" element={<ProtectedRoute section="vehicleMakes"><VehicleMakes /></ProtectedRoute>} />
+        <Route path="insurance" element={<ProtectedRoute section="insurance"><InsuranceCompanies /></ProtectedRoute>} />
         <Route path="branches" element={<ProtectedRoute section="branches"><Branches /></ProtectedRoute>} />
       </Route>
       <Route path="/jobs" element={<RedirectKeepSearch to="/app/jobs" />} />
@@ -129,6 +131,7 @@ export default function App() {
       <Route path="/profile" element={<Navigate to="/app/profile" replace />} />
       <Route path="/users" element={<Navigate to="/app/users" replace />} />
       <Route path="/vehicle-makes" element={<Navigate to="/app/vehicle-makes" replace />} />
+      <Route path="/insurance" element={<Navigate to="/app/insurance" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

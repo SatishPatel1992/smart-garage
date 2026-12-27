@@ -6,7 +6,7 @@ import PageHeader from '../components/PageHeader';
 
 export default function Branches() {
   const { user } = useAuth();
-  const { branches, maxBranches, canCreate, refreshBranches, setSelectedBranchId } = useBranch();
+  const { branches, maxBranches, canCreate, refreshBranches, setSelectedBranchId, error: loadError } = useBranch();
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
@@ -104,7 +104,18 @@ export default function Branches() {
           </div>
         ) : null}
 
-        {!canCreate && isAdmin && !showCreate ? (
+        {loadError ? (
+          <div className="alert alert-danger">
+            <div className="alert-body">
+              {loadError}{' '}
+              <button type="button" className="btn btn-sm btn-secondary" onClick={() => void refreshBranches()}>
+                Retry
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {!loadError && !canCreate && isAdmin && !showCreate ? (
           <div className="alert alert-warning">
             <div className="alert-body">
               This plan allows up to {maxBranches} branch{maxBranches === 1 ? '' : 'es'}. Upgrade to add another workshop.

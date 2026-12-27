@@ -6,6 +6,7 @@ export type InvoiceCompanyInfo = {
   phone?: string | null;
   gstin?: string | null;
   logoUrl?: string | null;
+  estimateTerms?: string | null;
 };
 
 /** Optional bill-to override (e.g. insurance company name for insurance invoice). */

@@ -26,6 +26,7 @@ const icons: Record<string, string> = {
   logout: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
   vehiclemakes: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>`,
   branches: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>`,
+  insurance: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
 };
 
 function NavIcon({ name }: { name: string }) {
@@ -55,6 +56,7 @@ const mainNav: Array<{ to: string; end: boolean; label: string; icon: string; se
 const adminNav: Array<{ to: string; end: boolean; label: string; icon: string; section: AppSection }> = [
   { to: '/app/users', end: true, label: 'Users', icon: 'users', section: 'users' },
   { to: '/app/vehicle-makes', end: true, label: 'Vehicle Makes', icon: 'vehiclemakes', section: 'vehicleMakes' },
+  { to: '/app/insurance', end: true, label: 'Insurance', icon: 'insurance', section: 'insurance' },
   { to: '/app/branches', end: true, label: 'Branches', icon: 'branches', section: 'branches' },
 ];
 
@@ -82,6 +84,7 @@ function fallbackTitle(pathname: string): string {
   if (pathname.startsWith('/app/service-reminders')) return 'Service Reminders';
   if (pathname.startsWith('/app/users')) return 'Users';
   if (pathname.startsWith('/app/vehicle-makes')) return 'Vehicle Makes & Models';
+  if (pathname.startsWith('/app/insurance')) return 'Insurance Companies';
   if (pathname.startsWith('/app/branches')) return 'Branches';
   if (pathname.startsWith('/app/subscription')) return 'My Subscription';
   if (pathname.startsWith('/app/settings')) return 'Settings';

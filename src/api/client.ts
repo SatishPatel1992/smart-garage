@@ -197,6 +197,7 @@ export type OrgSettings = {
   gstEnabled?: boolean;
   /** When true, approved jobs use shelf stock and short parts go to vendors. */
   inventoryTrackingEnabled?: boolean;
+  estimateTerms?: string | null;
 };
 
 export const me = {

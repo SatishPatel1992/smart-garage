@@ -39,6 +39,7 @@ router.get('/public/:id', async (req: Request, res: Response): Promise<void> => 
     estimateNumber: estimate.estimateNumber,
     status: estimate.status,
     totalAmount: Number(estimate.totalAmount),
+    discountAmount: Number(estimate.discountAmount ?? 0),
     validUntil: estimate.validUntil?.toISOString().split('T')[0],
     sentAt: estimate.sentAt?.toISOString(),
     approvedAt: estimate.approvedAt?.toISOString(),
@@ -140,6 +141,7 @@ const createBody = z.object({
   jobCardId: z.string().uuid(),
   lines: z.array(estimateLineBody).min(1).max(200),
   totalAmount: z.number().min(0),
+  discountAmount: z.number().min(0).optional().default(0),
   validUntil: z.string().optional(), // ISO date YYYY-MM-DD
 });
 
@@ -150,6 +152,7 @@ const updateStatusBody = z.object({
 const addRevisionBody = z.object({
   lines: z.array(estimateLineBody).min(1).max(200),
   totalAmount: z.number().min(0),
+  discountAmount: z.number().min(0).optional(),
   note: z.string().max(1000).optional(),
 });
 
@@ -168,7 +171,7 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
     res.status(400).json({ error: 'Validation failed', details: parsed.error.flatten() });
     return;
   }
-  const { jobCardId, lines, totalAmount, validUntil } = parsed.data;
+  const { jobCardId, lines, totalAmount, discountAmount, validUntil } = parsed.data;
 
   const job = await prisma.jobCard.findFirst({
     where: {
@@ -212,6 +215,7 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
         estimateNumber,
         status: 'draft',
         totalAmount,
+        discountAmount,
         validUntil: validUntilDate,
         lines: {
           create: lines.map((l, i) => ({
@@ -246,6 +250,7 @@ router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void>
     jobCardId: estimate.jobCardId,
     status: estimate.status,
     totalAmount: Number(estimate.totalAmount),
+    discountAmount: Number(estimate.discountAmount ?? 0),
     validUntil: estimate.validUntil?.toISOString().split('T')[0],
     lines: estimate.lines.map((l) => ({
       id: l.id,
@@ -298,6 +303,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
       jobCardId: estimate.jobCardId,
       status: estimate.status,
       totalAmount: Number(estimate.totalAmount),
+      discountAmount: Number(estimate.discountAmount ?? 0),
       validUntil: estimate.validUntil?.toISOString().split('T')[0],
       sentAt: estimate.sentAt?.toISOString(),
       approvedAt: estimate.approvedAt?.toISOString(),
@@ -473,6 +479,7 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
     jobCardId: updated.jobCardId,
     status: updated.status,
     totalAmount: Number(updated.totalAmount),
+    discountAmount: Number(updated.discountAmount ?? 0),
     validUntil: updated.validUntil?.toISOString().split('T')[0],
     sentAt: updated.sentAt?.toISOString(),
     approvedAt: updated.approvedAt?.toISOString(),
@@ -510,7 +517,7 @@ router.post('/:id/revisions', async (req: Request, res: Response): Promise<void>
     res.status(400).json({ error: 'Validation failed', details: parsed.error.flatten() });
     return;
   }
-  const { lines, totalAmount, note } = parsed.data;
+  const { lines, totalAmount, discountAmount, note } = parsed.data;
 
   const estimate = await prisma.estimate.findFirst({
     where: {
@@ -556,6 +563,7 @@ router.post('/:id/revisions', async (req: Request, res: Response): Promise<void>
         where: { id },
         data: {
           totalAmount,
+          ...(discountAmount !== undefined ? { discountAmount } : {}),
           lines: {
             create: lines.map((l, i) => ({
               sortOrder: i,
@@ -605,6 +613,7 @@ router.post('/:id/revisions', async (req: Request, res: Response): Promise<void>
     jobCardId: updated.jobCardId,
     status: updated.status,
     totalAmount: Number(updated.totalAmount),
+    discountAmount: Number(updated.discountAmount ?? 0),
     validUntil: updated.validUntil?.toISOString().split('T')[0],
     sentAt: updated.sentAt?.toISOString(),
     approvedAt: updated.approvedAt?.toISOString(),

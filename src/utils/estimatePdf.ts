@@ -84,15 +84,31 @@ export function buildEstimateHtml(
   };
   const sc = statusColors[estimate.status] ?? statusColors.draft;
   const orgName = org.name?.trim() || 'AutoCare';
-  const cols = hasGST ? 8 : 6;
+  const cols = hasGST ? 7 : 5;
+  const discount = Math.min(Math.max(0, estimate.discountAmount ?? 0), round2(subTotal + totalTax));
+  const payable = round2(Math.max(0, grandTotal - discount));
+  const taxGroups = [...lines.reduce((groups, line) => {
+    if (line.taxPct <= 0 || line.taxAmt <= 0) return groups;
+    const current = groups.get(line.taxPct) ?? { taxable: 0, tax: 0 };
+    current.taxable = round2(current.taxable + line.subtotal);
+    current.tax = round2(current.tax + line.taxAmt);
+    groups.set(line.taxPct, current);
+    return groups;
+  }, new Map<number, { taxable: number; tax: number }>())].sort((a, b) => a[0] - b[0]);
+  const defaultTerms = [
+    'This estimate is valid for the period mentioned above. Prices may change after the validity date.',
+    'Final invoice may vary slightly if additional repairs are discovered during service.',
+    'Parts replaced remain the property of the customer. Old parts will be returned on request.',
+    'Payment is due upon delivery of the vehicle. We accept Cash, UPI, Card & Bank Transfer.',
+    'Warranty on parts: as per manufacturer warranty. Labour warranty: 30 days or 1,000 km, whichever is earlier.',
+  ];
+  const customTerms = (org.estimateTerms ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const termsHtml = (customTerms.length > 0 ? customTerms : defaultTerms).map((line) => `<li>${escapeHtml(line)}</li>`).join('');
 
   const renderLine = (l: typeof lines[number]) => `
     <tr>
       <td class="center">${l.sr}</td>
       <td class="desc">${escapeHtml(l.description)}</td>
-      <td class="center">
-        <span class="type-badge type-${l.type}">${l.type === 'part' ? 'Part' : 'Labour'}</span>
-      </td>
       <td class="num">${l.qty}</td>
       <td class="num">${fmtINR(l.unitPrice)}</td>
       ${hasGST ? `<td class="num tax-col">${l.taxPct > 0 ? l.taxPct + '%' : '—'}</td>` : ''}
@@ -203,7 +219,7 @@ export function buildEstimateHtml(
     <div>
       <div class="org-name">${escapeHtml(orgName)}</div>
       <div class="org-detail">
-        ${org.address ? escapeHtml(org.address) + '<br>' : ''}
+        ${org.address ? escapeHtml(org.address).replace(/\n/g, '<br>') + '<br>' : ''}
         ${org.phone ? 'Ph: ' + escapeHtml(org.phone) : ''}
         ${org.gstin ? ' &nbsp;|&nbsp; GSTIN: ' + escapeHtml(org.gstin) : ''}
       </div>
@@ -242,12 +258,6 @@ export function buildEstimateHtml(
       </div>
     </div>
   </div>
-  <div class="intro-note">
-    Dear <strong>${escapeHtml(job.customer.name)}</strong>, please find below the estimated cost for the
-    repair / service of your vehicle <strong>${escapeHtml(job.vehicle.registrationNo)}</strong>.
-    This estimate is valid until <strong>${fmtDate(estimate.validUntil)}</strong>.
-    Kindly review and approve at your earliest convenience.
-  </div>
   <div class="concern-box">
     <div class="concern-label">Customer complaints and concerns</div>
     <div class="concern-text">${escapeHtml(job.complaints || '—').replace(/\n/g, '<br>')}</div>
@@ -258,7 +268,6 @@ export function buildEstimateHtml(
         <tr>
           <th class="center" style="width:26px">Sr.</th>
           <th>Description</th>
-          <th class="center" style="width:56px">Type</th>
           <th class="num" style="width:34px">Qty</th>
           <th class="num" style="width:80px">Unit (₹)</th>
           ${hasGST ? '<th class="num" style="width:46px">GST %</th>' : ''}
@@ -277,10 +286,10 @@ export function buildEstimateHtml(
       ${hasGST ? `
       <div class="gst-title">Tax Summary</div>
       <table class="gst-table">
-        <thead><tr><th>Taxable Amt</th><th>CGST Rate</th><th>CGST Amt</th><th>SGST Rate</th><th>SGST Amt</th><th>Total Tax</th></tr></thead>
-        <tbody><tr>
-          <td>${fmtINR(subTotal)}</td><td>9%</td><td>${fmtINR(cgst)}</td><td>9%</td><td>${fmtINR(sgst)}</td><td><strong>${fmtINR(totalTax)}</strong></td>
-        </tr></tbody>
+        <thead><tr><th>Taxable Amt</th><th>GST %</th><th>CGST Amt</th><th>SGST Amt</th><th>Total Tax</th></tr></thead>
+        <tbody>${taxGroups.map(([rate, group]) => `<tr>
+          <td>${fmtINR(group.taxable)}</td><td>${rate}%</td><td>${fmtINR(round2(group.tax / 2))}</td><td>${fmtINR(round2(group.tax / 2))}</td><td><strong>${fmtINR(group.tax)}</strong></td>
+        </tr>`).join('')}</tbody>
       </table>` : '<div class="gst-title">No GST applied on this estimate</div>'}
       <div class="subtotals">
         <span><b>Parts Total:</b> ${fmtINR(partsTotal)}</span>
@@ -289,24 +298,19 @@ export function buildEstimateHtml(
     </div>
     <div class="summary-col">
       <div class="sum-row"><span class="sum-label">Sub Total</span><span class="sum-value">${fmtINR(subTotal)}</span></div>
-      ${hasGST ? `<div class="sum-row"><span class="sum-label">CGST (9%)</span><span class="sum-value">${fmtINR(cgst)}</span></div>
-      <div class="sum-row"><span class="sum-label">SGST (9%)</span><span class="sum-value">${fmtINR(sgst)}</span></div>` : ''}
-      <div class="sum-row grand"><span class="sum-label">Total Estimate</span><span class="sum-value">${fmtINR(grandTotal)}</span></div>
+      ${hasGST ? `<div class="sum-row"><span class="sum-label">CGST</span><span class="sum-value">${fmtINR(cgst)}</span></div>
+      <div class="sum-row"><span class="sum-label">SGST</span><span class="sum-value">${fmtINR(sgst)}</span></div>` : ''}
+      ${discount > 0 ? `<div class="sum-row"><span class="sum-label">Discount</span><span class="sum-value">- ${fmtINR(discount)}</span></div>` : ''}
+      <div class="sum-row grand"><span class="sum-label">Total Estimate</span><span class="sum-value">${fmtINR(payable)}</span></div>
     </div>
   </div>
   <div class="words-row">
     <span class="words-label">Estimate amount:</span>
-    <span class="words-value">${numberToWords(grandTotal)}</span>
+    <span class="words-value">${numberToWords(payable)}</span>
   </div>
   <div class="terms">
     <div class="terms-title">Terms &amp; Conditions</div>
-    <ul class="terms-list">
-      <li>This estimate is valid for the period mentioned above. Prices may change after the validity date.</li>
-      <li>Final invoice may vary slightly if additional repairs are discovered during service.</li>
-      <li>Parts replaced remain the property of the customer. Old parts will be returned on request.</li>
-      <li>Payment is due upon delivery of the vehicle. We accept Cash, UPI, Card &amp; Bank Transfer.</li>
-      <li>Warranty on parts: as per manufacturer warranty. Labour warranty: 30 days or 1,000 km, whichever is earlier.</li>
-    </ul>
+    <ul class="terms-list">${termsHtml}</ul>
   </div>
   <div class="approval-cta">
     <strong>Approve this estimate online</strong>

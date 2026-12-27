@@ -34,7 +34,8 @@ export default function PublicEstimate() {
   }, [estimateId]);
 
   const subtotal = useMemo(() => data?.lines.reduce((s, l) => s + l.quantity * l.unitPrice, 0) ?? 0, [data]);
-  const tax = useMemo(() => (data ? Math.max(0, data.totalAmount - subtotal) : 0), [data, subtotal]);
+  const tax = useMemo(() => data?.lines.reduce((s, l) => s + Math.max(0, l.amount - l.quantity * l.unitPrice), 0) ?? 0, [data]);
+  const discount = data?.discountAmount ?? 0;
 
   const handleApprove = async () => {
     if (!estimateId || approved) return;
@@ -103,6 +104,7 @@ export default function PublicEstimate() {
             <div style={{ marginTop: 12, textAlign: 'right' }}>
               <div>Sub total: ₹{subtotal.toLocaleString('en-IN')}</div>
               <div>Tax: ₹{tax.toLocaleString('en-IN')}</div>
+              {discount > 0 ? <div>Discount: - ₹{discount.toLocaleString('en-IN')}</div> : null}
               <div style={{ fontWeight: 700, marginTop: 6 }}>Total: ₹{data.totalAmount.toLocaleString('en-IN')}</div>
             </div>
 

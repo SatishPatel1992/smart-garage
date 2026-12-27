@@ -17,6 +17,7 @@ export type AppSection =
   | 'users'
   | 'profile'
   | 'vehicleMakes'
+  | 'insurance'
   | 'branches';
 
 const ROLE_ACCESS: Record<AppRole, AppSection[]> = {
@@ -37,6 +38,7 @@ const ROLE_ACCESS: Record<AppRole, AppSection[]> = {
     'users',
     'profile',
     'vehicleMakes',
+    'insurance',
     'branches',
   ],
   advisor: [

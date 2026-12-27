@@ -136,6 +136,7 @@ export interface Estimate {
   jobCardId: string;
   lines: EstimateLine[];
   totalAmount: number;
+  discountAmount?: number;
   status: EstimateStatus;
   sentAt?: string;
   approvedAt?: string;
