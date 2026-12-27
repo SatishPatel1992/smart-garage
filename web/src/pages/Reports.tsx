@@ -10,6 +10,7 @@ import {
   customers as customersApi,
   creditNotes as cnApi,
   serviceItems as siApi,
+  reports as reportsApi,
 } from '../api/client';
 import type {
   JobCardDto,
@@ -18,6 +19,7 @@ import type {
   CustomerWithVehiclesDto,
   CreditNoteDto,
   ServiceItemDto,
+  GstReportDto,
 } from '../api/client';
 import { getAppPreferences } from '../utils/appPreferences';
 
@@ -25,6 +27,10 @@ import { getAppPreferences } from '../utils/appPreferences';
 
 function fmtCurrency(n: number) {
   return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+}
+
+function fmtGst(n: number) {
+  return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function fmtDate(iso: string) {
@@ -199,6 +205,9 @@ export default function Reports() {
   const [activeTab, setActiveTab] = useState<Tab>('revenue');
   const [startDate, setStartDate] = useState<string>(defaultReportRange.start);
   const [endDate, setEndDate] = useState<string>(defaultReportRange.end);
+  const [gstReport, setGstReport] = useState<GstReportDto | null>(null);
+  const [gstError, setGstError] = useState<string | null>(null);
+  const [gstRefresh, setGstRefresh] = useState(0);
 
   const fetchAll = useCallback(async () => {
     setLoading(true); setError(null);
@@ -234,6 +243,21 @@ export default function Reports() {
   }, []);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
+
+  useEffect(() => {
+    if (!startDate || !endDate || startDate > endDate) return;
+    let cancelled = false;
+    setGstError(null);
+    reportsApi.gst(startDate, endDate)
+      .then((report) => { if (!cancelled) setGstReport(report); })
+      .catch((err) => {
+        if (!cancelled) {
+          setGstReport(null);
+          setGstError(err instanceof Error ? err.message : 'Failed to load GST report.');
+        }
+      });
+    return () => { cancelled = true; };
+  }, [startDate, endDate, gstRefresh]);
 
   // ── Computed analytics ────────────────────────────────────────────────────
 
@@ -398,20 +422,21 @@ export default function Reports() {
     if (activeTab === 'gst') {
       return {
         sheetName: 'GST-Register',
-        title: `GST Compliance Report (${startDate} to ${endDate})`,
-        columns: ['Invoice #', 'Customer', 'GSTIN', 'Taxable', 'GST', 'Total', 'Date'],
-        rows: filteredInvoices.map((inv) => {
-          const job = jobsById[inv.jobCardId];
-          return [
-            inv.invoiceNumber,
-            job?.customer?.name ?? '—',
-            job?.customer?.gstin ?? 'Unregistered',
-            inv.totalAmount - inv.taxAmount,
-            inv.taxAmount,
-            inv.totalAmount,
-            fmtDate(inv.createdAt),
-          ];
-        }),
+        title: `GST Report (${startDate} to ${endDate})`,
+        columns: ['Invoice #', 'Date', 'Job', 'Bill to', 'GSTIN', 'Supply', 'Taxable', 'CGST', 'SGST', 'GST', 'Total'],
+        rows: (gstReport?.invoices ?? []).map((inv) => [
+          inv.invoiceNumber,
+          fmtDate(inv.date),
+          inv.jobNumber,
+          inv.billToName,
+          inv.gstin ?? 'Unregistered',
+          inv.supplyType,
+          inv.taxableValue,
+          inv.cgst,
+          inv.sgst,
+          inv.taxAmount,
+          inv.totalAmount,
+        ]),
       };
     }
     return {
@@ -511,7 +536,7 @@ export default function Reports() {
             <input className="form-control" type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} style={{ width: 150 }} />
             <button type="button" className="btn btn-secondary" onClick={exportExcel}>Export Excel</button>
             <button type="button" className="btn btn-secondary" onClick={exportPdf}>Export PDF</button>
-            <button type="button" className="btn btn-secondary" onClick={fetchAll}>↻ Refresh</button>
+            <button type="button" className="btn btn-secondary" onClick={() => { fetchAll(); setGstRefresh((n) => n + 1); }}>↻ Refresh</button>
           </>
         )}
       />
@@ -913,154 +938,148 @@ export default function Reports() {
             {/* ════════════════════════════ GST ════════════════════════════ */}
             {activeTab === 'gst' && (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-
-                <ReportCard title="GST Collected per Month" icon="📊">
-                  <BarChart data={gstByMonth} color="#0891b2" />
-                </ReportCard>
-
-                {/* GST summary */}
-                <ReportCard title="GST Summary" icon="🧾">
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-                    {[
-                      { label: 'Total Taxable Value',      value: totalBilled - totalTax, note: 'ex-GST' },
-                      { label: 'Total GST Collected',      value: totalTax,               note: 'CGST + SGST' },
-                      { label: 'Credit Notes Issued',      value: -totalCredited,          note: 'deductions' },
-                      { label: 'Net Taxable (after CN)',   value: totalBilled - totalTax - totalCredited, note: '' },
-                    ].map((row) => (
-                      <div key={row.label} className="info-row">
-                        <span className="info-label">{row.label}</span>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <span className="info-value" style={{ fontVariantNumeric: 'tabular-nums', color: row.value < 0 ? '#dc2626' : undefined }}>
-                            {row.value < 0 ? '−' : ''}{fmtCurrency(Math.abs(row.value))}
-                          </span>
-                          {row.note && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{row.note}</span>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </ReportCard>
-
-                {/* GST by invoice */}
-                <div style={{ gridColumn: '1 / -1' }}>
-                  <ReportCard title="GST Per Invoice" icon="📑">
-                    {filteredInvoices.length === 0 ? (
-                      <p style={{ color: 'var(--text-muted)', fontSize: '0.8125rem' }}>No invoices yet.</p>
-                    ) : (
-                      <div className="table-wrap">
-                        <table>
-                          <thead>
-                            <tr><th>Invoice #</th><th>Job</th><th>Taxable Amount</th><th>GST Rate</th><th>GST Amount</th><th>Total incl. GST</th><th>Date</th></tr>
-                          </thead>
-                          <tbody>
-                            {filteredInvoices.map((inv) => {
-                              const taxableBase = inv.totalAmount - inv.taxAmount;
-                              const gstRate = taxableBase > 0 ? ((inv.taxAmount / taxableBase) * 100).toFixed(0) : '0';
-                              return (
-                                <tr key={inv.id}>
-                                  <td><span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: '0.8125rem' }}>{inv.invoiceNumber}</span></td>
-                                  <td><span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8125rem', color: 'var(--accent)' }}>{inv.jobNumber ?? '—'}</span></td>
-                                  <td style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtCurrency(taxableBase)}</td>
-                                  <td><span className="badge badge-draft" style={{ fontSize: '0.6875rem' }}>{gstRate}%</span></td>
-                                  <td><span style={{ fontWeight: 700, color: '#0891b2', fontVariantNumeric: 'tabular-nums' }}>{fmtCurrency(inv.taxAmount)}</span></td>
-                                  <td><span style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{fmtCurrency(inv.totalAmount)}</span></td>
-                                  <td style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{fmtDate(inv.createdAt)}</td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </ReportCard>
-                </div>
-
-                {/* Credit notes */}
-                {filteredCreditNotes.length > 0 && (
-                  <div style={{ gridColumn: '1 / -1' }}>
-                    <ReportCard title="Credit Notes (GST Deductions)" icon="📋">
-                      <div className="table-wrap">
-                        <table>
-                          <thead>
-                            <tr><th>Credit Note #</th><th>Against Invoice</th><th>Amount</th><th>Reason</th><th>Date</th></tr>
-                          </thead>
-                          <tbody>
-                            {filteredCreditNotes.map((cn) => (
-                              <tr key={cn.id}>
-                                <td><span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: '0.8125rem' }}>{cn.creditNoteNumber}</span></td>
-                                <td><span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8125rem', color: 'var(--accent)' }}>{cn.invoiceNumber ?? '—'}</span></td>
-                                <td><span style={{ fontWeight: 700, color: '#dc2626' }}>−{fmtCurrency(cn.amount)}</span></td>
-                                <td style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>{cn.reason}</td>
-                                <td style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{fmtDate(cn.createdAt)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </ReportCard>
+                {gstError && (
+                  <div className="alert alert-danger" style={{ gridColumn: '1 / -1' }}>
+                    <div className="alert-body">{gstError}</div>
                   </div>
                 )}
+                {!gstReport && !gstError && (
+                  <p style={{ gridColumn: '1 / -1', color: 'var(--text-muted)' }}>Loading GST report…</p>
+                )}
+                {gstReport && (
+                  <>
+                    <ReportCard title="GST summary" icon="🧾">
+                      <div className="info-row"><span className="info-label">GSTIN</span><span className="info-value">{gstReport.gstin || '—'}</span></div>
+                      <div className="info-row"><span className="info-label">Invoices</span><span className="info-value">{gstReport.summary.invoiceCount}</span></div>
+                      <div className="info-row"><span className="info-label">Discount</span><span className="info-value">{fmtGst(gstReport.summary.discountAmount)}</span></div>
+                      <div className="info-row"><span className="info-label">Taxable value</span><span className="info-value">{fmtGst(gstReport.summary.taxableValue)}</span></div>
+                      <div className="info-row"><span className="info-label">CGST</span><span className="info-value">{fmtGst(gstReport.summary.cgst)}</span></div>
+                      <div className="info-row"><span className="info-label">SGST</span><span className="info-value">{fmtGst(gstReport.summary.sgst)}</span></div>
+                      <div className="info-row"><span className="info-label">Total GST</span><span className="info-value">{fmtGst(gstReport.summary.taxAmount)}</span></div>
+                      <div className="info-row"><span className="info-label">Invoice total</span><span className="info-value">{fmtGst(gstReport.summary.invoiceTotal)}</span></div>
+                    </ReportCard>
 
-                <div style={{ gridColumn: '1 / -1' }}>
-                  <ReportCard title="GST Compliance - B2B Register" icon="🏢">
-                    {b2bInvoices.length === 0 ? (
-                      <p style={{ color: 'var(--text-muted)', fontSize: '0.8125rem' }}>No B2B invoices in selected date range.</p>
-                    ) : (
-                      <div className="table-wrap">
-                        <table>
-                          <thead>
-                            <tr><th>Invoice #</th><th>Customer</th><th>GSTIN</th><th>Taxable</th><th>GST</th><th>Total</th></tr>
-                          </thead>
-                          <tbody>
-                            {b2bInvoices.map((inv) => {
-                              const job = jobsById[inv.jobCardId];
-                              return (
-                                <tr key={inv.id}>
-                                  <td>{inv.invoiceNumber}</td>
-                                  <td>{job?.customer.name ?? '—'}</td>
-                                  <td style={{ fontFamily: 'var(--font-mono)' }}>{job?.customer.gstin ?? '—'}</td>
-                                  <td>{fmtCurrency(inv.totalAmount - inv.taxAmount)}</td>
-                                  <td>{fmtCurrency(inv.taxAmount)}</td>
-                                  <td style={{ fontWeight: 700 }}>{fmtCurrency(inv.totalAmount)}</td>
+                    <ReportCard title="Net GST after credit notes" icon="📋">
+                      <div className="info-row"><span className="info-label">Credit notes</span><span className="info-value">{gstReport.summary.creditNoteCount}</span></div>
+                      <div className="info-row"><span className="info-label">Credit taxable</span><span className="info-value">{fmtGst(gstReport.summary.creditTaxable)}</span></div>
+                      <div className="info-row"><span className="info-label">Credit CGST</span><span className="info-value">{fmtGst(gstReport.summary.creditCgst)}</span></div>
+                      <div className="info-row"><span className="info-label">Credit SGST</span><span className="info-value">{fmtGst(gstReport.summary.creditSgst)}</span></div>
+                      <div className="info-row"><span className="info-label">Net taxable</span><span className="info-value">{fmtGst(gstReport.summary.netTaxable)}</span></div>
+                      <div className="info-row"><span className="info-label">Net CGST</span><span className="info-value">{fmtGst(gstReport.summary.netCgst)}</span></div>
+                      <div className="info-row"><span className="info-label">Net SGST</span><span className="info-value">{fmtGst(gstReport.summary.netSgst)}</span></div>
+                      <div className="info-row"><span className="info-label">Net GST</span><span className="info-value">{fmtGst(gstReport.summary.netTax)}</span></div>
+                    </ReportCard>
+
+                    <ReportCard title="B2B supplies" icon="🏢">
+                      <div className="info-row"><span className="info-label">Taxable value</span><span className="info-value">{fmtGst(gstReport.summary.b2bTaxable)}</span></div>
+                      <div className="info-row"><span className="info-label">GST</span><span className="info-value">{fmtGst(gstReport.summary.b2bTax)}</span></div>
+                    </ReportCard>
+
+                    <ReportCard title="B2C supplies" icon="🧾">
+                      <div className="info-row"><span className="info-label">Taxable value</span><span className="info-value">{fmtGst(gstReport.summary.b2cTaxable)}</span></div>
+                      <div className="info-row"><span className="info-label">GST</span><span className="info-value">{fmtGst(gstReport.summary.b2cTax)}</span></div>
+                    </ReportCard>
+
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <ReportCard title="Invoice register" icon="📑">
+                        {gstReport.invoices.length === 0 ? (
+                          <p style={{ color: 'var(--text-muted)', fontSize: '0.8125rem' }}>No invoices in this date range.</p>
+                        ) : (
+                          <div className="table-wrap">
+                            <table>
+                              <thead>
+                                <tr>
+                                  <th>Invoice #</th><th>Date</th><th>Bill to</th><th>GSTIN</th><th>Supply</th>
+                                  <th>Taxable</th><th>CGST</th><th>SGST</th><th>GST</th><th>Total</th>
                                 </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
+                              </thead>
+                              <tbody>
+                                {gstReport.invoices.map((inv) => (
+                                  <tr key={inv.id}>
+                                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{inv.invoiceNumber}</td>
+                                    <td>{fmtDate(inv.date)}</td>
+                                    <td>{inv.billToName}</td>
+                                    <td style={{ fontFamily: 'var(--font-mono)' }}>{inv.gstin ?? '—'}</td>
+                                    <td>{inv.supplyType}</td>
+                                    <td>{fmtGst(inv.taxableValue)}</td>
+                                    <td>{fmtGst(inv.cgst)}</td>
+                                    <td>{fmtGst(inv.sgst)}</td>
+                                    <td>{fmtGst(inv.taxAmount)}</td>
+                                    <td style={{ fontWeight: 700 }}>{fmtGst(inv.totalAmount)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </ReportCard>
+                    </div>
+
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <ReportCard title="HSN / SAC summary" icon="📦">
+                        {gstReport.hsn.length === 0 ? (
+                          <p style={{ color: 'var(--text-muted)', fontSize: '0.8125rem' }}>No HSN or SAC lines in this date range.</p>
+                        ) : (
+                          <div className="table-wrap">
+                            <table>
+                              <thead>
+                                <tr>
+                                  <th>HSN/SAC</th><th>Description</th><th>Qty</th><th>Rate</th>
+                                  <th>Taxable</th><th>CGST</th><th>SGST</th><th>GST</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {gstReport.hsn.map((row) => (
+                                  <tr key={`${row.hsnSac}-${row.taxPct}`}>
+                                    <td style={{ fontFamily: 'var(--font-mono)' }}>{row.hsnSac}</td>
+                                    <td>{row.description}</td>
+                                    <td>{row.quantity}</td>
+                                    <td>{row.taxPct}%</td>
+                                    <td>{fmtGst(row.taxableValue)}</td>
+                                    <td>{fmtGst(row.cgst)}</td>
+                                    <td>{fmtGst(row.sgst)}</td>
+                                    <td style={{ fontWeight: 700 }}>{fmtGst(row.taxAmount)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </ReportCard>
+                    </div>
+
+                    {gstReport.creditNotes.length > 0 && (
+                      <div style={{ gridColumn: '1 / -1' }}>
+                        <ReportCard title="Credit notes" icon="📋">
+                          <div className="table-wrap">
+                            <table>
+                              <thead>
+                                <tr>
+                                  <th>Credit note #</th><th>Invoice</th><th>Amount</th>
+                                  <th>Taxable</th><th>CGST</th><th>SGST</th><th>Reason</th><th>Date</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {gstReport.creditNotes.map((note) => (
+                                  <tr key={note.id}>
+                                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{note.creditNoteNumber}</td>
+                                    <td>{note.invoiceNumber}</td>
+                                    <td>{fmtGst(note.amount)}</td>
+                                    <td>{fmtGst(note.taxableValue)}</td>
+                                    <td>{fmtGst(note.cgst)}</td>
+                                    <td>{fmtGst(note.sgst)}</td>
+                                    <td>{note.reason}</td>
+                                    <td>{fmtDate(note.date)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </ReportCard>
                       </div>
                     )}
-                  </ReportCard>
-                </div>
-
-                <ReportCard title="GST Compliance - B2C Summary" icon="🧾">
-                  <div className="info-row"><span className="info-label">B2C Invoices</span><span className="info-value">{b2cInvoices.length}</span></div>
-                  <div className="info-row"><span className="info-label">Taxable Value</span><span className="info-value">{fmtCurrency(b2cInvoices.reduce((s, i) => s + (i.totalAmount - i.taxAmount), 0))}</span></div>
-                  <div className="info-row"><span className="info-label">GST Collected</span><span className="info-value">{fmtCurrency(b2cInvoices.reduce((s, i) => s + i.taxAmount, 0))}</span></div>
-                  <div className="info-row"><span className="info-label">Invoice Value</span><span className="info-value">{fmtCurrency(b2cInvoices.reduce((s, i) => s + i.totalAmount, 0))}</span></div>
-                </ReportCard>
-
-                <ReportCard title="HSN-like Summary (from invoice lines)" icon="📦">
-                  {Object.keys(hsnSummary).length === 0 ? (
-                    <p style={{ color: 'var(--text-muted)', fontSize: '0.8125rem' }}>No line-level data in selected date range.</p>
-                  ) : (
-                    <div className="table-wrap">
-                      <table>
-                        <thead>
-                          <tr><th>Description Group</th><th>Taxable</th><th>GST</th><th>Total</th></tr>
-                        </thead>
-                        <tbody>
-                          {Object.entries(hsnSummary).map(([key, row]) => (
-                            <tr key={key}>
-                              <td style={{ maxWidth: 260, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{key}</td>
-                              <td>{fmtCurrency(row.taxable)}</td>
-                              <td>{fmtCurrency(row.gst)}</td>
-                              <td style={{ fontWeight: 700 }}>{fmtCurrency(row.total)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </ReportCard>
+                  </>
+                )}
               </div>
             )}
 

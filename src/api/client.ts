@@ -570,6 +570,80 @@ export const invoices = {
     request<void>(`/invoices/${id}`, { method: 'DELETE' }),
 };
 
+export type GstReportInvoiceDto = {
+  id: string;
+  invoiceNumber: string;
+  date: string;
+  jobNumber: string;
+  billToType: 'customer' | 'insurance';
+  supplyType: 'B2B' | 'B2C' | 'Insurance';
+  customerName: string;
+  billToName: string;
+  gstin: string | null;
+  discountAmount: number;
+  taxableValue: number;
+  cgst: number;
+  sgst: number;
+  taxAmount: number;
+  totalAmount: number;
+};
+
+export type GstReportDto = {
+  from: string;
+  to: string;
+  gstin: string | null;
+  summary: {
+    invoiceCount: number;
+    discountAmount: number;
+    taxableValue: number;
+    cgst: number;
+    sgst: number;
+    taxAmount: number;
+    invoiceTotal: number;
+    creditNoteCount: number;
+    creditTaxable: number;
+    creditCgst: number;
+    creditSgst: number;
+    creditTax: number;
+    netTaxable: number;
+    netCgst: number;
+    netSgst: number;
+    netTax: number;
+    b2bTaxable: number;
+    b2bTax: number;
+    b2cTaxable: number;
+    b2cTax: number;
+  };
+  invoices: GstReportInvoiceDto[];
+  hsn: Array<{
+    hsnSac: string;
+    description: string;
+    taxPct: number;
+    quantity: number;
+    taxableValue: number;
+    cgst: number;
+    sgst: number;
+    taxAmount: number;
+  }>;
+  creditNotes: Array<{
+    id: string;
+    creditNoteNumber: string;
+    invoiceNumber: string;
+    date: string;
+    amount: number;
+    taxableValue: number;
+    cgst: number;
+    sgst: number;
+    taxAmount: number;
+    reason: string;
+  }>;
+};
+
+export const reports = {
+  gst: (from: string, to: string) =>
+    request<GstReportDto>(`/reports/gst?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+};
+
 // ----- Dashboard -----
 export type DashboardActivityDto = {
   type: string;

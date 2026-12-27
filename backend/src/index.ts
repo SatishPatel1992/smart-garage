@@ -23,6 +23,7 @@ import recurringContractRoutes from './routes/recurringContracts.js';
 import reminderRoutes from './routes/reminders.js';
 import subscriptionRoutes from './routes/subscriptions.js';
 import branchRoutes from './routes/branches.js';
+import reportRoutes from './routes/reports.js';
 import webhookRoutes from './routes/webhooks.js';
 import { requireAuth } from './middleware/auth.js';
 import { isSubscriptionExempt, requireActiveSubscription } from './middleware/subscription.js';
@@ -84,6 +85,7 @@ app.use('/recurring-contracts', recurringContractRoutes);
 app.use('/reminders', reminderRoutes);
 app.use('/subscriptions', subscriptionRoutes);
 app.use('/branches', branchRoutes);
+app.use('/reports', reportRoutes);
 app.use('/webhooks', webhookRoutes);
 
 app.get('/health', (_req, res) => {

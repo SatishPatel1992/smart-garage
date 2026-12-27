@@ -84,7 +84,7 @@ export function computeEstimateTotals(lines: EstimateMoneyLine[], discountAmount
   };
 }
 
-function insuranceSplitRatio(line: EstimateMoneyLine): number {
+export function insuranceSplitRatio(line: EstimateMoneyLine): number {
   const taxable = round2(line.quantity * line.unitPrice);
   if (line.insurancePayableMode === 'percent' && line.insurancePayableValue != null) {
     return Math.min(1, Math.max(0, Number(line.insurancePayableValue) / 100));
