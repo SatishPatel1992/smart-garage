@@ -31,7 +31,8 @@ function escapeHtml(s: string): string {
 
 function round2(n: number) { return Math.round(n * 100) / 100; }
 function fmt(n: number) {
-  return n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const value = Number.isFinite(n) ? n : 0;
+  return value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 function fmtINR(n: number) { return '₹' + fmt(n); }
 function fmtDate(iso?: string | null) {
@@ -78,7 +79,7 @@ export function buildInvoiceHtml(
   };
   const insName = billToOverride?.name?.trim() || job?.insuranceCompany?.name || 'Insurance Company';
   const invLabel = isIns ? `${inv.invoiceNumber}-INS` : inv.invoiceNumber;
-  const docTitle = showGst ? 'Tax Invoice' : 'Proforma Invoice';
+  const docTitle = format === 'proforma' ? 'Proforma Invoice' : 'Tax Invoice';
 
   interface Row {
     sr: number; description: string; type: string;
@@ -142,7 +143,7 @@ export function buildInvoiceHtml(
       ${showLineDiscount ? `<td align="right">${fmtINR(r.discount)}</td>` : ''}
       <td align="right">${showGst ? fmtINR(r.taxOnShare) : '—'}</td>
       <td align="center">${showGst ? `(${r.taxPct}%)` : '—'}</td>
-      <td align="right"><b>${fmtINR(showGst ? r.payable : (isIns ? r.insShare : r.custShare))}</b></td>
+      <td align="right"><b>${fmtINR(showGst ? r.payable : r.taxable)}</b></td>
     </tr>`;
 
   const customer = job?.customer;
