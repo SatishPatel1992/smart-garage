@@ -52,6 +52,7 @@ export interface JobCard {
   vehicle: Vehicle;
   insuranceCompanyId?: string;
   insuranceCompany?: { id: string; name: string };
+  branch?: { id: string; name: string; address?: string | null; phone?: string | null; gstin?: string | null };
   complaints: string;
   odometerReading: number;
   photos: string[];

@@ -2,8 +2,10 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { jobs as jobsApi, invoices as invoicesApi, estimates as estimatesApi } from '../../api/client';
+import { useBranch } from '../../context/BranchContext';
 
 export default function ReportsScreen() {
+  const { selectedBranchId } = useBranch();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
     jobs: 0,
@@ -40,7 +42,7 @@ export default function ReportsScreen() {
         .catch(() => {})
         .finally(() => { if (!cancelled) setLoading(false); });
       return () => { cancelled = true; };
-    }, [])
+    }, [selectedBranchId])
   );
 
   if (loading) return <View style={styles.centered}><ActivityIndicator size="large" color="#3b82f6" /></View>;

@@ -9,6 +9,7 @@ import type { MoreStackParamList } from '../../navigation/MoreStack';
 import type { MainTabParamList } from '../../navigation/MainTabs';
 import { estimates as estimatesApi } from '../../api/client';
 import type { EstimateListItemDto } from '../../api/client';
+import { useBranch } from '../../context/BranchContext';
 
 type Nav = CompositeNavigationProp<
   NativeStackNavigationProp<MoreStackParamList, 'Estimates'>,
@@ -23,6 +24,7 @@ function isExpired(validUntil?: string) {
 }
 
 export default function EstimatesScreen({ navigation }: Props) {
+  const { selectedBranchId } = useBranch();
   const [list, setList] = React.useState<EstimateListItemDto[]>([]);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -33,7 +35,7 @@ export default function EstimatesScreen({ navigation }: Props) {
         .then((res) => { if (!cancelled) { setList(res.estimates ?? []); setError(null); } })
         .catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load estimates'); });
       return () => { cancelled = true; };
-    }, [])
+    }, [selectedBranchId])
   );
 
   const openJob = (jobCardId: string) => {

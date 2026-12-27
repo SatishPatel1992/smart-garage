@@ -5,6 +5,8 @@ import DashboardScreen from '../screens/DashboardScreen';
 import JobsStack from './JobsStack';
 import BillingScreen from '../screens/billing/BillingScreen';
 import MoreStack from './MoreStack';
+import { useAuth } from '../context/AuthContext';
+import { canAccess } from '../utils/roleAccess';
 
 export type MainTabParamList = {
   Dashboard: undefined;
@@ -16,6 +18,9 @@ export type MainTabParamList = {
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 export default function MainTabs() {
+  const { user } = useAuth();
+  const showJobs = canAccess(user?.role, 'jobs');
+  const showBilling = canAccess(user?.role, 'billing');
   return (
     <Tab.Navigator
       screenOptions={{
@@ -39,6 +44,7 @@ export default function MainTabs() {
           ),
         }}
       />
+      {showJobs ? (
       <Tab.Screen
         name="Jobs"
         component={JobsStack}
@@ -49,6 +55,8 @@ export default function MainTabs() {
           ),
         }}
       />
+      ) : null}
+      {showBilling ? (
       <Tab.Screen
         name="Billing"
         component={BillingScreen}
@@ -59,6 +67,7 @@ export default function MainTabs() {
           ),
         }}
       />
+      ) : null}
       <Tab.Screen
         name="More"
         component={MoreStack}

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { auth as apiAuth, setAccessToken, setSessionRefresher, subscriptions as subscriptionsApi } from '../api/client';
+import { auth as apiAuth, me as meApi, setAccessToken, setSessionRefresher, subscriptions as subscriptionsApi } from '../api/client';
 import type { SubscriptionAccessDto } from '../api/client';
 import { clearSession, loadSession, saveSession, type StoredSession, type StoredUser } from '../auth/session';
 
@@ -58,9 +58,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     refreshTokenRef.current = session.refreshToken;
     setAccessToken(session.accessToken);
-    const subscription = await loadCurrentSubscription();
+    const [subscription, me] = await Promise.all([
+      loadCurrentSubscription(),
+      meApi.get().catch(() => null),
+    ]);
     if (ticket !== sessionEpoch.current) return;
-    setState(applySession(session, subscription));
+    const nextSession = me?.user
+      ? { ...session, user: { ...session.user, role: me.user.role, branchId: me.user.branchId ?? null, name: me.user.name } }
+      : session;
+    await saveSession(nextSession);
+    setState(applySession(nextSession, subscription));
   }, []);
 
   const logout = useCallback(() => {

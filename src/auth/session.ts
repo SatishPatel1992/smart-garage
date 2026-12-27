@@ -1,6 +1,6 @@
 import { File, Paths } from 'expo-file-system';
 
-export type StoredUser = { id: string; email: string; name: string | null; role: string | null };
+export type StoredUser = { id: string; email: string; name: string | null; role: string | null; branchId?: string | null };
 
 export type StoredSession = {
   accessToken: string;
@@ -26,6 +26,7 @@ export async function loadSession(): Promise<StoredSession | null> {
         email: parsed.user.email,
         name: parsed.user.name ?? null,
         role: parsed.user.role ?? null,
+        branchId: parsed.user.branchId ?? null,
       },
     };
   } catch {

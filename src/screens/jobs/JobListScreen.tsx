@@ -13,6 +13,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { JobsStackParamList } from '../../navigation/JobsStack';
 import type { JobCard, JobStage } from '../../types/models';
 import { jobs as jobsApi } from '../../api/client';
+import { useBranch } from '../../context/BranchContext';
+import BranchSwitcher from '../../components/BranchSwitcher';
 
 type JobListNav = NativeStackNavigationProp<JobsStackParamList, 'JobList'>;
 
@@ -104,6 +106,7 @@ function JobListItem({
 }
 
 export default function JobListScreen({ navigation }: Props) {
+  const { selectedBranchId } = useBranch();
   const [filterStage, setFilterStage] = useState<JobStage | 'all'>('all');
   const [jobs, setJobs] = useState<JobCard[]>([]);
   const [loading, setLoading] = useState(true);
@@ -117,7 +120,7 @@ export default function JobListScreen({ navigation }: Props) {
       .then((res) => setJobs(res.jobs.map(mapDtoToJobCard)))
       .catch(() => setError('Failed to load jobs'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [selectedBranchId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -132,6 +135,9 @@ export default function JobListScreen({ navigation }: Props) {
 
   return (
     <View style={styles.container}>
+      <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
+        <BranchSwitcher />
+      </View>
       <View style={styles.filterRow}>
         <TouchableOpacity
           style={[styles.chip, filterStage === 'all' && styles.chipSelected]}

@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { invoices as invoicesApi, payments as paymentsApi } from '../../api/client';
 import type { DayCloseDto, InvoiceListItemDto } from '../../api/client';
 import type { PaymentMethod } from '../../types/models';
+import { useBranch } from '../../context/BranchContext';
 
 function todayIst() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -12,6 +13,7 @@ function todayIst() {
 const METHODS: PaymentMethod[] = ['cash', 'upi', 'card', 'bank_transfer'];
 
 export default function PaymentsScreen() {
+  const { selectedBranchId } = useBranch();
   const [invoices, setInvoices] = useState<InvoiceListItemDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [amountById, setAmountById] = useState<Record<string, string>>({});
@@ -30,7 +32,7 @@ export default function PaymentsScreen() {
         setDayClose(null);
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [selectedBranchId]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 

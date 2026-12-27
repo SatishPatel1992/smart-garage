@@ -31,7 +31,6 @@ export default function SettingsScreen() {
     getDefaultGstRatePercent,
     getEstimateValidityDays,
     getLowStockThreshold,
-    getInvoiceDefaultFormat,
   } = useSettings();
 
   const [name, setName] = useState('');
@@ -42,10 +41,10 @@ export default function SettingsScreen() {
   const [defaultGstRate, setDefaultGstRate] = useState('');
   const [estimateValidityDays, setEstimateValidityDays] = useState('');
   const [lowStockThreshold, setLowStockThreshold] = useState('');
-  const [invoiceFormat, setInvoiceFormat] = useState<'proforma' | 'tax'>('tax');
   const [logoUrl, setLogoUrl] = useState('');
   const [gstEnabled, setGstEnabled] = useState(false);
   const [inventoryTrackingEnabled, setInventoryTrackingEnabled] = useState(false);
+  const [estimateTerms, setEstimateTerms] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -58,12 +57,12 @@ export default function SettingsScreen() {
       setDefaultGstRate(String(getDefaultGstRatePercent()));
       setEstimateValidityDays(String(getEstimateValidityDays()));
       setLowStockThreshold(String(getLowStockThreshold()));
-      setInvoiceFormat(getInvoiceDefaultFormat());
       setLogoUrl(organization.settings?.logoUrl ?? '');
       setGstEnabled(organization.settings?.gstEnabled ?? false);
       setInventoryTrackingEnabled(organization.settings?.inventoryTrackingEnabled === true);
+      setEstimateTerms(organization.settings?.estimateTerms ?? '');
     }
-  }, [organization, getTaxRates, getDefaultGstRatePercent, getEstimateValidityDays, getLowStockThreshold, getInvoiceDefaultFormat]);
+  }, [organization, getTaxRates, getDefaultGstRatePercent, getEstimateValidityDays, getLowStockThreshold]);
 
   const handleSave = async () => {
     if (!isAdmin) {
@@ -109,10 +108,11 @@ export default function SettingsScreen() {
           defaultGstRatePercent: gstNum,
           estimateValidityDays: validityNum,
           lowStockThreshold: thresholdNum,
-          invoiceDefaultFormat: invoiceFormat,
+          invoiceDefaultFormat: 'tax',
           logoUrl: logoUrl.trim() || null,
           gstEnabled: gstEnabled,
           inventoryTrackingEnabled,
+          estimateTerms: estimateTerms.trim() || null,
         },
       });
       Alert.alert('Saved', 'Settings updated.');
@@ -251,23 +251,6 @@ export default function SettingsScreen() {
             keyboardType="number-pad"
             editable={isAdmin}
           />
-          <Text style={styles.label}>Default invoice format</Text>
-          <View style={styles.row}>
-            <TouchableOpacity
-              style={[styles.chip, invoiceFormat === 'proforma' && styles.chipSelected]}
-              onPress={() => isAdmin && setInvoiceFormat('proforma')}
-              disabled={!isAdmin}
-            >
-              <Text style={[styles.chipText, invoiceFormat === 'proforma' && styles.chipTextSelected]}>Proforma</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.chip, invoiceFormat === 'tax' && styles.chipSelected]}
-              onPress={() => isAdmin && setInvoiceFormat('tax')}
-              disabled={!isAdmin}
-            >
-              <Text style={[styles.chipText, invoiceFormat === 'tax' && styles.chipTextSelected]}>Tax (GST)</Text>
-            </TouchableOpacity>
-          </View>
         </View>
 
         <View style={styles.section}>
@@ -280,6 +263,16 @@ export default function SettingsScreen() {
             placeholder="14"
             placeholderTextColor="#94a3b8"
             keyboardType="number-pad"
+            editable={isAdmin}
+          />
+          <Text style={styles.label}>Estimate terms (one per line)</Text>
+          <TextInput
+            style={[styles.input, styles.textArea]}
+            value={estimateTerms}
+            onChangeText={setEstimateTerms}
+            placeholder="One term per line"
+            placeholderTextColor="#94a3b8"
+            multiline
             editable={isAdmin}
           />
         </View>

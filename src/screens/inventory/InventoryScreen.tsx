@@ -6,6 +6,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { MoreStackParamList } from '../../navigation/MoreStack';
 import { parts as partsApi } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { useBranch } from '../../context/BranchContext';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'Inventory'>;
 
@@ -25,6 +26,7 @@ const MENU_ITEMS: { key: MenuKey; label: string; icon: string; desc: string }[] 
 
 export default function InventoryScreen({ navigation }: Props) {
   const { subscription } = useAuth();
+  const { selectedBranchId } = useBranch();
   const advancedInventory = subscription?.features?.ADVANCED_INVENTORY?.enabled !== false;
   const [lowCount, setLowCount] = useState(0);
   const visibleItems = MENU_ITEMS.filter((item) => item.key !== 'InventoryReports' || advancedInventory);
@@ -38,7 +40,7 @@ export default function InventoryScreen({ navigation }: Props) {
         })
         .catch(() => { if (!cancelled) setLowCount(0); });
       return () => { cancelled = true; };
-    }, [])
+    }, [selectedBranchId])
   );
 
   return (

@@ -17,6 +17,8 @@ import type { MainTabParamList } from '../navigation/MainTabs';
 import type { JobsStackParamList } from '../navigation/JobsStack';
 import { dashboard as dashboardApi } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useBranch } from '../context/BranchContext';
+import BranchSwitcher from '../components/BranchSwitcher';
 import type { DashboardDto } from '../api/client';
 
 type DashboardNav = CompositeNavigationProp<
@@ -68,6 +70,7 @@ function formatTimeAgo(iso: string): string {
 export default function DashboardScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { subscription } = useAuth();
+  const { selectedBranchId } = useBranch();
   const topPadding = Math.max(insets.top, 16);
   const [data, setData] = useState<DashboardDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -87,7 +90,7 @@ export default function DashboardScreen({ navigation }: Props) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [selectedBranchId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -135,6 +138,9 @@ export default function DashboardScreen({ navigation }: Props) {
       <View style={styles.header}>
         <Text style={styles.title}>Dashboard</Text>
         <Text style={styles.subtitle}>Welcome to AutoCare</Text>
+        <View style={{ marginTop: 10 }}>
+          <BranchSwitcher />
+        </View>
       </View>
 
       {subscription?.canWrite === false ? (

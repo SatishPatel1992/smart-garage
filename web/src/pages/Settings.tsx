@@ -97,7 +97,7 @@ export default function Settings() {
           defaultGstRatePercent: Number(orgForm.defaultGstRatePercent) || 18,
           estimateValidityDays: Number(orgForm.estimateValidityDays) || 14,
           lowStockThreshold: Number(orgForm.lowStockThreshold) || 5,
-          invoiceDefaultFormat: orgForm.invoiceDefaultFormat,
+          invoiceDefaultFormat: 'tax',
           logoUrl: orgForm.logoUrl.trim() || null,
           defaultTaxRates: parsedRates.length > 0 ? parsedRates : [0, 5, 12, 18, 28],
           estimateTerms: orgForm.estimateTerms.trim() || null,
@@ -167,13 +167,6 @@ export default function Settings() {
               <div className="form-group">
                 <label>Currency</label>
                 <input className="form-control" value={orgForm.currency} onChange={(e) => setOrgForm((p) => ({ ...p, currency: e.target.value.toUpperCase() }))} />
-              </div>
-              <div className="form-group">
-                <label>Default Invoice Format</label>
-                <select className="form-control" value={orgForm.invoiceDefaultFormat} onChange={(e) => setOrgForm((p) => ({ ...p, invoiceDefaultFormat: e.target.value as 'tax' | 'proforma' }))}>
-                  <option value="tax">Tax Invoice</option>
-                  <option value="proforma">Proforma</option>
-                </select>
               </div>
               <div className="form-group">
                 <label>GST Enabled by Default</label>

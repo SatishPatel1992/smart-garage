@@ -29,12 +29,6 @@ import PageHeader from '../../components/PageHeader';
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
-const STAGES: { key: 'pending' | 'work_in_progress' | 'delivered'; label: string; icon: string }[] = [
-  { key: 'pending',          label: 'Pending',     icon: '🕐' },
-  { key: 'work_in_progress', label: 'In Progress', icon: '🔧' },
-  { key: 'delivered',        label: 'Delivered',   icon: '✅' },
-];
-
 const GST_CHIPS = [0, 5, 12, 18, 28];
 
 // ─── types ────────────────────────────────────────────────────────────────────
@@ -567,14 +561,6 @@ export default function JobDetail() {
     }
   };
 
-  const updateStage = async (stage: 'pending' | 'work_in_progress' | 'delivered') => {
-    if (!jobId) return;
-    try {
-      const updated = await jobsApi.updateStage(jobId, stage);
-      setJob(updated);
-    } catch { setError('Failed to update stage'); }
-  };
-
   // ── send to client ────────────────────────────────────────────────────────────
 
   const handleSendWhatsApp = () => {
@@ -694,8 +680,6 @@ export default function JobDetail() {
   }
   if (!job) return null;
 
-  const currentStageIndex = STAGES.findIndex(s => s.key === job.stage);
-
   // ─── render ──────────────────────────────────────────────────────────────────
 
   return (
@@ -719,66 +703,6 @@ export default function JobDetail() {
             <div className="alert-body">{error}</div>
           </div>
         )}
-
-        {/* ── Job progress stepper ── */}
-        <div className="card">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-            <div className="card-title">Job Progress</div>
-            {job.stage === 'delivered' && (
-              <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                Delivered jobs cannot be changed.
-              </span>
-            )}
-            {job.stage !== 'delivered' && currentStageIndex < STAGES.length - 1 && (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => updateStage(STAGES[currentStageIndex + 1].key)}
-              >
-                Mark as {STAGES[currentStageIndex + 1].label} →
-              </button>
-            )}
-          </div>
-          {/* Stepped progress bar */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 0 }}>
-            {STAGES.map((s, idx) => {
-              const done    = idx < currentStageIndex;
-              const current = idx === currentStageIndex;
-              return (
-                <div key={s.key} style={{ display: 'flex', alignItems: 'center', flex: idx < STAGES.length - 1 ? 1 : 0 }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-                    <div style={{
-                      width: 36, height: 36, borderRadius: '50%',
-                      background: done || current ? '#0d9488' : 'var(--bg-base)',
-                      border: `2px solid ${done || current ? '#0d9488' : 'var(--border)'}`,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontSize: 16,
-                      boxShadow: current ? '0 0 0 4px rgba(13,148,136,0.15)' : 'none',
-                      transition: 'all 0.2s',
-                    }}>
-                      {done ? '✓' : s.icon}
-                    </div>
-                    <span style={{
-                      fontSize: '0.75rem',
-                      fontWeight: current ? 700 : 500,
-                      color: done || current ? '#0d9488' : 'var(--text-muted)',
-                      whiteSpace: 'nowrap',
-                    }}>
-                      {s.label}
-                    </span>
-                  </div>
-                  {idx < STAGES.length - 1 && (
-                    <div style={{
-                      flex: 1, height: 3, margin: '0 8px', marginTop: -18,
-                      background: done ? '#0d9488' : 'var(--border)',
-                      borderRadius: 2, transition: 'background 0.3s',
-                    }} />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
 
         {/* ── Customer + Vehicle cards ── */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14, marginBottom: 0 }}>
@@ -2008,7 +1932,7 @@ function EstimateView({
                     onClick={() => onPrintInvoice(inv, printMode)}
                     title={printMode === 'insurance' ? 'Insurance copy' : 'Customer copy'}
                   >
-                    {printMode === 'insurance' ? '🛡 Insurance Invoice' : '🖨 Customer Invoice'}
+                    {printMode === 'insurance' ? '🛡 Insurance tax invoice' : '🖨 Tax invoice'}
                   </button>
                   <button
                     type="button"

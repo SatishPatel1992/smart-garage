@@ -4,6 +4,8 @@
  * A local http:// address needs a native rebuild with cleartext traffic allowed.
  */
 
+import { getActiveBranchId } from '../auth/branch';
+
 const DEFAULT_BASE_URL = 'https://autocareapi.sptechsolution.com';
 
 const getBaseUrl = (): string => {
@@ -17,6 +19,8 @@ let accessToken: string | null = null;
 export function setAccessToken(token: string | null): void {
   accessToken = token;
 }
+
+export { getActiveBranchId, setActiveBranchId, loadActiveBranchId } from '../auth/branch';
 
 export function getAccessToken(): string | null {
   return accessToken;
@@ -39,6 +43,8 @@ async function request<T>(path: string, opts: RequestOpts = {}): Promise<T> {
     ...((init.headers as Record<string, string>) ?? {}),
   };
   if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
+  const branchId = getActiveBranchId();
+  if (branchId) headers['X-Branch-Id'] = branchId;
 
   const res = await fetch(url, {
     ...init,
@@ -64,13 +70,13 @@ export type LoginResponse = {
   accessToken: string;
   refreshToken: string;
   expiresIn: string;
-  user: { id: string; email: string; name: string | null; role: string | null };
+  user: { id: string; email: string; name: string | null; role: string | null; branchId?: string | null };
 };
 
 export type RefreshResponse = {
   accessToken: string;
   expiresIn: string;
-  user: { id: string; email: string; name: string | null; role: string | null };
+  user: { id: string; email: string; name: string | null; role: string | null; branchId?: string | null };
 };
 
 export const auth = {
@@ -133,6 +139,7 @@ export type JobCardDto = {
   vehicle: { id: string; registrationNo: string; make: string; model: string; year?: number; vin?: string; type?: string; fuel?: string };
   insuranceCompanyId?: string;
   insuranceCompany?: { id: string; name: string };
+  branch?: { id: string; name: string; address?: string | null; phone?: string | null; gstin?: string | null };
   complaints: string;
   odometerReading: number;
   photos: string[];
@@ -172,8 +179,34 @@ export const jobs = {
     request<JobCardDto>(`/jobs/${id}`, { method: 'PATCH', body: { stage } }),
 };
 
+export type BranchDto = {
+  id: string;
+  name: string;
+  code: string;
+  address: string | null;
+  phone: string | null;
+  gstin: string | null;
+  isDefault: boolean;
+  isActive: boolean;
+  createdAt: string;
+};
+
+export type BranchesResponse = {
+  branches: BranchDto[];
+  maxBranches: number;
+  canCreate: boolean;
+};
+
+export const branches = {
+  list: () => request<BranchesResponse>('/branches'),
+  create: (body: { name: string; address?: string; phone?: string; gstin?: string }) =>
+    request<BranchDto>('/branches', { method: 'POST', body }),
+  update: (id: string, body: { name?: string; address?: string | null; phone?: string | null; gstin?: string | null; isActive?: boolean }) =>
+    request<BranchDto>(`/branches/${id}`, { method: 'PATCH', body }),
+};
+
 export type MeResponse = {
-  user: { id: string; email: string; name: string | null; role: string | null };
+  user: { id: string; email: string; name: string | null; role: string | null; branchId?: string | null };
   organization: {
     id: string;
     name: string;
@@ -280,10 +313,19 @@ export type CreateUserBody = {
   role: UserRole;
 };
 
+export type UpdateUserBody = {
+  role?: UserRole;
+  isActive?: boolean;
+};
+
 export const users = {
   list: () => request<{ users: UserDto[] }>('/users'),
   create: (body: CreateUserBody) =>
     request<{ id: string; email: string; name: string | null; role: string | null; createdAt: string }>('/users', { method: 'POST', body }),
+  update: (id: string, body: UpdateUserBody) =>
+    request<UserDto>(`/users/${id}`, { method: 'PATCH', body }),
+  resetPassword: (id: string, newPassword: string) =>
+    request<{ ok: boolean }>(`/users/${id}/reset-password`, { method: 'POST', body: { newPassword } }),
 };
 
 export type ServiceItemDto = {
@@ -349,6 +391,12 @@ export type InsuranceCompanyDto = { id: string; name: string };
 
 export const insurance = {
   list: () => request<{ companies: InsuranceCompanyDto[] }>('/insurance-companies'),
+  create: (body: { name: string }) =>
+    request<InsuranceCompanyDto>('/insurance-companies', { method: 'POST', body }),
+  update: (id: string, body: { name: string }) =>
+    request<InsuranceCompanyDto>(`/insurance-companies/${id}`, { method: 'PATCH', body }),
+  delete: (id: string) =>
+    request<{ ok: boolean }>(`/insurance-companies/${id}`, { method: 'DELETE' }),
 };
 
 // ----- Estimates -----
@@ -379,6 +427,7 @@ export type EstimateDto = {
   jobCardId: string;
   status: string;
   totalAmount: number;
+  discountAmount?: number;
   validUntil?: string;
   sentAt?: string;
   approvedAt?: string;
@@ -401,6 +450,7 @@ export type CreateEstimateBody = {
     insurancePayableValue?: number;
   }>;
   totalAmount: number;
+  discountAmount?: number;
   validUntil?: string;
 };
 
@@ -415,6 +465,7 @@ export type AddRevisionBody = {
     insurancePayableValue?: number;
   }>;
   totalAmount: number;
+  discountAmount?: number;
   note?: string;
 };
 
@@ -439,6 +490,8 @@ export const estimates = {
     request<EstimateDto>(`/estimates?jobCardId=${encodeURIComponent(jobCardId)}`),
   updateStatus: (id: string, status: 'draft' | 'sent' | 'approved' | 'rejected') =>
     request<EstimateDto>(`/estimates/${id}`, { method: 'PATCH', body: { status } }),
+  updateDiscount: (id: string, discountAmount: number) =>
+    request<EstimateDto>(`/estimates/${id}`, { method: 'PATCH', body: { discountAmount } }),
   addRevision: (id: string, body: AddRevisionBody) =>
     request<EstimateDto>(`/estimates/${id}/revisions`, { method: 'POST', body }),
 };
@@ -629,10 +682,78 @@ export const parts = {
     request<PartDto>('/parts', { method: 'POST', body }),
   update: (id: string, body: { name?: string; quantity?: number; minQuantity?: number; unit?: string; price?: number; costPrice?: number | null; vendorId?: string | null }) =>
     request<PartDto>(`/parts/${id}`, { method: 'PATCH', body }),
+  importFromServiceItems: () =>
+    request<{ ok: boolean; createdCount: number; totalSource: number }>('/parts/import-service-items', { method: 'POST', body: {} }),
   receive: (body: { name: string; quantity: number; price?: number }) =>
     request<{ id: string; name: string; quantity: number }>('/parts/receive', { method: 'POST', body }),
   jobNeeds: (jobCardId?: string) =>
     request<JobPartNeedsDto>(`/parts/job-needs${jobCardId ? `?jobCardId=${encodeURIComponent(jobCardId)}` : ''}`),
+};
+
+export type PurchaseOrderLineDto = {
+  id: string;
+  partId: string;
+  partCode: string;
+  partName: string;
+  quantityOrdered: number;
+  quantityReceived: number;
+  unitCost: number;
+  taxRatePercent: number;
+  lineAmount: number;
+};
+
+export type PurchaseOrderDto = {
+  id: string;
+  poNumber: string;
+  vendorId: string;
+  vendorName: string;
+  status: 'draft' | 'sent' | 'partially_received' | 'received' | 'cancelled';
+  expectedDate?: string | null;
+  notes?: string | null;
+  subtotalAmount: number;
+  taxAmount: number;
+  totalAmount: number;
+  createdAt: string;
+  lines: PurchaseOrderLineDto[];
+};
+
+export const purchaseOrders = {
+  list: () => request<{ purchaseOrders: PurchaseOrderDto[] }>('/purchase-orders'),
+  reorderSuggestions: () => request<{ suggestions: Array<{ partId: string; code: string; name: string; currentQty: number; minQty: number; unit: string; vendorId?: string | null; vendorName?: string | null; recommendedOrderQty: number }> }>('/purchase-orders/reorder-suggestions'),
+  create: (body: { vendorId: string; expectedDate?: string; notes?: string; lines: Array<{ partId: string; quantityOrdered: number; unitCost: number; taxRatePercent?: number }> }) =>
+    request<PurchaseOrderDto>('/purchase-orders', { method: 'POST', body }),
+  updateStatus: (id: string, status: PurchaseOrderDto['status']) =>
+    request<{ id: string; status: PurchaseOrderDto['status'] }>(`/purchase-orders/${id}/status`, { method: 'PATCH', body: { status } }),
+  receive: (id: string, lines: Array<{ lineId: string; quantityReceivedNow: number }>) =>
+    request<{ ok: boolean }>(`/purchase-orders/${id}/receive`, { method: 'POST', body: { lines } }),
+};
+
+export type VehicleModelDto = {
+  id: string;
+  name: string;
+  makeId: string;
+};
+
+export type VehicleMakeDto = {
+  id: string;
+  name: string;
+  models: VehicleModelDto[];
+};
+
+export const vehicleMakes = {
+  list: () => request<{ makes: VehicleMakeDto[] }>('/vehicle-makes'),
+  create: (body: { name: string }) =>
+    request<VehicleMakeDto>('/vehicle-makes', { method: 'POST', body }),
+  update: (id: string, body: { name?: string }) =>
+    request<VehicleMakeDto>(`/vehicle-makes/${id}`, { method: 'PATCH', body }),
+  delete: (id: string) =>
+    request<{ ok: boolean }>(`/vehicle-makes/${id}`, { method: 'DELETE' }),
+  createModel: (makeId: string, body: { name: string }) =>
+    request<VehicleModelDto>(`/vehicle-makes/${makeId}/models`, { method: 'POST', body }),
+  updateModel: (makeId: string, modelId: string, body: { name?: string }) =>
+    request<VehicleModelDto>(`/vehicle-makes/${makeId}/models/${modelId}`, { method: 'PATCH', body }),
+  deleteModel: (makeId: string, modelId: string) =>
+    request<{ ok: boolean }>(`/vehicle-makes/${makeId}/models/${modelId}`, { method: 'DELETE' }),
 };
 
 export type StockMovementDto = {

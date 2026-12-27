@@ -1,10 +1,10 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, Alert, Modal, TextInput } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { MoreStackParamList } from '../../navigation/MoreStack';
 import { users as usersApi } from '../../api/client';
-import type { UserDto } from '../../api/client';
+import type { UserDto, UserRole } from '../../api/client';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'Users'>;
 
@@ -22,6 +22,10 @@ export default function UsersScreen({ navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editingUser, setEditingUser] = useState<UserDto | null>(null);
+  const [editRole, setEditRole] = useState<UserRole>('advisor');
+  const [resetUser, setResetUser] = useState<UserDto | null>(null);
+  const [newPassword, setNewPassword] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -86,6 +90,24 @@ export default function UsersScreen({ navigation }: Props) {
                 <Text style={styles.inactiveBadgeText}>Inactive</Text>
               </View>
             )}
+            <View style={{ gap: 6 }}>
+              <TouchableOpacity onPress={() => { setEditingUser(item); setEditRole((item.role as UserRole) ?? 'advisor'); }}>
+                <Text style={{ color: '#3b82f6', fontWeight: '600' }}>Role</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={async () => {
+                try {
+                  const updated = await usersApi.update(item.id, { isActive: !item.isActive });
+                  setList((prev) => prev.map((x) => (x.id === item.id ? { ...x, isActive: updated.isActive } : x)));
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : 'Failed to update status');
+                }
+              }}>
+                <Text style={{ color: '#0d9488', fontWeight: '600' }}>{item.isActive ? 'Disable' : 'Enable'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => { setResetUser(item); setNewPassword(''); }}>
+                <Text style={{ color: '#b45309', fontWeight: '600' }}>Reset</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
       />
@@ -97,6 +119,72 @@ export default function UsersScreen({ navigation }: Props) {
         <Ionicons name="add" size={28} color="#fff" />
         <Text style={styles.fabText}>Add user</Text>
       </TouchableOpacity>
+      <Modal visible={!!editingUser} transparent animationType="fade" onRequestClose={() => setEditingUser(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.4)', justifyContent: 'center', padding: 24 }}>
+          <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 16 }}>
+            <Text style={{ fontSize: 17, fontWeight: '700', marginBottom: 10 }}>Change role</Text>
+            {(['admin', 'advisor', 'mechanic', 'accounts'] as UserRole[]).map((role) => (
+              <TouchableOpacity key={role} onPress={() => setEditRole(role)} style={{ paddingVertical: 10 }}>
+                <Text style={{ fontWeight: editRole === role ? '700' : '500', color: editRole === role ? '#1d4ed8' : '#334155' }}>{ROLE_LABELS[role]}</Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity
+              style={{ backgroundColor: '#3b82f6', borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginTop: 8 }}
+              onPress={async () => {
+                if (!editingUser) return;
+                try {
+                  const updated = await usersApi.update(editingUser.id, { role: editRole });
+                  setList((prev) => prev.map((u) => (u.id === editingUser.id ? { ...u, role: updated.role } : u)));
+                  setEditingUser(null);
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : 'Failed to update role');
+                }
+              }}
+            >
+              <Text style={{ color: '#fff', fontWeight: '700' }}>Save role</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setEditingUser(null)} style={{ marginTop: 10, alignItems: 'center' }}>
+              <Text style={{ color: '#64748b' }}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+      <Modal visible={!!resetUser} transparent animationType="fade" onRequestClose={() => setResetUser(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.4)', justifyContent: 'center', padding: 24 }}>
+          <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 16 }}>
+            <Text style={{ fontSize: 17, fontWeight: '700', marginBottom: 10 }}>Reset password</Text>
+            <TextInput
+              style={{ borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 10, padding: 10, marginBottom: 10 }}
+              value={newPassword}
+              onChangeText={setNewPassword}
+              placeholder="New password"
+              secureTextEntry
+            />
+            <TouchableOpacity
+              style={{ backgroundColor: '#3b82f6', borderRadius: 10, paddingVertical: 12, alignItems: 'center' }}
+              onPress={async () => {
+                if (!resetUser) return;
+                if (newPassword.length < 6) {
+                  Alert.alert('Password', 'Password must be at least 6 characters.');
+                  return;
+                }
+                try {
+                  await usersApi.resetPassword(resetUser.id, newPassword);
+                  setResetUser(null);
+                  Alert.alert('Done', `Password reset successful for ${resetUser.email}`);
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : 'Failed to reset password');
+                }
+              }}
+            >
+              <Text style={{ color: '#fff', fontWeight: '700' }}>Reset</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setResetUser(null)} style={{ marginTop: 10, alignItems: 'center' }}>
+              <Text style={{ color: '#64748b' }}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

@@ -15,12 +15,15 @@ import { useFocusEffect } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { MainTabParamList } from '../../navigation/MainTabs';
-import { A4_PDF, buildInvoiceHtml } from '../../utils/invoicePdf';
+import { buildInvoiceHtml } from '../../utils/invoicePdf';
+import { openHtmlAsPdf } from '../../utils/openPdf';
 import { useSettings } from '../../context/SettingsContext';
-import type { Invoice, InvoiceFormat, RecurringFrequency } from '../../types/models';
+import type { Invoice, RecurringFrequency } from '../../types/models';
 import { invoices as invoicesApi, creditNotes as creditNotesApi, customers as customersApi, recurringContracts as recurringApi, payments as paymentsApi } from '../../api/client';
 import type { InvoiceListItemDto, CreditNoteDto, RecurringContractDto, CustomerWithVehiclesDto, DayCloseDto } from '../../api/client';
 import { jobs as jobsApi } from '../../api/client';
+import { useBranch } from '../../context/BranchContext';
+import BranchSwitcher from '../../components/BranchSwitcher';
 import { estimates as estimatesApi } from '../../api/client';
 import type { JobCard } from '../../types/models';
 import type { Estimate } from '../../types/models';
@@ -79,6 +82,7 @@ function dtoToJobCard(d: JobCardDto): JobCard {
     vehicle: d.vehicle,
     insuranceCompanyId: d.insuranceCompanyId,
     insuranceCompany: d.insuranceCompany,
+    branch: d.branch,
     complaints: d.complaints,
     odometerReading: d.odometerReading,
     photos: d.photos ?? [],
@@ -97,13 +101,16 @@ function dtoToEstimate(d: EstimateDto): Estimate {
     status: d.status as Estimate['status'],
     lines: d.lines.map((l) => ({ ...l, type: l.type as 'part' | 'labour' })),
     totalAmount: d.totalAmount,
+    discountAmount: d.discountAmount,
     validUntil: d.validUntil,
     revisions: (d.revisions ?? []) as Estimate['revisions'],
+    createdAt: d.createdAt,
   };
 }
 
 export default function BillingScreen({ navigation }: Props) {
   const { organization, isGstEnabled } = useSettings();
+  const { selectedBranchId } = useBranch();
   const [tab, setTab] = useState<TabType>('invoices');
   const [invoices, setInvoices] = useState<InvoiceWithJobNumber[]>([]);
   const [invoicesLoading, setInvoicesLoading] = useState(true);
@@ -153,7 +160,7 @@ export default function BillingScreen({ navigation }: Props) {
     customersApi.list().then((res) => setCustomers(res.customers)).catch(() => setCustomers([]));
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
     paymentsApi.dayClose(today).then(setDayClose).catch(() => setDayClose(null));
-  }, [refreshInvoices, refreshCreditNotes, refreshRecurring]);
+  }, [refreshInvoices, refreshCreditNotes, refreshRecurring, selectedBranchId]);
 
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
@@ -162,10 +169,8 @@ export default function BillingScreen({ navigation }: Props) {
     (navigation as any).navigate('Jobs', { screen: 'JobDetail', params: { jobId: jobCardId } });
   };
 
-  const shareInvoicePdf = async (inv: Invoice, format: InvoiceFormat) => {
+  const shareInvoicePdf = async (inv: Invoice) => {
     try {
-      const { printToFileAsync } = await import('expo-print');
-      const { shareAsync } = await import('expo-sharing');
       let job: JobCard | undefined;
       let est: Estimate | undefined;
       if (!inv.jobCardId.startsWith('amc-')) {
@@ -179,25 +184,28 @@ export default function BillingScreen({ navigation }: Props) {
         } catch (_) {}
       }
       const company = organization
-        ? { name: organization.name, address: organization.address, phone: organization.phone, gstin: organization.gstin, logoUrl: organization.settings?.logoUrl ?? null }
+        ? {
+            name: organization.name,
+            address: job?.branch?.address || organization.address,
+            phone: job?.branch?.phone || organization.phone,
+            gstin: job?.branch?.gstin || organization.gstin,
+            logoUrl: organization.settings?.logoUrl ?? null,
+          }
         : undefined;
       const billToOverride =
         inv.billToType === 'insurance' && job?.insuranceCompany
           ? { name: job.insuranceCompany.name, address: null, phone: null, gstin: null }
           : undefined;
-      const html = buildInvoiceHtml(inv, format, job ?? undefined, est ?? undefined, company, isGstEnabled(), billToOverride);
-      const { uri } = await printToFileAsync({ html, ...A4_PDF });
-      await shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `Invoice ${inv.invoiceNumber}` });
+      const html = buildInvoiceHtml(inv, 'tax', job ?? undefined, est ?? undefined, company, isGstEnabled(), billToOverride);
+      await openHtmlAsPdf(html, `Tax invoice ${inv.invoiceNumber}`);
     } catch (e) {
-      Alert.alert('PDF', e instanceof Error ? e.message : 'Install: npx expo install expo-print expo-sharing');
+      Alert.alert('PDF', e instanceof Error ? e.message : 'Could not open the tax invoice PDF.');
     }
   };
 
   /** Generate invoice PDF and open share sheet so user can send via WhatsApp (or other apps). */
-  const sendInvoicePdf = async (inv: Invoice, format: InvoiceFormat = 'tax') => {
+  const sendInvoicePdf = async (inv: Invoice) => {
     try {
-      const { printToFileAsync } = await import('expo-print');
-      const { shareAsync } = await import('expo-sharing');
       let job: JobCard | undefined;
       let est: Estimate | undefined;
       if (!inv.jobCardId.startsWith('amc-')) {
@@ -211,17 +219,22 @@ export default function BillingScreen({ navigation }: Props) {
         } catch (_) {}
       }
       const company = organization
-        ? { name: organization.name, address: organization.address, phone: organization.phone, gstin: organization.gstin, logoUrl: organization.settings?.logoUrl ?? null }
+        ? {
+            name: organization.name,
+            address: job?.branch?.address || organization.address,
+            phone: job?.branch?.phone || organization.phone,
+            gstin: job?.branch?.gstin || organization.gstin,
+            logoUrl: organization.settings?.logoUrl ?? null,
+          }
         : undefined;
       const billToOverride =
         inv.billToType === 'insurance' && job?.insuranceCompany
           ? { name: job.insuranceCompany.name, address: null, phone: null, gstin: null }
           : undefined;
-      const html = buildInvoiceHtml(inv, format, job ?? undefined, est ?? undefined, company, isGstEnabled(), billToOverride);
-      const { uri } = await printToFileAsync({ html, ...A4_PDF });
-      await shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `Send invoice ${inv.invoiceNumber} (e.g. via WhatsApp)` });
+      const html = buildInvoiceHtml(inv, 'tax', job ?? undefined, est ?? undefined, company, isGstEnabled(), billToOverride);
+      await openHtmlAsPdf(html, `Send tax invoice ${inv.invoiceNumber}`);
     } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Could not generate or share PDF. Install: npx expo install expo-print expo-sharing');
+      Alert.alert('Error', e instanceof Error ? e.message : 'Could not open the tax invoice PDF.');
     }
   };
 
@@ -306,6 +319,9 @@ export default function BillingScreen({ navigation }: Props) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
+        <BranchSwitcher />
+      </View>
       <View style={styles.tabWrapper}>
         <View style={styles.tabTrack}>
           {tabOptions.map(({ key, label }) => (
@@ -390,17 +406,13 @@ export default function BillingScreen({ navigation }: Props) {
                   <Text style={styles.date}>{inv.createdAt ? new Date(inv.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</Text>
                 </TouchableOpacity>
                 <View style={styles.actions}>
-                  <TouchableOpacity style={styles.actionBtn} onPress={() => shareInvoicePdf(inv, 'proforma')}>
-                    <Ionicons name="document-outline" size={18} color="#3b82f6" />
-                    <Text style={styles.actionText}>Proforma</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.actionBtn} onPress={() => shareInvoicePdf(inv, 'tax')}>
+                  <TouchableOpacity style={styles.actionBtn} onPress={() => shareInvoicePdf(inv)}>
                     <Ionicons name="document-text" size={18} color="#3b82f6" />
-                    <Text style={styles.actionText}>Tax (FR-062)</Text>
+                    <Text style={styles.actionText}>Tax invoice</Text>
                   </TouchableOpacity>
                   {!isAmc && (
                     <>
-                      <TouchableOpacity style={styles.actionBtn} onPress={() => sendInvoicePdf(inv, 'tax')}>
+                      <TouchableOpacity style={styles.actionBtn} onPress={() => sendInvoicePdf(inv)}>
                         <Ionicons name="logo-whatsapp" size={18} color="#22c55e" />
                         <Text style={styles.actionText}>Send PDF</Text>
                       </TouchableOpacity>

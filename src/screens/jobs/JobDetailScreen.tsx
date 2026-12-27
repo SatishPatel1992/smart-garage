@@ -23,7 +23,6 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { JobsStackParamList } from '../../navigation/JobsStack';
 import type {
   JobCard,
-  JobStage,
   EstimateItemLine,
   PartOrLabourItem,
   Estimate,
@@ -35,17 +34,13 @@ import type {
 import { jobs as jobsApi, serviceItems as serviceItemsApi, insurance as insuranceApi, estimates as estimatesApi, invoices as invoicesApi, users as usersApi, publicEstimateUrl, parts as partsApi } from '../../api/client';
 import type { ServiceItemDto, InsuranceCompanyDto, EstimateDto, InvoiceDto, JobCardDto, UserDto, JobPartNeedsDto } from '../../api/client';
 import { useSettings } from '../../context/SettingsContext';
-import { A4_PDF, buildInvoiceHtml as buildInvoiceHtmlPdf } from '../../utils/invoicePdf';
+import { buildInvoiceHtml as buildInvoiceHtmlPdf } from '../../utils/invoicePdf';
 import { buildEstimateHtml } from '../../utils/estimatePdf';
+import { openHtmlAsPdf } from '../../utils/openPdf';
+import { allocatePreTaxDiscount, computePartyInvoice, splitGst } from '../../utils/gstDiscount';
 
 type Props = NativeStackScreenProps<JobsStackParamList, 'JobDetail'>;
 
-const STAGE_ORDER: JobStage[] = ['pending', 'work_in_progress', 'delivered'];
-const STAGE_LABELS: Record<JobStage, string> = {
-  pending: 'Pending',
-  work_in_progress: 'Work In Progress',
-  delivered: 'Delivered',
-};
 
 function round2(n: number) {
   return Math.round(n * 100) / 100;
@@ -81,6 +76,7 @@ function mapDtoToJobCard(d: JobCardDto): JobCard {
     vehicle: d.vehicle,
     insuranceCompanyId: d.insuranceCompanyId,
     insuranceCompany: d.insuranceCompany,
+    branch: d.branch,
     complaints: d.complaints,
     odometerReading: d.odometerReading,
     photos: d.photos ?? [],
@@ -109,6 +105,7 @@ function mapDtoToEstimate(d: EstimateDto): Estimate {
       ...(l.insurancePayableValue != null && { insurancePayableValue: l.insurancePayableValue }),
     })),
     totalAmount: d.totalAmount,
+    discountAmount: d.discountAmount,
     status: d.status as Estimate['status'],
     sentAt: d.sentAt,
     approvedAt: d.approvedAt,
@@ -187,6 +184,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   const [showItemsDropdown, setShowItemsDropdown] = useState(false);
   const [includeGST, setIncludeGST] = useState(true);
   const [estimateLines, setEstimateLines] = useState<EstimateItemLine[]>([]);
+  const [discountInput, setDiscountInput] = useState('0');
   const [selectedInsuranceId, setSelectedInsuranceId] = useState<string | null>(null);
   const [showInsuranceDropdown, setShowInsuranceDropdown] = useState(false);
   const [jobEstimate, setJobEstimate] = useState<Estimate | null>(null);
@@ -270,6 +268,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         if (cancelled) return;
         const est = mapDtoToEstimate(d);
         setJobEstimate(est);
+        setDiscountInput(String(d.discountAmount ?? 0));
         setEstimateLines(
           est.lines.map((l, i) => {
             const subtotal = l.quantity * l.unitPrice;
@@ -310,26 +309,52 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   }, [jobId]);
 
   const selectedInsurance = insuranceCompanies.find((c) => c.id === selectedInsuranceId);
+  const gstOn = settings.isGstEnabled();
+  const allocatedLines = useMemo(
+    () => allocatePreTaxDiscount(
+      estimateLines.map((l) => ({
+        ...l,
+        taxable: round2(l.quantity * l.unitPrice),
+        taxPct: gstOn ? l.taxRatePercent : 0,
+      })),
+      Number(discountInput) || 0,
+    ),
+    [estimateLines, discountInput, gstOn],
+  );
   const estimateSubtotal = useMemo(
-    () => round2(estimateLines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0)),
-    [estimateLines]
+    () => round2(allocatedLines.reduce((sum, l) => sum + l.taxable, 0)),
+    [allocatedLines],
+  );
+  const estimateDiscount = useMemo(
+    () => round2(allocatedLines.reduce((sum, l) => sum + l.discount, 0)),
+    [allocatedLines],
+  );
+  const taxableValue = useMemo(
+    () => round2(allocatedLines.reduce((sum, l) => sum + l.taxableAfter, 0)),
+    [allocatedLines],
   );
   const estimateTotalTax = useMemo(
-    () => round2(estimateLines.reduce((sum, l) => sum + l.taxAmount, 0)),
-    [estimateLines]
+    () => round2(allocatedLines.reduce((sum, l) => sum + l.taxAmt, 0)),
+    [allocatedLines],
   );
   const hasInsuranceSelected = selectedInsurance != null && selectedInsurance.name !== 'No insurance';
-  const { insuranceTotal, customerTotal } = useMemo(() => {
-    if (!hasInsuranceSelected) return { insuranceTotal: 0, customerTotal: estimateSubtotal };
-    let ins = 0;
-    let cust = 0;
-    estimateLines.forEach((l) => {
-      const { insuranceAmount, customerAmount } = getLinePayableSplit(l);
-      ins += insuranceAmount;
-      cust += customerAmount;
-    });
-    return { insuranceTotal: round2(ins), customerTotal: round2(cust) };
-  }, [hasInsuranceSelected, estimateLines, estimateSubtotal]);
+  const moneyLines = useMemo(() => estimateLines.map((l) => ({
+    description: l.description,
+    type: l.type,
+    quantity: l.quantity,
+    unitPrice: l.unitPrice,
+    amount: l.lineTotal,
+    insurancePayableMode: l.insurancePayableMode,
+    insurancePayableValue: l.insurancePayableValue,
+  })), [estimateLines]);
+  const insuranceTotal = useMemo(
+    () => computePartyInvoice(moneyLines, estimateDiscount, 'insurance').totalAmount,
+    [moneyLines, estimateDiscount],
+  );
+  const customerTotal = useMemo(
+    () => computePartyInvoice(moneyLines, estimateDiscount, hasInsuranceSelected ? 'customer' : 'full').totalAmount,
+    [moneyLines, estimateDiscount, hasInsuranceSelected],
+  );
 
   if (jobLoading) {
     return (
@@ -347,7 +372,6 @@ export default function JobDetailScreen({ route, navigation }: Props) {
     );
   }
 
-  const currentStageIndex = STAGE_ORDER.indexOf(job.stage);
   const delivered = job.stage === 'delivered';
   const estimateExpired = jobEstimate?.validUntil ? new Date(jobEstimate.validUntil) < new Date() : false;
   const gstEnabled = settings.isGstEnabled();
@@ -422,9 +446,19 @@ export default function JobDetailScreen({ route, navigation }: Props) {
     setEstimateLines((prev) => prev.filter((l) => l.id !== id));
   };
 
-  const estimateTotalAmount = round2(estimateSubtotal + estimateTotalTax);
-  const estimateSgst = round2(estimateTotalTax / 2);
-  const estimateCgst = round2(estimateTotalTax / 2);
+  const estimateTotalAmount = round2(taxableValue + estimateTotalTax);
+  const { sgst: estimateSgst, cgst: estimateCgst } = splitGst(estimateTotalTax);
+  const discountEditable = !delivered && (!jobEstimate || jobEstimate.status === 'draft' || jobEstimate.status === 'sent');
+
+  const persistDiscount = async () => {
+    if (!jobEstimate || (jobEstimate.status !== 'draft' && jobEstimate.status !== 'sent')) return jobEstimate;
+    if (round2(jobEstimate.discountAmount ?? 0) === estimateDiscount) return jobEstimate;
+    const d = await estimatesApi.updateDiscount(jobEstimate.id, estimateDiscount);
+    const next = mapDtoToEstimate(d);
+    setJobEstimate(next);
+    setDiscountInput(String(d.discountAmount ?? estimateDiscount));
+    return next;
+  };
 
   const createEstimate = async () => {
     if (estimateLines.length === 0) {
@@ -449,10 +483,12 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         jobCardId: job.id,
         lines,
         totalAmount: estimateTotalAmount,
+        discountAmount: estimateDiscount,
         validUntil: validUntilStr,
       });
       const estimate = mapDtoToEstimate(d);
       setJobEstimate(estimate);
+      setDiscountInput(String(d.discountAmount ?? estimateDiscount));
       setJob((current) => current.stage === 'pending' ? { ...current, stage: 'work_in_progress' } : current);
       setEstimateLines(
         estimate.lines.map((l, i) => {
@@ -498,6 +534,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
 
   const doSendEstimate = () => {
     if (!jobEstimate) return;
+    void persistDiscount().catch(() => undefined);
     const link = publicEstimateUrl(jobEstimate.id);
     const message = `Hi, please view and approve/reject your estimate: ${link}`;
     const options = ['WhatsApp', 'Email', 'Copy link', 'Cancel'];
@@ -565,43 +602,33 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   const shareEstimateAsPdf = async () => {
     if (!jobEstimate || !job) return;
     try {
-      const { printToFileAsync } = await import('expo-print');
-      const { shareAsync } = await import('expo-sharing');
       const org = settings.organization
         ? {
             name: settings.organization.name,
-            address: settings.organization.address,
-            phone: settings.organization.phone,
-            gstin: settings.organization.gstin,
+            address: job.branch?.address || settings.organization.address,
+            phone: job.branch?.phone || settings.organization.phone,
+            gstin: job.branch?.gstin || settings.organization.gstin,
             estimateTerms: settings.organization.settings?.estimateTerms,
           }
         : { name: 'AutoCare' };
       const html = buildEstimateHtml(jobEstimate, job, org);
-      const { uri } = await printToFileAsync({ html, ...A4_PDF });
-      await shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `Estimate ${jobEstimate.estimateNumber}` });
+      await openHtmlAsPdf(html, `Estimate ${jobEstimate.estimateNumber}`);
     } catch (e) {
-      Alert.alert(
-        'PDF',
-        'Generate & share as PDF. Install: npx expo install expo-print expo-sharing',
-        undefined
-      );
+      Alert.alert('PDF', e instanceof Error ? e.message : 'Could not open the estimate PDF.');
     }
   };
 
-  const shareInvoiceAsPdf = async (inv: Invoice, format: InvoiceFormat) => {
+  const shareInvoiceAsPdf = async (inv: Invoice) => {
     if (!jobEstimate) return;
     try {
-      const { printToFileAsync } = await import('expo-print');
-      const { shareAsync } = await import('expo-sharing');
       const billToOverride =
         inv.billToType === 'insurance' && job?.insuranceCompany
           ? { name: job.insuranceCompany.name, address: null, phone: null, gstin: null }
           : null;
-      const html = buildInvoiceHtml(inv, job, jobEstimate, format, billToOverride);
-      const { uri } = await printToFileAsync({ html, ...A4_PDF });
-      await shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `Invoice ${inv.invoiceNumber}` });
+      const html = buildInvoiceHtml(inv, job, jobEstimate, 'tax', billToOverride);
+      await openHtmlAsPdf(html, `Tax invoice ${inv.invoiceNumber}`);
     } catch (e) {
-      Alert.alert('PDF', 'Install: npx expo install expo-print expo-sharing', undefined);
+      Alert.alert('PDF', e instanceof Error ? e.message : 'Could not open the tax invoice PDF.');
     }
   };
 
@@ -615,9 +642,9 @@ export default function JobDetailScreen({ route, navigation }: Props) {
     const company = settings.organization
       ? {
           name: settings.organization.name,
-          address: settings.organization.address,
-          phone: settings.organization.phone,
-          gstin: settings.organization.gstin,
+          address: j.branch?.address || settings.organization.address,
+          phone: j.branch?.phone || settings.organization.phone,
+          gstin: j.branch?.gstin || settings.organization.gstin,
           logoUrl: settings.organization.settings?.logoUrl ?? null,
         }
       : null;
@@ -639,9 +666,11 @@ export default function JobDetailScreen({ route, navigation }: Props) {
       const d = await estimatesApi.addRevision(jobEstimate.id, {
         lines,
         totalAmount: estimateTotalAmount,
+        discountAmount: estimateDiscount,
         note: 'Revision after customer request',
       });
       setJobEstimate(mapDtoToEstimate(d));
+      setDiscountInput(String(d.discountAmount ?? estimateDiscount));
       Alert.alert('Revision saved', 'New version added to history.');
     } catch (err) {
       Alert.alert('Error', err instanceof Error ? err.message : 'Failed to save revision.');
@@ -674,6 +703,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
     const labourTotal = jobEstimate.lines.filter((l) => l.type === 'labour').reduce((s, l) => s + l.amount, 0);
     const taxTotal = estimateTotalTax;
     try {
+      await persistDiscount();
       const res = await invoicesApi.create({
         jobCardId: job.id,
         estimateId: jobEstimate.id,
@@ -681,8 +711,8 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         partsAmount: round2(partsTotal),
         labourAmount: round2(labourTotal),
         taxAmount: round2(taxTotal),
-        discountAmount: 0,
-        totalAmount: jobEstimate.totalAmount,
+        discountAmount: estimateDiscount,
+        totalAmount: estimateTotalAmount,
         lines: jobEstimate.lines.map((l) => ({
           description: l.description,
           type: l.type,
@@ -767,15 +797,6 @@ export default function JobDetailScreen({ route, navigation }: Props) {
     }
   };
 
-  const updateStage = (newStage: JobStage) => {
-    setUpdating(true);
-    jobsApi
-      .updateStage(job.id, newStage)
-      .then((d) => setJob(mapDtoToJobCard(d)))
-      .catch(() => Alert.alert('Error', 'Failed to update job stage.'))
-      .finally(() => setUpdating(false));
-  };
-
   const assignMechanic = (mechanicId: string) => {
     const mechanic = mechanics.find((m) => m.id === mechanicId);
     setUpdating(true);
@@ -787,11 +808,6 @@ export default function JobDetailScreen({ route, navigation }: Props) {
       })
       .catch((e) => Alert.alert('Error', e instanceof Error ? e.message : 'Failed to assign mechanic.'))
       .finally(() => setUpdating(false));
-  };
-
-  const addPhoto = () => {
-    // TODO FR-023: expo-image-picker upload to job card
-    Alert.alert('Photos', 'Photo upload will be integrated with API.');
   };
 
   const assignedMechanicName = job.assignedMechanicName
@@ -817,38 +833,6 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         {job.intakeMode === 'booking' && job.scheduledAt ? (
           <Text style={styles.hint}>Booked for {new Date(job.scheduledAt).toLocaleString()}</Text>
         ) : null}
-        <View style={styles.stageRow}>
-          {STAGE_ORDER.map((stage, index) => {
-            const isActive = index <= currentStageIndex;
-            const isCurrent = job.stage === stage;
-            return (
-              <View key={stage} style={styles.stageItem}>
-                <View
-                  style={[
-                    styles.stageDot,
-                    isActive && styles.stageDotActive,
-                    isCurrent && styles.stageDotCurrent,
-                  ]}
-                />
-                <Text style={[styles.stageLabel, isActive && styles.stageLabelActive]}>
-                  {STAGE_LABELS[stage]}
-                </Text>
-                {index < STAGE_ORDER.length - 1 && <View style={styles.stageLine} />}
-              </View>
-            );
-          })}
-        </View>
-        {job.stage !== 'delivered' && currentStageIndex < STAGE_ORDER.length - 1 && (
-          <TouchableOpacity
-            style={styles.progressButton}
-            onPress={() => updateStage(STAGE_ORDER[currentStageIndex + 1])}
-            disabled={updating}
-          >
-            <Text style={styles.progressButtonText}>
-              Mark as {STAGE_LABELS[STAGE_ORDER[currentStageIndex + 1]]}
-            </Text>
-          </TouchableOpacity>
-        )}
         {delivered ? (
           <Text style={styles.hint}>This job is delivered. Nothing else can be changed.</Text>
         ) : null}
@@ -876,29 +860,6 @@ export default function JobDetailScreen({ route, navigation }: Props) {
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Complaints</Text>
         <Text style={styles.complaints}>{job.complaints}</Text>
-      </View>
-
-      <View style={styles.card}>
-        <View style={styles.cardTitleRow}>
-          <Text style={styles.cardTitle}>Photos</Text>
-          {!delivered ? (
-            <TouchableOpacity onPress={addPhoto}>
-              <Ionicons name="add-circle-outline" size={24} color="#3b82f6" />
-            </TouchableOpacity>
-          ) : null}
-        </View>
-        {job.photos.length === 0 ? (
-          <TouchableOpacity style={styles.photoPlaceholder} onPress={addPhoto} disabled={delivered}>
-            <Ionicons name="images-outline" size={40} color="#94a3b8" />
-            <Text style={styles.photoPlaceholderText}>Add photos</Text>
-          </TouchableOpacity>
-        ) : (
-          <View style={styles.photoRow}>
-            {job.photos.map((uri, i) => (
-              <View key={i} style={styles.photoThumb} />
-            ))}
-          </View>
-        )}
       </View>
 
       <View style={styles.card}>
@@ -1165,7 +1126,9 @@ export default function JobDetailScreen({ route, navigation }: Props) {
           </View>
         ) : (
           <>
-            {estimateLines.map((line) => (
+            {estimateLines.map((line) => {
+              const figure = allocatedLines.find((row) => row.id === line.id);
+              return (
               <View key={line.id} style={styles.estimateLineCard}>
                 <View style={styles.estimateLineRow1}>
                   <Text style={styles.estimateLineName} numberOfLines={1}>{line.description}</Text>
@@ -1276,11 +1239,13 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                   </View>
                 )}
                 <View style={styles.estimateLineTotals}>
-                  {gstEnabled && <Text style={styles.estimateLineTaxLabel}>Tax: ₹{line.taxAmount.toFixed(2)}</Text>}
-                  <Text style={styles.estimateLineTotal}>Total: ₹{line.lineTotal.toLocaleString('en-IN')}</Text>
+                  {(figure?.discount ?? 0) > 0 ? <Text style={styles.estimateLineTaxLabel}>Discount: ₹{(figure?.discount ?? 0).toFixed(2)}</Text> : null}
+                  {gstEnabled && <Text style={styles.estimateLineTaxLabel}>Tax: ₹{(figure?.taxAmt ?? line.taxAmount).toFixed(2)}</Text>}
+                  <Text style={styles.estimateLineTotal}>Total: ₹{(figure?.total ?? line.lineTotal).toLocaleString('en-IN')}</Text>
                 </View>
               </View>
-            ))}
+              );
+            })}
 
             <View style={styles.estimateSummary}>
               {hasInsuranceSelected && (
@@ -1299,6 +1264,30 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                 <Text style={styles.estimateSummaryLabel}>Sub total</Text>
                 <Text style={styles.estimateSummaryValue}>₹{estimateSubtotal.toLocaleString('en-IN')}</Text>
               </View>
+              {discountEditable ? (
+                <View style={styles.estimateSummaryRow}>
+                  <Text style={styles.estimateSummaryLabel}>Discount (₹)</Text>
+                  <TextInput
+                    style={styles.discountInput}
+                    value={discountInput}
+                    onChangeText={setDiscountInput}
+                    onBlur={() => { void persistDiscount().catch(() => undefined); }}
+                    keyboardType="decimal-pad"
+                    editable={discountEditable}
+                  />
+                </View>
+              ) : estimateDiscount > 0 ? (
+                <View style={styles.estimateSummaryRow}>
+                  <Text style={styles.estimateSummaryLabel}>Discount</Text>
+                  <Text style={styles.estimateSummaryValue}>- ₹{estimateDiscount.toLocaleString('en-IN')}</Text>
+                </View>
+              ) : null}
+              {estimateDiscount > 0 ? (
+                <View style={styles.estimateSummaryRow}>
+                  <Text style={styles.estimateSummaryLabel}>Taxable value</Text>
+                  <Text style={styles.estimateSummaryValue}>₹{taxableValue.toLocaleString('en-IN')}</Text>
+                </View>
+              ) : null}
               {gstEnabled && (
                 <>
                   <View style={styles.estimateSummaryRow}>
@@ -1448,13 +1437,9 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                           <Text style={styles.flowSummaryValue}>₹{(inv.paidAmount ?? 0).toLocaleString('en-IN')}</Text>
                         </View>
                         <View style={styles.flowActionRow}>
-                          <TouchableOpacity style={[styles.flowPdfButton, styles.flowPdfButtonHalf]} onPress={() => shareInvoiceAsPdf(inv, 'proforma')}>
-                            <Ionicons name="document-attach" size={18} color="#3b82f6" />
-                            <Text style={styles.flowPdfButtonText}>Proforma PDF</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity style={[styles.flowPdfButton, styles.flowPdfButtonHalf]} onPress={() => shareInvoiceAsPdf(inv, 'tax')}>
+                          <TouchableOpacity style={styles.flowPdfButton} onPress={() => shareInvoiceAsPdf(inv)}>
                             <Ionicons name="document-text" size={18} color="#3b82f6" />
-                            <Text style={styles.flowPdfButtonText}>Tax PDF</Text>
+                            <Text style={styles.flowPdfButtonText}>Tax invoice</Text>
                           </TouchableOpacity>
                         </View>
                         {inv.billToType !== 'insurance' && (
@@ -1905,6 +1890,18 @@ const styles = StyleSheet.create({
   estimateSummaryRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   estimateSummaryLabel: { fontSize: 14, color: '#64748b' },
   estimateSummaryValue: { fontSize: 14, color: '#1e293b', fontWeight: '500' },
+  discountInput: {
+    minWidth: 90,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#99f6e4',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    fontSize: 14,
+    color: '#1e293b',
+    textAlign: 'right',
+  },
   estimateSummaryTotalRow: {
     marginTop: 8,
     paddingTop: 10,
@@ -1980,7 +1977,6 @@ const styles = StyleSheet.create({
   flowRevisionVersion: { fontSize: 13, fontWeight: '600', color: '#1e293b' },
   flowRevisionMeta: { fontSize: 12, color: '#64748b', marginTop: 2 },
   flowRevisionNote: { fontSize: 11, color: '#94a3b8', marginTop: 2 },
-  flowHint: { fontSize: 12, color: '#64748b', marginBottom: 8 },
   flowDemoRow: { marginTop: 8 },
   flowDemoButtons: { flexDirection: 'row', gap: 10 },
   flowApproveBtn: {

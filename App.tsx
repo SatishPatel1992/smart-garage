@@ -6,6 +6,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { SettingsProvider } from './src/context/SettingsContext';
+import { BranchProvider, useBranch } from './src/context/BranchContext';
 import LoginScreen from './src/screens/LoginScreen';
 import MainTabs from './src/navigation/MainTabs';
 import SubscriptionScreen from './src/screens/settings/SubscriptionScreen';
@@ -23,7 +24,8 @@ function portalCanUse(subscription: { canUse?: boolean; active?: boolean } | nul
 
 function RootNavigator() {
   const { isAuthenticated, isLoading, subscription, subscriptionLoading } = useAuth();
-  if (isLoading || (isAuthenticated && subscriptionLoading)) {
+  const { ready } = useBranch();
+  if (isLoading || (isAuthenticated && (subscriptionLoading || !ready))) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0f172a' }}>
         <ActivityIndicator color="#ffffff" />
@@ -54,10 +56,12 @@ export default function App() {
     <SafeAreaProvider>
       <AuthProvider>
         <SettingsProvider>
+        <BranchProvider>
         <NavigationContainer>
           <StatusBar style="dark" />
           <RootNavigator />
         </NavigationContainer>
+        </BranchProvider>
         </SettingsProvider>
       </AuthProvider>
     </SafeAreaProvider>

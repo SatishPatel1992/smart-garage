@@ -5,37 +5,47 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { MoreStackParamList } from '../navigation/MoreStack';
 import { useAuth } from '../context/AuthContext';
+import { canAccess, type AppSection } from '../utils/roleAccess';
+import BranchSwitcher from '../components/BranchSwitcher';
 
 type MoreNav = NativeStackNavigationProp<MoreStackParamList, 'MoreMenu'>;
 
 type Props = { navigation: MoreNav };
 
-type MenuKey = 'Profile' | 'Settings' | 'Subscription' | 'Customers' | 'ServiceReminders' | 'Estimates' | 'Inventory' | 'Payments' | 'Reports' | 'Users';
+type MenuKey = 'Profile' | 'Settings' | 'Subscription' | 'Customers' | 'ServiceReminders' | 'Estimates' | 'Inventory' | 'Procurement' | 'Payments' | 'CreditNotes' | 'Reports' | 'Communications' | 'Users' | 'VehicleMakes' | 'Insurance' | 'Branches';
 
-const MENU_ITEMS: { key: MenuKey; label: string; icon: string; fr: string; adminOnly?: boolean }[] = [
-  { key: 'Profile', label: 'Profile', icon: 'person-outline', fr: 'Account and log out' },
-  { key: 'Subscription', label: 'Subscription', icon: 'card-outline', fr: 'Plan, trial, usage, and billing' },
-  { key: 'Settings', label: 'Settings', icon: 'settings-outline', fr: 'Organization, tax, estimates, inventory' },
-  { key: 'Customers', label: 'Customers & CRM', icon: 'people-outline', fr: 'Customer list and vehicle history' },
-  { key: 'ServiceReminders', label: 'Service reminders', icon: 'notifications-outline', fr: 'Oil, service and other due dates' },
-  { key: 'Estimates', label: 'Estimates & Approval', icon: 'document-text-outline', fr: 'FR-040–043' },
-  { key: 'Inventory', label: 'Inventory', icon: 'cube-outline', fr: 'FR-050–053' },
-  { key: 'Payments', label: 'Payments', icon: 'card-outline', fr: 'FR-070–072' },
-  { key: 'Reports', label: 'Reports & Analytics', icon: 'bar-chart-outline', fr: 'FR-080–082' },
-  { key: 'Users', label: 'Users & roles', icon: 'person-add-outline', fr: 'Create user, admin / advisor / mechanic / accounts', adminOnly: true },
+const MENU_ITEMS: { key: MenuKey; label: string; icon: string; fr: string; section: AppSection }[] = [
+  { key: 'Profile', label: 'Profile', icon: 'person-outline', fr: 'Account and log out', section: 'profile' },
+  { key: 'Subscription', label: 'Subscription', icon: 'card-outline', fr: 'Plan, trial, usage, and billing', section: 'settings' },
+  { key: 'Settings', label: 'Settings', icon: 'settings-outline', fr: 'Organization, tax, estimates, inventory', section: 'settings' },
+  { key: 'Customers', label: 'Customers & CRM', icon: 'people-outline', fr: 'Customer list and vehicle history', section: 'customers' },
+  { key: 'ServiceReminders', label: 'Service reminders', icon: 'notifications-outline', fr: 'Oil, service and other due dates', section: 'serviceReminders' },
+  { key: 'Estimates', label: 'Estimates & Approval', icon: 'document-text-outline', fr: 'Create, send, and approve estimates', section: 'estimates' },
+  { key: 'Inventory', label: 'Inventory', icon: 'cube-outline', fr: 'Parts, stock, vendors, and reports', section: 'inventory' },
+  { key: 'Procurement', label: 'Procurement', icon: 'cart-outline', fr: 'Purchase orders, reorder, and suppliers', section: 'procurement' },
+  { key: 'Payments', label: 'Payments', icon: 'card-outline', fr: 'Collect payments and day close', section: 'payments' },
+  { key: 'CreditNotes', label: 'Credit notes', icon: 'return-down-back-outline', fr: 'Issue and track credit notes', section: 'creditNotes' },
+  { key: 'Reports', label: 'Reports & Analytics', icon: 'bar-chart-outline', fr: 'Jobs, invoices, and collections', section: 'reports' },
+  { key: 'Communications', label: 'Communications', icon: 'chatbubble-ellipses-outline', fr: 'WhatsApp templates for job updates', section: 'communications' },
+  { key: 'Users', label: 'Users & roles', icon: 'person-add-outline', fr: 'Create user, admin / advisor / mechanic / accounts', section: 'users' },
+  { key: 'VehicleMakes', label: 'Vehicle makes', icon: 'car-outline', fr: 'Brands and models for new vehicles', section: 'vehicleMakes' },
+  { key: 'Insurance', label: 'Insurance', icon: 'shield-checkmark-outline', fr: 'Insurance companies for insurance jobs', section: 'insurance' },
+  { key: 'Branches', label: 'Branches', icon: 'business-outline', fr: 'Workshops on this plan', section: 'branches' },
 ];
 
 export default function MoreScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { user, logout } = useAuth();
-  const isAdmin = user?.role === 'admin';
   const [confirmLogout, setConfirmLogout] = useState(false);
   const topPadding = Math.max(insets.top, 16) + 8;
   const bottomPadding = Math.max(insets.bottom, 12) + 72;
-  const visibleItems = MENU_ITEMS.filter((item) => !item.adminOnly || isAdmin);
+  const visibleItems = MENU_ITEMS.filter((item) => canAccess(user?.role, item.section) || (item.key === 'Subscription' && canAccess(user?.role, 'profile')));
   return (
     <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: topPadding, paddingBottom: bottomPadding }]}>
-      <Text style={styles.subtitle}>Job cards, estimates, billing, payments & reports</Text>
+      <View style={styles.headerRow}>
+        <Text style={styles.subtitle}>Job cards, estimates, billing, payments & reports</Text>
+        <BranchSwitcher />
+      </View>
       {visibleItems.map((item) => (
         <TouchableOpacity
           key={item.key}
@@ -78,10 +88,10 @@ export default function MoreScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f1f5f9' },
   content: { paddingHorizontal: 16, paddingBottom: 32 },
+  headerRow: { marginBottom: 16, gap: 10 },
   subtitle: {
     fontSize: 14,
     color: '#64748b',
-    marginBottom: 16,
   },
   menuCard: {
     flexDirection: 'row',
