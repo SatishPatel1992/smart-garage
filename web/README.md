@@ -52,3 +52,9 @@ npm run build
 ```
 
 Output is in `dist/`. Serve with any static host. Set `VITE_API_URL` to your production API URL when building for production.
+
+## Install as a PWA
+
+The production build includes a web app manifest, app icons, an install prompt on supported browsers, and a service worker for the app shell and versioned build assets. Deploy the site over HTTPS (or use `localhost` during development) to enable installation. On iOS, use Safari's **Share → Add to Home Screen**.
+
+The service worker provides an offline app shell after the app has loaded once. API requests and user data are never cached, so garage data and actions still require a network connection.

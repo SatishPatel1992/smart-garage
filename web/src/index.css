@@ -1174,3 +1174,167 @@ p.empty-state { display: block; text-align: center; padding: 32px 16px; color: v
   .dashboard-highlights-grid { grid-template-columns: 1fr; }
   .status-board { grid-template-columns: 1fr 1fr; }
 }
+
+.pwa-install-button {
+  position: fixed;
+  right: 20px;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 1100;
+  padding: 11px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #fff;
+  font: 700 0.875rem var(--font-sans);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
+  cursor: pointer;
+}
+
+.pwa-install-button:hover { background: #1d4ed8; }
+.pwa-install-button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+
+.mobile-branch-switcher,
+.mobile-bottom-nav,
+.mobile-more-panel,
+.mobile-menu-backdrop { display: none; }
+
+@media (max-width: 760px) {
+  html, body, #root { min-height: 100%; }
+  body { overflow-x: hidden; }
+  .app { min-height: 100vh; min-height: 100dvh; }
+  .sidebar { display: none; }
+  .main {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+  .app-topbar {
+    min-height: 56px;
+    padding: max(8px, env(safe-area-inset-top)) 12px 8px;
+    gap: 8px;
+  }
+  .app-topbar-right { max-width: none; gap: 8px; }
+  .app-topbar-actions { gap: 4px; flex-wrap: nowrap; }
+  .app-topbar-actions .btn { padding: 7px 9px; font-size: 0.75rem; white-space: nowrap; }
+  .app-topbar .page-title { max-width: 42vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.05rem; }
+  .app-topbar .page-subtitle { display: none; }
+  .mobile-branch-switcher {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    max-width: 34vw;
+    min-height: 38px;
+    padding: 0 9px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg-card);
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .mobile-branch-switcher span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mobile-branch-switcher:disabled { opacity: 0.7; cursor: default; }
+  .page-content { padding: 14px 14px 24px; }
+  .page-header { padding: 14px; }
+  .page-header-inner { align-items: flex-start; }
+  .page-header-actions { flex-wrap: wrap; }
+  .card { padding: 16px; margin-bottom: 12px; }
+  .table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .mobile-bottom-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 1103;
+    display: flex;
+    align-items: stretch;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.98);
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
+  }
+  .mobile-tab-link {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 50px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #64748b;
+    font: 600 0.68rem var(--font-sans);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mobile-tab-link .sidebar-nav-icon { display: flex; width: 20px; height: 20px; opacity: 1; }
+  .mobile-tab-link.active { background: #eff6ff; color: #2563eb; }
+  .mobile-tab-link:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .mobile-menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    display: block;
+    border: 0;
+    background: rgba(15, 23, 42, 0.28);
+  }
+  .mobile-more-panel {
+    position: fixed;
+    z-index: 1102;
+    right: 8px;
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    left: 8px;
+    display: block;
+    max-height: min(68vh, 560px);
+    overflow-y: auto;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 12px 36px rgba(15, 23, 42, 0.2);
+    overscroll-behavior: contain;
+  }
+  .mobile-more-heading { padding: 4px 8px 10px; color: var(--text-primary); font-size: 1rem; font-weight: 800; }
+  .mobile-more-section { padding-top: 8px; border-top: 1px solid var(--border-light); }
+  .mobile-more-section-label {
+    padding: 5px 8px;
+    color: var(--text-muted);
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .mobile-more-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 46px;
+    padding: 7px 8px;
+    border-radius: 10px;
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .mobile-more-link .sidebar-nav-icon { display: flex; width: 20px; height: 20px; color: #2563eb; }
+  .mobile-more-link.active { background: #eff6ff; color: #1d4ed8; }
+  .mobile-more-chevron { margin-left: auto; color: #94a3b8; font-size: 1.25rem; }
+  .branch-switcher-menu { z-index: 1150 !important; max-width: calc(100vw - 24px); }
+  .dashboard-owner-hero,
+  .dashboard-highlights-grid,
+  .dashboard-desktop-panels { display: none !important; }
+  .status-board { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .status-board-card { min-width: 0; min-height: 108px; padding: 13px; }
+  .status-board-value { font-size: 1.75rem; }
+  .dashboard-primary-panels { grid-template-columns: 1fr !important; gap: 0 !important; }
+  .dashboard-quick-actions { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px !important; }
+  .dashboard-quick-actions .quick-action-btn { min-width: 0; min-height: 104px; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; }
+  .dashboard-quick-actions .quick-action-btn:nth-child(n + 3) { display: none; }
+  .activity-item { flex-wrap: wrap; gap: 8px; }
+  .activity-body { min-width: 0; }
+  .activity-time { margin-left: auto; }
+  .pwa-install-button { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+}

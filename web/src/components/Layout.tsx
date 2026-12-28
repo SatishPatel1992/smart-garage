@@ -27,6 +27,7 @@ const icons: Record<string, string> = {
   vehiclemakes: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>`,
   branches: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>`,
   insurance: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+  more: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>`,
 };
 
 function NavIcon({ name }: { name: string }) {
@@ -104,8 +105,9 @@ export default function Layout() {
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const [branchMenuOpen, setBranchMenuOpen] = useState(false);
   const branchMenuRef = useRef<HTMLDivElement>(null);
-  const branchTriggerRef = useRef<HTMLButtonElement>(null);
+  const branchTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [branchMenuStyle, setBranchMenuStyle] = useState<CSSProperties>({});
+  const [moreOpen, setMoreOpen] = useState(false);
   const branchLocked = user?.role !== 'admin' && Boolean(user?.branchId);
   const selectedBranchLabel = selectedBranchId === 'all'
     ? 'All branches'
@@ -113,6 +115,27 @@ export default function Layout() {
   const visibleMainNav = mainNav.filter((item) => canAccess(user?.role, item.section));
   const visibleAdminNav = adminNav.filter((item) => canAccess(user?.role, item.section));
   const visibleAccountNav = accountNav.filter((item) => canAccess(user?.role, item.section));
+  const mobilePrimaryNav = visibleMainNav.filter((item) =>
+    ['/app/dashboard', '/app/jobs', '/app/billing'].includes(item.to)
+  );
+  const mobileMoreSections = [
+    {
+      label: 'More',
+      items: visibleMainNav.filter((item) =>
+        !['/app/dashboard', '/app/jobs', '/app/billing'].includes(item.to)
+      ),
+    },
+    { label: 'Admin', items: visibleAdminNav },
+    {
+      label: 'Account',
+      items: [
+        ...(visibleAccountNav.length > 0
+          ? [{ to: '/app/subscription', end: true, label: 'Subscription', icon: 'payments', section: 'profile' as AppSection }]
+          : []),
+        ...visibleAccountNav,
+      ],
+    },
+  ].filter((section) => section.items.length > 0);
   const initials = user?.name
     ? user.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
     : user?.email?.[0]?.toUpperCase() ?? 'U';
@@ -125,6 +148,10 @@ export default function Layout() {
 
   useEffect(() => {
     setProfileOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    setMoreOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -193,7 +220,6 @@ export default function Layout() {
             <div className="branch-switcher">
               <span className="branch-switcher-label">Branch</span>
               <button
-                ref={branchTriggerRef}
                 type="button"
                 className="branch-switcher-trigger"
                 aria-haspopup="listbox"
@@ -201,8 +227,9 @@ export default function Layout() {
                 aria-label="Branch"
                 disabled={branchLocked}
                 title={selectedBranchLabel}
-                onClick={() => {
+                onClick={(event) => {
                   if (branchLocked) return;
+                  branchTriggerRef.current = event.currentTarget;
                   setBranchMenuOpen((open) => !open);
                 }}
               >
@@ -330,6 +357,24 @@ export default function Layout() {
             </div>
           </div>
           <div className="app-topbar-right">
+            {branches.length > 0 && !portalLocked ? (
+              <button
+                type="button"
+                className="mobile-branch-switcher"
+                aria-haspopup="listbox"
+                aria-expanded={branchMenuOpen}
+                aria-label={`Branch: ${selectedBranchLabel}`}
+                disabled={branchLocked}
+                onClick={(event) => {
+                  if (branchLocked) return;
+                  branchTriggerRef.current = event.currentTarget;
+                  setBranchMenuOpen((open) => !open);
+                }}
+              >
+                <span>{selectedBranchLabel}</span>
+                <span aria-hidden="true">▾</span>
+              </button>
+            ) : null}
             <div id="app-topbar-actions" className="app-topbar-actions" />
             <div className="app-profile-menu" ref={profileMenuRef}>
               <button
@@ -379,6 +424,64 @@ export default function Layout() {
         ) : null}
         <Outlet key={selectedBranchId || 'default'} />
       </main>
+      {!portalLocked ? (
+        <>
+          {moreOpen ? (
+            <>
+              <button
+                type="button"
+                className="mobile-menu-backdrop"
+                aria-label="Close more menu"
+                onClick={() => setMoreOpen(false)}
+              />
+              <nav className="mobile-more-panel" id="mobile-more-menu" aria-label="More app sections">
+                <div className="mobile-more-heading">More</div>
+                {mobileMoreSections.map((section) => (
+                  <div className="mobile-more-section" key={section.label}>
+                    <div className="mobile-more-section-label">{section.label}</div>
+                    {section.items.map((item) => (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        end={item.end}
+                        className={({ isActive }) => `mobile-more-link${isActive ? ' active' : ''}`}
+                        onClick={() => setMoreOpen(false)}
+                      >
+                        <NavIcon name={item.icon} />
+                        <span>{item.label}</span>
+                        <span className="mobile-more-chevron" aria-hidden="true">›</span>
+                      </NavLink>
+                    ))}
+                  </div>
+                ))}
+              </nav>
+            </>
+          ) : null}
+          <nav className="mobile-bottom-nav" aria-label="Main navigation">
+            {mobilePrimaryNav.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) => `mobile-tab-link${isActive ? ' active' : ''}`}
+              >
+                <NavIcon name={item.icon} />
+                <span>{item.label}</span>
+              </NavLink>
+            ))}
+            <button
+              type="button"
+              className={`mobile-tab-link${moreOpen ? ' active' : ''}`}
+              aria-expanded={moreOpen}
+              aria-controls="mobile-more-menu"
+              onClick={() => setMoreOpen((open) => !open)}
+            >
+              <NavIcon name="more" />
+              <span>More</span>
+            </button>
+          </nav>
+        </>
+      ) : null}
     </div>
   );
 }

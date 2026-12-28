@@ -190,7 +190,7 @@ export default function Dashboard() {
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+        <div className="dashboard-desktop-panels" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
           <div className="card" style={{ marginBottom: 0 }}>
             <div className="card-header">
               <div>
@@ -244,7 +244,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+        <div className="dashboard-primary-panels" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
           {/* Quick actions */}
           <div className="card">
             <div className="card-header">
@@ -253,7 +253,7 @@ export default function Dashboard() {
                 <div className="card-subtitle">Move faster on jobs, customers and billing</div>
               </div>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="dashboard-quick-actions" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <Link to="/app/jobs/new" className="quick-action-btn">
                 <div className="quick-action-icon">📋</div>
                 Create New Job Card

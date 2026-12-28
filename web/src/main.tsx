@@ -5,9 +5,18 @@ import App from './App';
 import { AuthProvider } from './context/AuthContext';
 import { BranchProvider } from './context/BranchContext';
 import { warnIfProductionMissingApiUrl } from './config/api';
+import PwaInstallPrompt from './components/PwaInstallPrompt';
 import './index.css';
 
 warnIfProductionMissingApiUrl();
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {
+      console.error('Unable to register the app service worker:', error);
+    });
+  });
+}
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
@@ -15,6 +24,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <AuthProvider>
         <BranchProvider>
           <App />
+          <PwaInstallPrompt />
         </BranchProvider>
       </AuthProvider>
     </BrowserRouter>
