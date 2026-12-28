@@ -3,66 +3,95 @@ import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { A4_PDF } from './invoicePdf';
 
+function showWebPdfPreview(html: string, dialogTitle: string): void {
+  const existingPreview = document.getElementById('autocare-pdf-preview');
+  existingPreview?.remove();
+
+  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const overlay = document.createElement('div');
+  overlay.id = 'autocare-pdf-preview';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-label', dialogTitle);
+  overlay.style.cssText = [
+    'position:fixed',
+    'inset:0',
+    'z-index:2147483647',
+    'display:flex',
+    'flex-direction:column',
+    'box-sizing:border-box',
+    'padding-top:env(safe-area-inset-top, 0px)',
+    'padding-bottom:env(safe-area-inset-bottom, 0px)',
+    'background:#fff',
+  ].join(';');
+
+  const toolbar = document.createElement('div');
+  toolbar.style.cssText = [
+    'display:grid',
+    'grid-template-columns:auto minmax(0, 1fr) auto',
+    'align-items:center',
+    'gap:8px',
+    'flex:0 0 auto',
+    'padding:8px 12px',
+    'border-bottom:1px solid #dbe3ec',
+    'background:#fff',
+    'font:600 14px Arial, sans-serif',
+  ].join(';');
+
+  const makeButton = (label: string) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.style.cssText = [
+      'min-height:44px',
+      'padding:0 12px',
+      'border:0',
+      'border-radius:8px',
+      'background:#eff6ff',
+      'color:#1d4ed8',
+      'font:inherit',
+      'white-space:nowrap',
+      'touch-action:manipulation',
+    ].join(';');
+    return button;
+  };
+
+  const closeButton = makeButton('Close');
+  closeButton.setAttribute('aria-label', 'Close PDF preview');
+  closeButton.addEventListener('click', () => {
+    overlay.remove();
+    if (previousFocus?.isConnected) previousFocus.focus();
+  });
+
+  const title = document.createElement('div');
+  title.textContent = dialogTitle;
+  title.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center';
+
+  const printButton = makeButton('Print / Save PDF');
+  printButton.disabled = true;
+
+  const preview = document.createElement('iframe');
+  preview.title = dialogTitle;
+  preview.style.cssText = 'display:block;width:100%;min-height:0;flex:1 1 auto;border:0;background:#f3f4f6';
+  preview.addEventListener('load', () => {
+    printButton.disabled = false;
+  }, { once: true });
+  printButton.addEventListener('click', () => {
+    preview.contentWindow?.focus();
+    preview.contentWindow?.print();
+  });
+
+  toolbar.append(closeButton, title, printButton);
+  overlay.append(toolbar, preview);
+  document.body.appendChild(overlay);
+  preview.srcdoc = html;
+  closeButton.focus();
+}
+
 /** Build a PDF from HTML and open it so the invoice can be viewed or sent. */
 export async function openHtmlAsPdf(html: string, dialogTitle: string): Promise<void> {
   if (Platform.OS === 'web') {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      throw new Error('Allow pop-ups to open the PDF print window.');
-    }
-    printWindow.opener = null;
-    const returnUrl = `${window.location.origin}/`.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-    const toolbarStyles = `
-      <style>
-        .autocare-pdf-toolbar {
-          position: sticky;
-          top: 0;
-          z-index: 9999;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 12px;
-          padding: 12px 16px;
-          background: #fff;
-          border-bottom: 1px solid #dbe3ec;
-          font: 600 14px Arial, sans-serif;
-        }
-        .autocare-pdf-toolbar a,
-        .autocare-pdf-toolbar button {
-          border: 0;
-          border-radius: 8px;
-          padding: 10px 12px;
-          background: #eff6ff;
-          color: #1d4ed8;
-          font: inherit;
-          text-decoration: none;
-        }
-        @media print {
-          .autocare-pdf-toolbar { display: none !important; }
-        }
-      </style>
-    `;
-    const toolbar = `
-      <div class="autocare-pdf-toolbar">
-        <a href="${returnUrl}">Back to AutoCare</a>
-        <button type="button" onclick="window.print()">Print / Save PDF</button>
-      </div>
-    `;
-    if (!/<\/head>/i.test(html) || !/<body(?:\s[^>]*)?>/i.test(html)) {
-      printWindow.close();
-      throw new Error('Could not prepare the PDF preview page.');
-    }
-    const printableHtml = html
-      .replace(/<\/head>/i, `${toolbarStyles}</head>`)
-      .replace(/<body(?:\s[^>]*)?>/i, (bodyTag) => `${bodyTag}${toolbar}`);
-    printWindow.document.open();
-    printWindow.document.write(printableHtml);
-    printWindow.document.close();
-    printWindow.document.title = dialogTitle;
-    printWindow.setTimeout(() => {
-      printWindow.focus();
-      printWindow.print();
-    }, 250);
+    showWebPdfPreview(html, dialogTitle);
     return;
   }
 
