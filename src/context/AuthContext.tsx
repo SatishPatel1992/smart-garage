@@ -152,11 +152,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setState((current) => ({ ...current, isLoading: true }));
     try {
       const res = await apiAuth.login(email.trim(), password);
+      const ticket = ++sessionEpoch.current;
       await persist({
         accessToken: res.accessToken,
         refreshToken: res.refreshToken,
         user: res.user,
-      });
+      }, ticket);
     } finally {
       setState((current) => ({ ...current, isLoading: false }));
     }
