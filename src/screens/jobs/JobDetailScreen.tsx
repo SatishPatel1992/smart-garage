@@ -1216,7 +1216,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                     </View>
                     <View style={styles.estimateLinePayableField}>
                       <Text style={styles.estimateLineLabel}>Customer payable</Text>
-                      <Text style={styles.customerPayableValue}>
+                      <Text style={styles.customerPayableValue} numberOfLines={1}>
                         ₹{getLinePayableSplit(line).customerAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </Text>
                     </View>
@@ -1833,10 +1833,11 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#e2e8f0',
   },
-  estimateLinePayableField: { flex: 1 },
-  payableInputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  estimateLinePayableField: { flex: 1, minWidth: 0 },
+  payableInputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
   payableInput: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: '#fff',
     borderWidth: 1,
     borderColor: '#e2e8f0',
@@ -1846,7 +1847,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#1e293b',
   },
-  payableUnitRow: { flexDirection: 'row' },
+  payableUnitRow: { flexDirection: 'row', flexShrink: 0 },
   payableUnitBtn: {
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -1857,7 +1858,7 @@ const styles = StyleSheet.create({
   payableUnitBtnSelected: { backgroundColor: '#14b8a6' },
   payableUnitText: { fontSize: 13, color: '#64748b', fontWeight: '600' },
   payableUnitTextSelected: { color: '#fff' },
-  customerPayableValue: { fontSize: 15, fontWeight: '700', color: '#1e293b', marginTop: 4 },
+  customerPayableValue: { fontSize: 15, fontWeight: '700', color: '#1e293b', marginTop: 4, minWidth: 0, flexShrink: 1, textAlign: 'right' },
   estimateLineRow3: { marginTop: 10 },
   estimateTaxChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   estimateTaxChip: {

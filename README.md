@@ -27,6 +27,10 @@ Mobile app for garage workflow: **job cards**, **estimates**, **invoices**, **bi
    - Press `i` for iOS
    - Or scan the QR code with **Expo Go** on your phone
 
+## PWA web build
+
+Run `npm run build:web` and publish the generated `dist/` folder. The build includes the AutoCare app name, PWA manifest, and home-screen icons for browser bookmarks and installation.
+
 ## Project structure
 
 ```
