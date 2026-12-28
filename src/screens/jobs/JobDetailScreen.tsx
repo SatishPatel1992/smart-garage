@@ -194,6 +194,8 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   const [invoiceForPayment, setInvoiceForPayment] = useState<Invoice | null>(null);
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
+  const [showSendEstimateModal, setShowSendEstimateModal] = useState(false);
+  const [sendEstimateFeedback, setSendEstimateFeedback] = useState('');
   const [showRevisions, setShowRevisions] = useState(false);
   const [searchResults, setSearchResults] = useState<PartOrLabourItem[]>([]);
   const [catalogueReady, setCatalogueReady] = useState(true);
@@ -523,6 +525,12 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   const sendEstimateToClient = () => {
     if (!jobEstimate) return;
     if (estimateExpired) {
+      if (Platform.OS === 'web') {
+        if (window.confirm('This estimate has passed its valid-until date. Send anyway?')) {
+          doSendEstimate();
+        }
+        return;
+      }
       Alert.alert('Estimate expired', 'This estimate has passed its valid-until date. Send anyway?', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Send anyway', onPress: () => doSendEstimate() },
@@ -535,6 +543,11 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   const doSendEstimate = () => {
     if (!jobEstimate) return;
     void persistDiscount().catch(() => undefined);
+    if (Platform.OS === 'web') {
+      setSendEstimateFeedback('');
+      setShowSendEstimateModal(true);
+      return;
+    }
     const link = publicEstimateUrl(jobEstimate.id);
     const message = `Hi, please view and approve/reject your estimate: ${link}`;
     const options = ['WhatsApp', 'Email', 'Copy link', 'Cancel'];
@@ -599,6 +612,69 @@ export default function JobDetailScreen({ route, navigation }: Props) {
     }
   };
 
+  const sendEstimateFromWeb = async (target: 'whatsapp' | 'email' | 'copy') => {
+    if (!jobEstimate || !job) return;
+
+    const link = publicEstimateUrl(jobEstimate.id);
+    const message = `Hi, please view and approve/reject your estimate: ${link}`;
+    if (target === 'whatsapp') {
+      const phone = phoneForWhatsApp(job.customer.phone);
+      if (!phone) {
+        setSendEstimateFeedback('Add a customer phone number before sending via WhatsApp.');
+        return;
+      }
+      const opened = window.open(
+        `https://wa.me/${phone}?text=${encodeURIComponent(message)}`,
+        '_blank',
+      );
+      if (!opened) {
+        setSendEstimateFeedback('Your browser blocked the WhatsApp window. Allow pop-ups and try again.');
+        return;
+      }
+      opened.opener = null;
+      setSendEstimateFeedback('WhatsApp opened. Review and send the estimate there.');
+    } else if (target === 'email') {
+      if (!job.customer.email) {
+        setSendEstimateFeedback('Add a customer email address before sending by email.');
+        return;
+      }
+      const subject = encodeURIComponent(`Estimate ${jobEstimate.estimateNumber}`);
+      const body = encodeURIComponent(message);
+      const emailWindow = window.open(
+        `mailto:${job.customer.email}?subject=${subject}&body=${body}`,
+        '_blank',
+      );
+      if (emailWindow) emailWindow.opener = null;
+      setSendEstimateFeedback('Your email app should open with the estimate link.');
+    } else {
+      try {
+        if (!navigator.clipboard?.writeText) {
+          throw new Error('Clipboard access is unavailable in this browser.');
+        }
+        await navigator.clipboard.writeText(link);
+        setSendEstimateFeedback('Estimate link copied.');
+      } catch (error) {
+        setSendEstimateFeedback(error instanceof Error ? error.message : 'Could not copy the estimate link.');
+        return;
+      }
+    }
+
+    try {
+      const updated = await estimatesApi.updateStatus(jobEstimate.id, 'sent');
+      setJobEstimate(mapDtoToEstimate(updated));
+    } catch {
+      setSendEstimateFeedback('The link was opened, but the estimate status could not be updated.');
+    }
+  };
+
+  const showPdfError = (message: string) => {
+    if (Platform.OS === 'web') {
+      window.alert(message);
+    } else {
+      Alert.alert('PDF', message);
+    }
+  };
+
   const shareEstimateAsPdf = async () => {
     if (!jobEstimate || !job) return;
     try {
@@ -614,7 +690,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
       const html = buildEstimateHtml(jobEstimate, job, org);
       await openHtmlAsPdf(html, `Estimate ${jobEstimate.estimateNumber}`);
     } catch (e) {
-      Alert.alert('PDF', e instanceof Error ? e.message : 'Could not open the estimate PDF.');
+      showPdfError(e instanceof Error ? e.message : 'Could not open the estimate PDF.');
     }
   };
 
@@ -628,7 +704,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
       const html = buildInvoiceHtml(inv, job, jobEstimate, 'tax', billToOverride);
       await openHtmlAsPdf(html, `Tax invoice ${inv.invoiceNumber}`);
     } catch (e) {
-      Alert.alert('PDF', e instanceof Error ? e.message : 'Could not open the tax invoice PDF.');
+      showPdfError(e instanceof Error ? e.message : 'Could not open the tax invoice PDF.');
     }
   };
 
@@ -1045,6 +1121,52 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         </TouchableOpacity>
         </>
         ) : null}
+
+        <Modal
+          visible={Platform.OS === 'web' && showSendEstimateModal}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setShowSendEstimateModal(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalContent}>
+              <Text style={styles.modalTitle}>Send estimate to client</Text>
+              <Text style={styles.sendEstimateHint}>
+                Share estimate {jobEstimate?.estimateNumber ?? ''} with {job?.customer.name ?? 'your customer'}.
+              </Text>
+              <TouchableOpacity
+                style={styles.sendEstimateOption}
+                onPress={() => { void sendEstimateFromWeb('whatsapp'); }}
+              >
+                <Ionicons name="logo-whatsapp" size={20} color="#16a34a" />
+                <Text style={styles.sendEstimateOptionText}>WhatsApp</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.sendEstimateOption}
+                onPress={() => { void sendEstimateFromWeb('email'); }}
+              >
+                <Ionicons name="mail-outline" size={20} color="#3b82f6" />
+                <Text style={styles.sendEstimateOptionText}>Email</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.sendEstimateOption}
+                onPress={() => { void sendEstimateFromWeb('copy'); }}
+              >
+                <Ionicons name="copy-outline" size={20} color="#475569" />
+                <Text style={styles.sendEstimateOptionText}>Copy estimate link</Text>
+              </TouchableOpacity>
+              {sendEstimateFeedback ? (
+                <Text style={styles.sendEstimateFeedback}>{sendEstimateFeedback}</Text>
+              ) : null}
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setShowSendEstimateModal(false)}
+              >
+                <Text style={styles.modalCancelBtnText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
 
         <Modal
           visible={showCreateItemModal}
@@ -1722,6 +1844,19 @@ const styles = StyleSheet.create({
     color: '#1e293b',
     marginBottom: 16,
   },
+  sendEstimateHint: { fontSize: 14, color: '#64748b', marginBottom: 14 },
+  sendEstimateOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: '#f1f5f9',
+    marginBottom: 10,
+  },
+  sendEstimateOptionText: { fontSize: 15, fontWeight: '600', color: '#1e293b' },
+  sendEstimateFeedback: { fontSize: 13, color: '#0f766e', marginBottom: 12 },
   modalLabel: {
     fontSize: 14,
     fontWeight: '600',
