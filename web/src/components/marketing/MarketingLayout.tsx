@@ -67,7 +67,10 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
         </div>
         <div className="site-footer-bottom">
           <span>© 2026 AutoCare by SPTechSolution. All rights reserved.</span>
-          <span>Prices in INR, excluding GST.</span>
+          <span>
+            <Link to="/privacy-policy">Privacy Policy</Link>
+            Prices in INR, excluding GST.
+          </span>
         </div>
       </footer>
     </div>
