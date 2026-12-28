@@ -618,6 +618,15 @@ a.status-board-card:hover { transform: translateY(-1px); box-shadow: var(--shado
 .subscription-invoices th, .subscription-invoices td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); font-size: 0.875rem; }
 .subscription-banner { background: #ecfeff; color: #155e75; padding: 10px 16px; font-size: 0.875rem; font-weight: 600; }
 .subscription-banner.warning { background: #fff7ed; color: #9a3412; }
+.subscription-retry {
+  margin-left: 12px;
+  padding: 3px 8px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
 @media (max-width: 900px) {
   .subscription-usage { grid-template-columns: 1fr; }
 }
@@ -1218,6 +1227,7 @@ p.empty-state { display: block; text-align: center; padding: 32px 16px; color: v
   .app-topbar-actions .btn { padding: 7px 9px; font-size: 0.75rem; white-space: nowrap; }
   .app-topbar .page-title { max-width: 42vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.05rem; }
   .app-topbar .page-subtitle { display: none; }
+  .subscription-retry { margin: 8px 0 0; }
   .mobile-branch-switcher {
     display: inline-flex;
     align-items: center;

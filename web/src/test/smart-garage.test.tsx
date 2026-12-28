@@ -669,7 +669,7 @@ describe('Login Page', () => {
         <MemoryRouter initialEntries={['/login']}>
           <Routes>
             <Route path="/login" element={<Login />} />
-            <Route path="/" element={<div>Dashboard</div>} />
+            <Route path="/app" element={<div>Dashboard</div>} />
           </Routes>
         </MemoryRouter>
       </AuthProvider>
@@ -696,6 +696,21 @@ describe('Login Page', () => {
     await userEvent.type(screen.getByLabelText(/password/i), 'correct');
     fireEvent.click(screen.getByRole('button', { name: /sign in|log in/i }));
     await waitFor(() => expect(screen.getByText('Dashboard')).toBeInTheDocument());
+  });
+
+  it('keeps the user signed in when the subscription lookup fails after login', async () => {
+    server.use(
+      http.get(`${BASE}/subscriptions/current`, () =>
+        HttpResponse.json({ message: 'Subscription service unavailable' }, { status: 503 })
+      )
+    );
+    renderLogin();
+    await userEvent.type(screen.getByLabelText(/email/i), 'admin@garage.com');
+    await userEvent.type(screen.getByLabelText(/password/i), 'correct');
+    fireEvent.click(screen.getByRole('button', { name: /sign in|log in/i }));
+
+    await waitFor(() => expect(screen.getByText('Dashboard')).toBeInTheDocument());
+    expect(getAccessToken()).toBe('valid-token');
   });
 
   it('trims whitespace from the email before submitting', async () => {

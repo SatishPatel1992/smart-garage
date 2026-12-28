@@ -24,6 +24,20 @@ const handlers = [
     })
   ),
 
+  http.get(`${BASE}/subscriptions/current`, () =>
+    HttpResponse.json({
+      active: true,
+      canUse: true,
+      canWrite: true,
+      accessMode: 'full',
+      reason: null,
+      reminderDays: null,
+      usage: { users: 1, maxUsers: 5, branches: 1, maxBranches: 1, customers: 0, vehicles: 0 },
+      features: {},
+      subscription: null,
+    })
+  ),
+
   http.get(`${BASE}/customers`, () =>
     HttpResponse.json({
       customers: [

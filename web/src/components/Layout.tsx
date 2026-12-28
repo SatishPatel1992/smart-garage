@@ -94,7 +94,7 @@ function fallbackTitle(pathname: string): string {
 }
 
 export default function Layout() {
-  const { user, logout, subscription, subscriptionLoading } = useAuth();
+  const { user, logout, subscription, subscriptionLoading, subscriptionError, refreshSubscription } = useAuth();
   const { branches, selectedBranchId, setSelectedBranchId } = useBranch();
   const portalLocked = !subscriptionLoading && subscription?.canUse !== true && subscription?.active !== true;
   const readOnly = subscription?.canWrite === false && !portalLocked;
@@ -144,6 +144,12 @@ export default function Layout() {
     setProfileOpen(false);
     logout();
     navigate('/login');
+  };
+
+  const retrySubscription = () => {
+    void refreshSubscription().catch((error: unknown) => {
+      console.error('Unable to reload subscription access:', error);
+    });
   };
 
   useEffect(() => {
@@ -405,7 +411,14 @@ export default function Layout() {
             </div>
           </div>
         </header>
-        {readOnly ? (
+        {subscriptionError ? (
+          <div className="subscription-banner warning" role="alert">
+            Sign-in succeeded, but subscription access could not be loaded: {subscriptionError}
+            <button type="button" className="subscription-retry" onClick={retrySubscription}>
+              Retry
+            </button>
+          </div>
+        ) : readOnly ? (
           <div className="subscription-banner warning">
             This garage is in read-only mode. Records are preserved. Subscribe to make changes.
           </div>

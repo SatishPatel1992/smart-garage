@@ -11,6 +11,7 @@ type AuthState = {
   isLoading: boolean;
   subscription: SubscriptionAccessDto | null;
   subscriptionLoading: boolean;
+  subscriptionError: string | null;
 };
 
 type AuthContextValue = AuthState & {
@@ -37,27 +38,51 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isLoading: true,
     subscription: null,
     subscriptionLoading: true,
+    subscriptionError: null,
   });
+
+  const fetchSubscription = useCallback(async () => {
+    setState((s) => ({ ...s, subscriptionLoading: true, subscriptionError: null }));
+    try {
+      const subscription = await subscriptionsApi.current();
+      setState((s) => ({ ...s, subscription, subscriptionLoading: false, subscriptionError: null }));
+      return subscription;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not load subscription access.';
+      setState((s) => ({
+        ...s,
+        subscription: null,
+        subscriptionLoading: false,
+        subscriptionError: message,
+      }));
+      throw error;
+    }
+  }, []);
 
   useEffect(() => {
     const token = getAccessToken();
     if (!token) {
-      setState((s) => ({ ...s, isLoading: false }));
+      setState((s) => ({ ...s, isLoading: false, subscriptionLoading: false }));
       return;
     }
     setAccessToken(token);
-    Promise.all([meApi.get(), subscriptionsApi.current()]).then(
-      ([res, subscription]) => {
-        setState({
+    meApi.get().then(
+      (res) => {
+        setState((s) => ({
+          ...s,
           user: res.user,
           accessToken: token,
           refreshToken: null,
           isLoading: false,
-          subscription,
-          subscriptionLoading: false,
+          subscription: null,
+          subscriptionLoading: true,
+          subscriptionError: null,
+        }));
+        void fetchSubscription().catch((error: unknown) => {
+          console.error('Signed-in session could not load subscription access:', error);
         });
       },
-      () => {
+      (error: unknown) => {
         setAccessToken(null);
         setState({
           user: null,
@@ -66,29 +91,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           isLoading: false,
           subscription: null,
           subscriptionLoading: false,
+          subscriptionError: null,
         });
+        console.error('Unable to restore the saved sign-in session:', error);
       }
     );
-  }, []);
+  }, [fetchSubscription]);
 
   const login = useCallback(async (email: string, password: string) => {
     setState((s) => ({ ...s, isLoading: true }));
     try {
       const res = await apiAuth.login(email.trim(), password);
       setAccessToken(res.accessToken);
-      const subscription = await subscriptionsApi.current();
       setState({
         user: res.user,
         accessToken: res.accessToken,
         refreshToken: res.refreshToken,
         isLoading: false,
-        subscription,
-        subscriptionLoading: false,
+        subscription: null,
+        subscriptionLoading: true,
+        subscriptionError: null,
+      });
+      void fetchSubscription().catch((error: unknown) => {
+        console.error('Signed in, but unable to load subscription access:', error);
       });
     } finally {
       setState((s) => ({ ...s, isLoading: false }));
     }
-  }, []);
+  }, [fetchSubscription]);
 
   const registerGarage = useCallback(async (body: {
     garageName: string;
@@ -107,25 +137,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         password: body.password,
       });
       setAccessToken(res.accessToken);
-      const subscription = await subscriptionsApi.current();
       setState({
         user: res.user,
         accessToken: res.accessToken,
         refreshToken: res.refreshToken,
         isLoading: false,
-        subscription,
-        subscriptionLoading: false,
+        subscription: null,
+        subscriptionLoading: true,
+        subscriptionError: null,
+      });
+      void fetchSubscription().catch((error: unknown) => {
+        console.error('Garage registered, but unable to load subscription access:', error);
       });
     } finally {
       setState((s) => ({ ...s, isLoading: false }));
     }
-  }, []);
+  }, [fetchSubscription]);
 
-  const refreshSubscription = useCallback(async () => {
-    const subscription = await subscriptionsApi.current();
-    setState((s) => ({ ...s, subscription, subscriptionLoading: false }));
-    return subscription;
-  }, []);
+  const refreshSubscription = fetchSubscription;
 
   const logout = useCallback(() => {
     setAccessToken(null);
@@ -136,6 +165,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isLoading: false,
       subscription: null,
       subscriptionLoading: false,
+      subscriptionError: null,
     });
   }, []);
 
