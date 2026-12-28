@@ -20,7 +20,7 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────────
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { http, HttpResponse } from 'msw';
@@ -660,7 +660,7 @@ describe('ProtectedRoute', () => {
 // ─── 16. Login Page ──────────────────────────────────────────────────────────
 describe('Login Page', () => {
   beforeAll(() => server.listen());
-  afterEach(() => { server.resetHandlers(); localStorage.clear(); });
+  afterEach(() => { server.resetHandlers(); localStorage.clear(); setAccessToken(null); });
   afterAll(() => server.close());
 
   const renderLogin = () =>
@@ -696,6 +696,28 @@ describe('Login Page', () => {
     await userEvent.type(screen.getByLabelText(/password/i), 'correct');
     fireEvent.click(screen.getByRole('button', { name: /sign in|log in/i }));
     await waitFor(() => expect(screen.getByText('Dashboard')).toBeInTheDocument());
+  });
+
+  it('does not let a stale session restore clear a successful login', async () => {
+    let finishRestore: (() => void) | undefined;
+    server.use(
+      http.get(`${BASE}/me`, async () => {
+        await new Promise<void>((resolve) => { finishRestore = resolve; });
+        return HttpResponse.json({ message: 'Session expired' }, { status: 401 });
+      })
+    );
+    setAccessToken('expired-token');
+    renderLogin();
+    await waitFor(() => expect(finishRestore).toBeTypeOf('function'));
+
+    await userEvent.type(screen.getByLabelText(/email/i), 'admin@garage.com');
+    await userEvent.type(screen.getByLabelText(/password/i), 'correct');
+    fireEvent.click(screen.getByRole('button', { name: /sign in|log in/i }));
+    await waitFor(() => expect(screen.getByText('Dashboard')).toBeInTheDocument());
+    expect(getAccessToken()).toBe('valid-token');
+
+    await act(async () => { finishRestore?.(); });
+    await waitFor(() => expect(getAccessToken()).toBe('valid-token'));
   });
 
   it('keeps the user signed in when the subscription lookup fails after login', async () => {

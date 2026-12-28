@@ -31,6 +31,7 @@ type AuthContextValue = AuthState & {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const sessionEpoch = React.useRef(0);
   const [state, setState] = useState<AuthState>({
     user: null,
     accessToken: getAccessToken(),
@@ -41,13 +42,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     subscriptionError: null,
   });
 
-  const fetchSubscription = useCallback(async () => {
+  const fetchSubscription = useCallback(async (ticket = sessionEpoch.current) => {
     setState((s) => ({ ...s, subscriptionLoading: true, subscriptionError: null }));
     try {
       const subscription = await subscriptionsApi.current();
+      if (ticket !== sessionEpoch.current) return null;
       setState((s) => ({ ...s, subscription, subscriptionLoading: false, subscriptionError: null }));
       return subscription;
     } catch (error) {
+      if (ticket !== sessionEpoch.current) return null;
       const message = error instanceof Error ? error.message : 'Could not load subscription access.';
       setState((s) => ({
         ...s,
@@ -60,6 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const ticket = sessionEpoch.current;
     const token = getAccessToken();
     if (!token) {
       setState((s) => ({ ...s, isLoading: false, subscriptionLoading: false }));
@@ -68,6 +72,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAccessToken(token);
     meApi.get().then(
       (res) => {
+        if (ticket !== sessionEpoch.current) return;
         setState((s) => ({
           ...s,
           user: res.user,
@@ -78,11 +83,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           subscriptionLoading: true,
           subscriptionError: null,
         }));
-        void fetchSubscription().catch((error: unknown) => {
+        void fetchSubscription(ticket).catch((error: unknown) => {
           console.error('Signed-in session could not load subscription access:', error);
         });
       },
       (error: unknown) => {
+        if (ticket !== sessionEpoch.current) return;
         setAccessToken(null);
         setState({
           user: null,
@@ -102,6 +108,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setState((s) => ({ ...s, isLoading: true }));
     try {
       const res = await apiAuth.login(email.trim(), password);
+      const ticket = ++sessionEpoch.current;
       setAccessToken(res.accessToken);
       setState({
         user: res.user,
@@ -112,7 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         subscriptionLoading: true,
         subscriptionError: null,
       });
-      void fetchSubscription().catch((error: unknown) => {
+      void fetchSubscription(ticket).catch((error: unknown) => {
         console.error('Signed in, but unable to load subscription access:', error);
       });
     } finally {
@@ -136,6 +143,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         phone: body.phone.trim(),
         password: body.password,
       });
+      const ticket = ++sessionEpoch.current;
       setAccessToken(res.accessToken);
       setState({
         user: res.user,
@@ -146,7 +154,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         subscriptionLoading: true,
         subscriptionError: null,
       });
-      void fetchSubscription().catch((error: unknown) => {
+      void fetchSubscription(ticket).catch((error: unknown) => {
         console.error('Garage registered, but unable to load subscription access:', error);
       });
     } finally {
@@ -157,6 +165,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshSubscription = fetchSubscription;
 
   const logout = useCallback(() => {
+    sessionEpoch.current += 1;
     setAccessToken(null);
     setState({
       user: null,
