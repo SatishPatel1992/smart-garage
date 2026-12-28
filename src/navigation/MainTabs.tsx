@@ -1,5 +1,7 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import DashboardScreen from '../screens/DashboardScreen';
 import JobsStack from './JobsStack';
@@ -19,6 +21,8 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 
 export default function MainTabs() {
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
+  const webBottomInset = Math.max(insets.bottom, 34);
   const showJobs = canAccess(user?.role, 'jobs');
   const showBilling = canAccess(user?.role, 'billing');
   return (
@@ -30,6 +34,12 @@ export default function MainTabs() {
         tabBarStyle: {
           backgroundColor: '#ffffff',
           borderTopColor: '#e2e8f0',
+          ...(Platform.OS === 'web'
+            ? {
+                height: 56 + webBottomInset,
+                paddingBottom: webBottomInset,
+              }
+            : {}),
         },
         tabBarLabelStyle: { fontSize: 12 },
       }}
