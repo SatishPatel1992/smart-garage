@@ -197,7 +197,7 @@ export default function EstimateItemsScreen({ route }: Props) {
                   <TouchableOpacity
                     key={item.id}
                     style={styles.dropdownItem}
-                    onPressIn={() => addItem(item)}
+                    onPress={() => addItem(item)}
                   >
                     <Text style={styles.dropdownName}>{item.name}</Text>
                     <Text style={styles.dropdownMeta}>

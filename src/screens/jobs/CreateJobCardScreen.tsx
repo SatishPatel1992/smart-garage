@@ -216,7 +216,7 @@ export default function CreateJobCardScreen({ navigation }: Props) {
                 {searchLoading ? <ActivityIndicator size="small" color="#0f766e" /> : null}
               </View>
               {searchResults.slice(0, 6).map((item) => (
-                <TouchableOpacity key={item.id} style={styles.result} onPressIn={() => onSelectCustomer(item)}>
+                <TouchableOpacity key={item.id} style={styles.result} onPress={() => onSelectCustomer(item)}>
                   <Text style={styles.resultName}>{item.name}</Text>
                   <Text style={styles.resultMeta}>{item.phone}{item.vehicles[0] ? ` · ${item.vehicles.map((v) => v.registrationNo).join(', ')}` : ''}</Text>
                 </TouchableOpacity>

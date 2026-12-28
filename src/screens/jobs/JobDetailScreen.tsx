@@ -964,7 +964,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
             {searchResults.length === 0 && catalogueReady ? (
               <TouchableOpacity
                 style={styles.itemsDropdownEmptyRow}
-                onPressIn={() => { setShowItemsDropdown(false); setShowCreateItemModal(true); }}
+                onPress={() => { setShowItemsDropdown(false); setShowCreateItemModal(true); }}
               >
                 <Text style={styles.itemsDropdownEmpty}>No matches</Text>
                 <Text style={styles.addNewItemLink}>Add new part/labour</Text>
@@ -976,7 +976,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                 <TouchableOpacity
                   key={item.id}
                   style={styles.itemsDropdownItem}
-                  onPressIn={() => addEstimateItem(item)}
+                  onPress={() => addEstimateItem(item)}
                   activeOpacity={0.7}
                 >
                   <View style={[styles.itemsDropdownIcon, item.type === 'part' ? styles.itemsDropdownIconPart : styles.itemsDropdownIconLabour]}>
