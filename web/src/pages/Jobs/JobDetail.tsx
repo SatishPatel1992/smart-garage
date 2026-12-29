@@ -9,6 +9,7 @@ import {
   insurance as insuranceApi,
   me as meApi,
   parts as partsApi,
+  whatsapp as whatsappApi,
 } from '../../api/client';
 import type {
   JobCardDto,
@@ -99,6 +100,16 @@ function normalizeIndianPhone(raw?: string) {
   if (digits.startsWith('91') && digits.length === 12) return digits;
   if (digits.length === 10) return `91${digits}`;
   return digits;
+}
+
+async function fileToBase64(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
 }
 
 // ─── component ────────────────────────────────────────────────────────────────
@@ -592,34 +603,23 @@ export default function JobDetail() {
 
   const [whatsappLoading, setWhatsappLoading] = useState<string | null>(null);
 
-  const sharePdfViaWhatsApp = async (file: File, phone: string, text: string) => {
-    const nav = navigator as Navigator & {
-      canShare?: (data: { files?: File[] }) => boolean;
-    };
-    try {
-      if (nav.share && nav.canShare?.({ files: [file] })) {
-        await nav.share({
-          files: [file],
-          title: file.name,
-          text,
-        });
-        return;
-      }
-    } catch {
-      // fall through to fallback flow
-    }
-
-    const url = URL.createObjectURL(file);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = file.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-
-    const msg = `${text}\n\nPlease find the attached PDF invoice.`;
-    window.open(`https://web.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(msg)}`, '_blank');
+  const sharePdfViaWhatsApp = async (
+    file: File,
+    documentType: 'estimate' | 'invoice',
+    documentNumber: string,
+    caption: string
+  ) => {
+    if (!job) throw new Error('Job card is not available.');
+    const base64 = await fileToBase64(file);
+    return whatsappApi.sendDocument({
+      jobCardId: job.id,
+      documentType,
+      documentNumber,
+      fileName: file.name,
+      mimeType: 'application/pdf',
+      base64,
+      caption,
+    });
   };
 
   const handleSendInvoicePdfWhatsApp = async (inv: InvoiceDto, mode: 'customer' | 'insurance') => {
@@ -628,9 +628,8 @@ export default function JobDetail() {
     setWhatsappLoading(loadingKey);
     try {
       const file = await buildInvoicePdfFile({ inv, estimate, job, org, mode });
-      const phone = normalizeIndianPhone(job.customer.phone);
       const text = `${mode === 'insurance' ? 'Insurance' : 'Customer'} Invoice ${inv.invoiceNumber} for vehicle ${job.vehicle.registrationNo}`;
-      await sharePdfViaWhatsApp(file, phone, text);
+      await sharePdfViaWhatsApp(file, 'invoice', inv.invoiceNumber, text);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to prepare invoice PDF for WhatsApp.');
     } finally {
@@ -643,9 +642,8 @@ export default function JobDetail() {
     setWhatsappLoading('estimate-pdf');
     try {
       const file = await buildEstimatePdfFile({ estimate, job, org: printOrg });
-      const phone = normalizeIndianPhone(job.customer.phone);
       const text = `Estimate ${estimate.estimateNumber} for vehicle ${job.vehicle.registrationNo}`;
-      await sharePdfViaWhatsApp(file, phone, text);
+      await sharePdfViaWhatsApp(file, 'estimate', estimate.estimateNumber, text);
       markStatus('sent');
       setShowSendModal(false);
     } catch (e) {
@@ -1103,7 +1101,7 @@ export default function JobDetail() {
             {invoices.length > 0 && (
               <>
                 <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginBottom: 4 }}>
-                  Share invoice PDF to customer WhatsApp
+                  Send invoice PDF directly to customer WhatsApp
                 </div>
                 {invoices.map((inv) => {
                   const mode: 'customer' | 'insurance' = inv.billToType === 'insurance' ? 'insurance' : 'customer';
@@ -1940,7 +1938,7 @@ function EstimateView({
                     style={{ background: '#25d366', color: '#fff', minWidth: 130, display: 'flex', alignItems: 'center', gap: 6 }}
                     onClick={() => onShareInvoiceWhatsApp(inv, printMode)}
                     disabled={whatsappLoadingKey === `${inv.id}-${printMode}`}
-                    title="Share invoice PDF via WhatsApp"
+                    title="Send invoice PDF directly via WhatsApp"
                   >
                     {whatsappLoadingKey === `${inv.id}-${printMode}` ? (
                       <>

@@ -28,6 +28,9 @@ const settingsBody = z.object({
     inventoryTrackingEnabled: z.boolean().optional(),
     estimateTerms: z.string().max(4000).optional().nullable(),
     onboardingCompleted: z.boolean().optional(),
+    whatsappEnabled: z.boolean().optional(),
+    whatsappPhoneNumberId: z.string().max(100).optional().nullable(),
+    whatsappApiVersion: z.string().max(20).optional(),
   }).optional(),
 });
 

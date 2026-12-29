@@ -36,6 +36,9 @@ export default function Settings() {
       'Payment is due upon delivery of the vehicle. We accept Cash, UPI, Card & Bank Transfer.',
       'Warranty on parts: as per manufacturer warranty. Labour warranty: 30 days or 1,000 km, whichever is earlier.',
     ].join('\n'),
+    whatsappEnabled: false,
+    whatsappPhoneNumberId: '',
+    whatsappApiVersion: 'v22.0',
   });
 
   const [prefs, setPrefs] = useState(getAppPreferences());
@@ -70,6 +73,9 @@ export default function Settings() {
             'Payment is due upon delivery of the vehicle. We accept Cash, UPI, Card & Bank Transfer.',
             'Warranty on parts: as per manufacturer warranty. Labour warranty: 30 days or 1,000 km, whichever is earlier.',
           ].join('\n'),
+          whatsappEnabled: s.whatsappEnabled === true,
+          whatsappPhoneNumberId: s.whatsappPhoneNumberId ?? '',
+          whatsappApiVersion: s.whatsappApiVersion ?? 'v22.0',
         });
       })
       .catch(() => setError('Failed to load settings'))
@@ -102,6 +108,9 @@ export default function Settings() {
           defaultTaxRates: parsedRates.length > 0 ? parsedRates : [0, 5, 12, 18, 28],
           estimateTerms: orgForm.estimateTerms.trim() || null,
           onboardingCompleted: true,
+          whatsappEnabled: orgForm.whatsappEnabled,
+          whatsappPhoneNumberId: orgForm.whatsappPhoneNumberId.trim() || null,
+          whatsappApiVersion: orgForm.whatsappApiVersion.trim() || 'v22.0',
         },
       });
       setOnboardingCompleted(true);
@@ -217,6 +226,41 @@ export default function Settings() {
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4 }}>
                   These lines print on the estimate PDF. Enter one term per line.
                 </div>
+              </div>
+              <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                <label>Meta WhatsApp Business</label>
+                <select
+                  className="form-control"
+                  value={orgForm.whatsappEnabled ? 'yes' : 'no'}
+                  onChange={(e) => setOrgForm((p) => ({ ...p, whatsappEnabled: e.target.value === 'yes' }))}
+                >
+                  <option value="no">Disabled</option>
+                  <option value="yes">Enabled — send documents directly</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label>WhatsApp Phone Number ID</label>
+                <input
+                  className="form-control"
+                  value={orgForm.whatsappPhoneNumberId}
+                  onChange={(e) => setOrgForm((p) => ({ ...p, whatsappPhoneNumberId: e.target.value }))}
+                  placeholder="Meta Phone Number ID"
+                  style={{ fontFamily: 'var(--font-mono)' }}
+                />
+              </div>
+              <div className="form-group">
+                <label>Graph API Version</label>
+                <input
+                  className="form-control"
+                  value={orgForm.whatsappApiVersion}
+                  onChange={(e) => setOrgForm((p) => ({ ...p, whatsappApiVersion: e.target.value }))}
+                  placeholder="v22.0"
+                  style={{ fontFamily: 'var(--font-mono)' }}
+                />
+              </div>
+              <div style={{ gridColumn: '1 / -1', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                The WhatsApp access token is stored only on the server as <strong>META_WHATSAPP_ACCESS_TOKEN</strong>.
+                Configure the customer mobile number on the job card before sending.
               </div>
               <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Organization ID: <span style={{ fontFamily: 'var(--font-mono)' }}>{orgId ?? '—'}</span></div>

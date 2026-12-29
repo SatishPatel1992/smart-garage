@@ -25,6 +25,7 @@ import subscriptionRoutes from './routes/subscriptions.js';
 import branchRoutes from './routes/branches.js';
 import reportRoutes from './routes/reports.js';
 import webhookRoutes from './routes/webhooks.js';
+import whatsappRoutes from './routes/whatsapp.js';
 import { requireAuth } from './middleware/auth.js';
 import { isSubscriptionExempt, requireActiveSubscription } from './middleware/subscription.js';
 import { ensurePlanCatalog } from './lib/planCatalogStore.js';
@@ -51,7 +52,8 @@ app.use(
   })
 );
 app.use('/webhooks/razorpay', express.raw({ type: 'application/json' }));
-app.use(express.json());
+app.use('/webhooks/whatsapp', express.raw({ type: 'application/json' }));
+app.use(express.json({ limit: '25mb' }));
 
 app.use((req, res, next) => {
   if (isSubscriptionExempt(req.path) || (req.method === 'GET' && (req.path === '/branches' || req.path.startsWith('/branches/')))) {
@@ -87,6 +89,7 @@ app.use('/subscriptions', subscriptionRoutes);
 app.use('/branches', branchRoutes);
 app.use('/reports', reportRoutes);
 app.use('/webhooks', webhookRoutes);
+app.use('/whatsapp', whatsappRoutes);
 
 app.get('/health', (_req, res) => {
   res.json({ ok: true });

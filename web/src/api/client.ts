@@ -369,6 +369,9 @@ export type OrgSettings = {
   inventoryTrackingEnabled?: boolean;
   estimateTerms?: string | null;
   onboardingCompleted?: boolean;
+  whatsappEnabled?: boolean;
+  whatsappPhoneNumberId?: string | null;
+  whatsappApiVersion?: string;
 };
 
 export const me = {
@@ -386,6 +389,22 @@ export type UpdateOrgBody = {
 export const organizations = {
   updateSettings: (body: UpdateOrgBody) =>
     request<{ ok: boolean }>('/organizations/settings', { method: 'PATCH', body }),
+};
+
+export const whatsapp = {
+  sendDocument: (body: {
+    jobCardId: string;
+    documentType: 'estimate' | 'invoice';
+    documentNumber: string;
+    fileName: string;
+    mimeType: 'application/pdf';
+    base64: string;
+    caption?: string;
+  }) =>
+    request<{ ok: boolean; messageId: string; recipient: string }>('/whatsapp/send-document', {
+      method: 'POST',
+      body,
+    }),
 };
 
 export type UserRole = 'admin' | 'advisor' | 'mechanic' | 'accounts';
