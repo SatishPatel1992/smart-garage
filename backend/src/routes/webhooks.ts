@@ -13,7 +13,7 @@ router.get('/whatsapp', (req: Request, res: Response): void => {
   const verifyToken = process.env.META_WHATSAPP_WEBHOOK_VERIFY_TOKEN?.trim();
 
   if (mode === 'subscribe' && verifyToken && token === verifyToken) {
-    res.status(200).send(String(challenge ?? ''));
+    res.status(200).type('text/plain').send(String(challenge ?? ''));
     return;
   }
 
