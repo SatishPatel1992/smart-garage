@@ -5,6 +5,26 @@
   "installCommand": "npm ci",
   "rewrites": [
     {
+      "source": "/manifest.webmanifest",
+      "destination": "/manifest.webmanifest"
+    },
+    {
+      "source": "/apple-touch-icon.png",
+      "destination": "/apple-touch-icon.png"
+    },
+    {
+      "source": "/pwa-icon-192.png",
+      "destination": "/pwa-icon-192.png"
+    },
+    {
+      "source": "/pwa-icon-512.png",
+      "destination": "/pwa-icon-512.png"
+    },
+    {
+      "source": "/sw.js",
+      "destination": "/sw.js"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

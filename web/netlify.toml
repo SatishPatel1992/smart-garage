@@ -6,6 +6,36 @@
   NODE_VERSION = "20"
 
 [[redirects]]
+  from = "/manifest.webmanifest"
+  to = "/manifest.webmanifest"
+  status = 200
+
+[[redirects]]
+  from = "/apple-touch-icon.png"
+  to = "/apple-touch-icon.png"
+  status = 200
+
+[[redirects]]
+  from = "/pwa-icon-192.png"
+  to = "/pwa-icon-192.png"
+  status = 200
+
+[[redirects]]
+  from = "/pwa-icon-512.png"
+  to = "/pwa-icon-512.png"
+  status = 200
+
+[[redirects]]
+  from = "/sw.js"
+  to = "/sw.js"
+  status = 200
+
+[[redirects]]
+  from = "/favicon-*"
+  to = "/favicon-:splat"
+  status = 200
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

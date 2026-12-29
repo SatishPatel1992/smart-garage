@@ -1,7 +1,13 @@
 const CACHE_PREFIX = 'smart-garage-app-shell-';
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 const APP_SHELL = '/index.html';
-const PRECACHE_URLS = [APP_SHELL, '/pwa-icon-192.png', '/pwa-icon-512.png'];
+const PRECACHE_URLS = [
+  APP_SHELL,
+  '/manifest.webmanifest',
+  '/apple-touch-icon.png',
+  '/pwa-icon-192.png',
+  '/pwa-icon-512.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

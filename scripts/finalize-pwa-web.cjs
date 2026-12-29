@@ -9,7 +9,7 @@ const assets = [
   ['manifest.webmanifest', 'manifest.webmanifest'],
   ['pwa-icon-192.png', 'pwa-icon-192.png'],
   ['pwa-icon-512.png', 'pwa-icon-512.png'],
-  ['pwa-icon-192.png', 'apple-touch-icon.png'],
+  ['apple-touch-icon.png', 'apple-touch-icon.png'],
 ];
 
 for (const [source, destination] of assets) {
@@ -24,10 +24,13 @@ const htmlPath = path.join(outputDir, 'index.html');
 let html = fs.readFileSync(htmlPath, 'utf8');
 const headTags = [
   '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />',
-  '<link rel="apple-touch-icon" sizes="192x192" href="/apple-touch-icon.png" />',
+  '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />',
+  '<link rel="apple-touch-icon" sizes="192x192" href="/pwa-icon-192.png" />',
   '<link rel="manifest" href="/manifest.webmanifest" />',
+  '<meta name="application-name" content="AutoCare" />',
   '<meta name="apple-mobile-web-app-title" content="AutoCare" />',
   '<meta name="apple-mobile-web-app-capable" content="yes" />',
+  '<meta name="apple-mobile-web-app-status-bar-style" content="default" />',
 ];
 
 const missingTags = headTags.filter((tag) => !html.includes(tag));
