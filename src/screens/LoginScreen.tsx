@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -19,12 +19,43 @@ type LoginScreenNavigationProp = NativeStackNavigationProp<RootStackParamList, '
 
 type Props = { navigation: LoginScreenNavigationProp };
 
+interface InstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
 export default function LoginScreen({ navigation }: Props) {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+
+    const handleInstallAvailable = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as InstallPromptEvent);
+    };
+    const handleInstalled = () => setInstallPrompt(null);
+
+    window.addEventListener('beforeinstallprompt', handleInstallAvailable);
+    window.addEventListener('appinstalled', handleInstalled);
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleInstallAvailable);
+      window.removeEventListener('appinstalled', handleInstalled);
+    };
+  }, []);
+
+  const installApp = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    await installPrompt.userChoice;
+    setInstallPrompt(null);
+  };
 
   const handleLogin = async () => {
     const trimmedEmail = email.trim();
@@ -113,6 +144,16 @@ export default function LoginScreen({ navigation }: Props) {
               <Text style={styles.buttonText}>Sign in</Text>
             )}
           </TouchableOpacity>
+
+          {Platform.OS === 'web' && installPrompt ? (
+            <TouchableOpacity
+              style={styles.installButton}
+              onPress={installApp}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.installButtonText}>Install Autocare app</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         <Text style={styles.footer}>
@@ -202,6 +243,19 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '600',
     color: '#0f172a',
+  },
+  installButton: {
+    marginTop: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#38bdf8',
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  installButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#38bdf8',
   },
   footer: {
     fontSize: 13,

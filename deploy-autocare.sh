@@ -50,6 +50,11 @@ grep -q '"name": "Autocare"' dist/manifest.webmanifest
 grep -q '"short_name": "Autocare"' dist/manifest.webmanifest
 grep -q "navigator.serviceWorker.register('/sw.js?v=6')" dist/index.html
 
+echo "Configuring PWA MIME types..."
+if ! grep -q 'application/manifest+json' /etc/nginx/mime.types; then
+    sudo sed -i '/application\/javascript.*js;/a\\    application/manifest+json                   webmanifest;' /etc/nginx/mime.types
+fi
+
 echo "Testing Nginx..."
 sudo nginx -t
 
