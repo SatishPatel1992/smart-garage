@@ -19,7 +19,7 @@ const POLICY_SECTIONS = [
 export default function PrivacyPolicy() {
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = 'Privacy Policy | Smart Garage';
+    document.title = 'Privacy Policy | AutoCare';
     return () => {
       document.title = previousTitle;
     };

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'smart-garage-app-shell-';
-const CACHE_NAME = `${CACHE_PREFIX}v2`;
+const CACHE_NAME = `${CACHE_PREFIX}v3`;
 const APP_SHELL = '/index.html';
 const PRECACHE_URLS = [
   APP_SHELL,
@@ -78,6 +78,27 @@ self.addEventListener('fetch', (event) => {
             return response;
           })
       )
+    );
+    return;
+  }
+
+  if (
+    url.pathname === '/manifest.webmanifest' ||
+    url.pathname === '/apple-touch-icon.png' ||
+    url.pathname === '/pwa-icon-192.png' ||
+    url.pathname === '/pwa-icon-512.png' ||
+    url.pathname === '/favicon-32.png'
+  ) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
     );
   }
 });

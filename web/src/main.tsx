@@ -8,11 +8,13 @@ import { warnIfProductionMissingApiUrl } from './config/api';
 import PwaInstallPrompt from './components/PwaInstallPrompt';
 import './index.css';
 
+document.title = 'AutoCare';
+
 warnIfProductionMissingApiUrl();
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {
+    navigator.serviceWorker.register('/sw.js?v=3').catch((error: unknown) => {
       console.error('Unable to register the app service worker:', error);
     });
   });
