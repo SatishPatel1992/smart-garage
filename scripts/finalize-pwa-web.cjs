@@ -23,10 +23,10 @@ for (const [source, destination] of assets) {
 const htmlPath = path.join(outputDir, 'index.html');
 let html = fs.readFileSync(htmlPath, 'utf8');
 const headTags = [
-  '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />',
-  '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />',
-  '<link rel="apple-touch-icon" sizes="192x192" href="/pwa-icon-192.png" />',
-  '<link rel="manifest" href="/manifest.webmanifest" />',
+  '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=4" />',
+  '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=4" />',
+  '<link rel="apple-touch-icon" sizes="192x192" href="/pwa-icon-192.png?v=4" />',
+  '<link rel="manifest" href="/manifest.webmanifest?v=4" />',
   '<meta name="application-name" content="AutoCare" />',
   '<meta name="apple-mobile-web-app-title" content="AutoCare" />',
   '<meta name="apple-mobile-web-app-capable" content="yes" />',

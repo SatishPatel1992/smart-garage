@@ -52,7 +52,7 @@
       ]
     ],
     "web": {
-      "favicon": "./assets/favicon.png",
+      "favicon": "./assets/icon.png",
       "name": "AutoCare",
       "shortName": "AutoCare"
     },

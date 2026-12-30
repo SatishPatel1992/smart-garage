@@ -1,9 +1,9 @@
 {
-  "id": "/",
+  "id": "/?app=autocare",
   "name": "AutoCare",
   "short_name": "AutoCare",
   "description": "Manage your garage jobs, customers, estimates, and billing.",
-  "start_url": "/",
+  "start_url": "/?app=autocare",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f0f2f5",
