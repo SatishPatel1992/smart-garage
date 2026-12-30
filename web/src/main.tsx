@@ -8,7 +8,7 @@ import { warnIfProductionMissingApiUrl } from './config/api';
 import PwaInstallPrompt from './components/PwaInstallPrompt';
 import './index.css';
 
-document.title = 'AutoCare';
+document.title = 'Autocare';
 
 warnIfProductionMissingApiUrl();
 

@@ -57,7 +57,12 @@ export default function App() {
       <AuthProvider>
         <SettingsProvider>
         <BranchProvider>
-        <NavigationContainer>
+        <NavigationContainer
+          documentTitle={{
+            enabled: true,
+            formatter: () => 'Autocare',
+          }}
+        >
           <StatusBar style="dark" />
           <RootNavigator />
         </NavigationContainer>

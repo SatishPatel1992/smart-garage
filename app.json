@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "AutoCare",
+    "name": "Autocare",
     "slug": "smart-garage",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -53,8 +53,8 @@
     ],
     "web": {
       "favicon": "./assets/icon.png",
-      "name": "AutoCare",
-      "shortName": "AutoCare"
+      "name": "Autocare",
+      "shortName": "Autocare"
     },
     "extra": {
       "eas": {

@@ -44,7 +44,7 @@ export default function PwaInstallPrompt() {
 
   return (
     <button className="pwa-install-button" type="button" onClick={install}>
-      Install AutoCare
+      Install Autocare
     </button>
   );
 }

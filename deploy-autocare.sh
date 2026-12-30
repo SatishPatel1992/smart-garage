@@ -80,6 +80,11 @@ echo "[6/9] Building backend..."
 
 npm run build
 
+# Build the installable Expo PWA and publish it to the PWA document root.
+cd "$APP_DIR"
+npm install --include=optional
+npm run build:web
+
 # Frontend deployment
 echo ""
 echo "[7/9] Installing frontend dependencies..."
