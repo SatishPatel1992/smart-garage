@@ -1,136 +1,59 @@
-
 #!/bin/bash
-
-# ==========================================
-# AutoCare - Full Deployment Script
-# Backend + Frontend + PM2 + Nginx
-# ==========================================
 
 set -Eeuo pipefail
 
-APP_DIR="/var/www/autocare"
-BACKEND_DIR="$APP_DIR/backend"
-FRONTEND_DIR="$APP_DIR/web"
-BRANCH="autocare-app"
-PM2_APP="autocare-api"
-LOG_FILE="$HOME/autocare-deploy.log"
+APP_DIR="/var/www/autocare-pwa"
+BRANCH="autocare-pwa"
+LOG_FILE="$HOME/autocare-pwa-deploy.log"
 
-# Logging
 mkdir -p "$(dirname "$LOG_FILE")"
 exec > >(tee -a "$LOG_FILE") 2>&1
 
-trap 'status=$?; echo "ERROR: Deployment failed at line $LINENO (exit code $status)."; echo "Check log: $LOG_FILE"; exit "$status"' ERR
+trap 'status=$?; echo "ERROR: PWA deployment failed at line $LINENO (exit code $status)."; exit "$status"' ERR
 
-echo ""
-echo "=========================================="
-echo "       AUTOCARE DEPLOYMENT STARTED"
-echo "=========================================="
+echo "Starting Autocare PWA deployment..."
 echo "Date: $(date)"
-echo ""
 
-# Check required commands
-for cmd in git npm node npx pm2 sudo; do
+for cmd in git npm node npx sudo nginx; do
     command -v "$cmd" >/dev/null 2>&1 || {
-        echo "ERROR: $cmd is not installed or not in PATH."
+        echo "ERROR: Required command not found: $cmd"
         exit 1
     }
 done
 
-# Check application directory
 cd "$APP_DIR"
 
-# Check Git branch
-CURRENT_BRANCH=$(git branch --show-current)
+echo "Fetching latest changes..."
+git fetch origin
 
-if [ "$CURRENT_BRANCH" != "$BRANCH" ]; then
-    echo "ERROR: Expected branch $BRANCH, found $CURRENT_BRANCH"
-    exit 1
-fi
+echo "Checking out PWA branch..."
+git switch "$BRANCH"
 
-# Pull latest code
-echo ""
-echo "[1/9] Pulling latest code..."
-
+echo "Pulling latest code..."
 git pull --ff-only origin "$BRANCH"
 
-# Backend deployment
-echo ""
-echo "[2/9] Installing backend dependencies..."
-
-cd "$BACKEND_DIR"
-npm install
-
-echo ""
-echo "[3/9] Checking Prisma migrations..."
-
-npx prisma migrate status
-
-echo ""
-echo "[4/9] Applying Prisma migrations..."
-
-npx prisma migrate deploy
-
-echo ""
-echo "[5/9] Generating Prisma Client..."
-
-npx prisma generate
-
-echo ""
-echo "[6/9] Building backend..."
-
-npm run build
-
-# Build the installable Expo PWA and publish it to the PWA document root.
-cd "$APP_DIR"
+echo "Installing dependencies..."
 npm install --include=optional
+
+echo "Building PWA..."
 npm run build:web
 
-# Frontend deployment
-echo ""
-echo "[7/9] Installing frontend dependencies..."
+echo "Checking PWA output..."
+test -f dist/index.html
+test -f dist/manifest.webmanifest
+test -f dist/pwa-icon-192.png
+test -f dist/pwa-icon-512.png
+test -f dist/apple-touch-icon.png
+test -f dist/sw.js
 
-cd "$FRONTEND_DIR"
-npm install --include=optional
+grep -q '"name": "Autocare"' dist/manifest.webmanifest
+grep -q '"short_name": "Autocare"' dist/manifest.webmanifest
+grep -q "navigator.serviceWorker.register('/sw.js?v=6')" dist/index.html
 
-echo ""
-echo "[8/9] Building frontend..."
+echo "Testing Nginx..."
+sudo nginx -t
 
-npm run build
-
-# Restart services
-echo ""
-echo "[9/9] Restarting application services..."
-
-# Restart existing PM2 process
-pm2 restart "$PM2_APP"
-
-# Reload Nginx
+echo "Reloading Nginx..."
 sudo systemctl reload nginx
 
-# Verify services
-echo ""
-echo "=========================================="
-echo "       DEPLOYMENT VERIFICATION"
-echo "=========================================="
-
-echo ""
-echo "PM2 STATUS:"
-pm2 status "$PM2_APP"
-
-echo ""
-echo "NGINX STATUS:"
-sudo systemctl is-active nginx
-
-echo ""
-echo "=========================================="
-echo "       DEPLOYMENT SUCCESSFUL!"
-echo "=========================================="
-
-echo "Date: $(date)"
-echo "Application: AutoCare"
-echo "Branch: $BRANCH"
-echo "Backend: Built and restarted"
-echo "Frontend: Built"
-echo "Nginx: Reloaded"
-echo ""
-echo "Deployment log: $LOG_FILE"
+echo "PWA deployment completed successfully!"

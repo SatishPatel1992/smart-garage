@@ -10,6 +10,7 @@ const assets = [
   ['pwa-icon-192.png', 'pwa-icon-192.png'],
   ['pwa-icon-512.png', 'pwa-icon-512.png'],
   ['apple-touch-icon.png', 'apple-touch-icon.png'],
+  ['sw.js', 'sw.js'],
 ];
 
 for (const [source, destination] of assets) {
@@ -23,10 +24,10 @@ for (const [source, destination] of assets) {
 const htmlPath = path.join(outputDir, 'index.html');
 let html = fs.readFileSync(htmlPath, 'utf8');
 const headTags = [
-  '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=5" />',
-  '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=5" />',
-  '<link rel="apple-touch-icon" sizes="192x192" href="/pwa-icon-192.png?v=5" />',
-  '<link rel="manifest" href="/manifest.webmanifest?v=5" />',
+  '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=6" />',
+  '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=6" />',
+  '<link rel="apple-touch-icon" sizes="192x192" href="/pwa-icon-192.png?v=6" />',
+  '<link rel="manifest" href="/manifest.webmanifest?v=6" />',
   '<meta name="application-name" content="Autocare" />',
   '<meta name="apple-mobile-web-app-title" content="Autocare" />',
   '<meta name="apple-mobile-web-app-capable" content="yes" />',
@@ -39,5 +40,23 @@ if (missingTags.length > 0) {
     throw new Error('Expo web export is missing its closing head tag.');
   }
   html = html.replace('</head>', `\n    ${missingTags.join('\n    ')}\n  </head>`);
-  fs.writeFileSync(htmlPath, html);
 }
+
+const swRegistration = `<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js?v=6').catch(function (error) {
+        console.error('Unable to register the app service worker:', error);
+      });
+    });
+  }
+</script>`;
+
+if (!html.includes("navigator.serviceWorker.register('/sw.js?v=6')")) {
+  if (!html.includes('</body>')) {
+    throw new Error('Expo web export is missing its closing body tag.');
+  }
+  html = html.replace('</body>', `\n    ${swRegistration}\n  </body>`);
+}
+
+fs.writeFileSync(htmlPath, html);
