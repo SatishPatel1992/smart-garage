@@ -59,4 +59,61 @@ if (!html.includes("navigator.serviceWorker.register('/sw.js?v=6')")) {
   html = html.replace('</body>', `\n    ${swRegistration}\n  </body>`);
 }
 
+const installBanner = `<style>
+  #autocare-install-banner {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    z-index: 2147483647;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+    border: 0;
+    border-radius: 14px;
+    background: #f59e0b;
+    color: #0f172a;
+    font: 700 16px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+  #autocare-install-banner.is-visible {
+    display: flex;
+  }
+</style>
+<button id="autocare-install-banner" type="button">Install Autocare app</button>
+<script>
+  (function () {
+    var banner = document.getElementById('autocare-install-banner');
+    var installPrompt = null;
+
+    window.addEventListener('beforeinstallprompt', function (event) {
+      event.preventDefault();
+      installPrompt = event;
+      banner.classList.add('is-visible');
+    });
+
+    banner.addEventListener('click', function () {
+      if (!installPrompt) return;
+      installPrompt.prompt();
+      installPrompt.userChoice.finally(function () {
+        installPrompt = null;
+        banner.classList.remove('is-visible');
+      });
+    });
+
+    window.addEventListener('appinstalled', function () {
+      installPrompt = null;
+      banner.classList.remove('is-visible');
+    });
+  })();
+</script>`;
+
+if (!html.includes('id="autocare-install-banner"')) {
+  if (!html.includes('</body>')) {
+    throw new Error('Expo web export is missing its closing body tag.');
+  }
+  html = html.replace('</body>', `\n    ${installBanner}\n  </body>`);
+}
+
 fs.writeFileSync(htmlPath, html);
