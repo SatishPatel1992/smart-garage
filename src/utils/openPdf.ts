@@ -79,6 +79,25 @@ async function createPdfBlob(html: string, title: string): Promise<Blob> {
 async function showWebPdfPreview(html: string, dialogTitle: string): Promise<void> {
   try {
     const blob = await createPdfBlob(html, dialogTitle);
+    const fileName = `${dialogTitle.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ') || 'AutoCare'}.pdf`;
+    const file = new File([blob], fileName, { type: 'application/pdf' });
+
+    if (
+      navigator.share &&
+      (!navigator.canShare || navigator.canShare({ files: [file] }))
+    ) {
+      try {
+        await navigator.share({
+          title: dialogTitle,
+          text: dialogTitle,
+          files: [file],
+        });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+      }
+    }
+
     const pdfUrl = URL.createObjectURL(blob);
     window.location.assign(pdfUrl);
     window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 5 * 60 * 1000);
