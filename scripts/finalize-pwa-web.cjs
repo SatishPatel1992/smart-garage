@@ -52,7 +52,7 @@ const swRegistration = `<script>
   }
 </script>`;
 
-if (!html.includes("navigator.serviceWorker.register('/sw.js?v=18')")) {
+if (!html.includes("navigator.serviceWorker.register('/sw.js?")) {
   if (!html.includes('</body>')) {
     throw new Error('Expo web export is missing its closing body tag.');
   }

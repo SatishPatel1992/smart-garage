@@ -48,7 +48,7 @@ test -f dist/sw.js
 
 grep -q '"name": "Autocare"' dist/manifest.webmanifest
 grep -q '"short_name": "Autocare"' dist/manifest.webmanifest
-grep -q "navigator.serviceWorker.register('/sw.js?v=18')" dist/index.html
+grep -Eq "navigator\.serviceWorker\.register\('/sw\.js\?v=[0-9]+" dist/index.html
 
 echo "Configuring PWA MIME types..."
 sudo tee /etc/nginx/conf.d/autocare-pwa-mime.conf >/dev/null <<'NGINX'
