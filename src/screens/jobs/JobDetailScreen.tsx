@@ -36,6 +36,7 @@ import type { ServiceItemDto, InsuranceCompanyDto, EstimateDto, InvoiceDto, JobC
 import { useSettings } from '../../context/SettingsContext';
 import { buildInvoiceHtml as buildInvoiceHtmlPdf } from '../../utils/invoicePdf';
 import { buildEstimateHtml } from '../../utils/estimatePdf';
+import { buildJobCardHtml } from '../../utils/jobCardPdf';
 import { openHtmlAsPdf } from '../../utils/openPdf';
 import { allocatePreTaxDiscount, computePartyInvoice, splitGst } from '../../utils/gstDiscount';
 
@@ -675,6 +676,23 @@ export default function JobDetailScreen({ route, navigation }: Props) {
     }
   };
 
+  const downloadJobCard = async () => {
+    if (!job) return;
+    try {
+      const org = settings.organization
+        ? {
+            name: settings.organization.name,
+            address: job.branch?.address || settings.organization.address,
+            phone: job.branch?.phone || settings.organization.phone,
+          }
+        : { name: 'AutoCare', address: null, phone: null };
+      const html = buildJobCardHtml(job, org, jobEstimate?.lines ?? []);
+      await openHtmlAsPdf(html, `Job Card ${job.jobNumber}`);
+    } catch (e) {
+      showPdfError(e instanceof Error ? e.message : 'Could not open the job card PDF.');
+    }
+  };
+
   const shareEstimateAsPdf = async () => {
     if (!jobEstimate || !job) return;
     try {
@@ -912,6 +930,10 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         {delivered ? (
           <Text style={styles.hint}>This job is delivered. Nothing else can be changed.</Text>
         ) : null}
+        <TouchableOpacity style={styles.jobCardPdfButton} onPress={() => void downloadJobCard()} activeOpacity={0.8}>
+          <Ionicons name="download-outline" size={18} color="#1d4ed8" />
+          <Text style={styles.jobCardPdfButtonText}>Download Job Card PDF</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.card}>
@@ -1713,6 +1735,19 @@ const styles = StyleSheet.create({
   valueSecondary: { fontSize: 14, color: '#64748b', marginTop: 2 },
   complaints: { fontSize: 14, color: '#475569' },
   hint: { fontSize: 13, color: '#64748b', marginBottom: 8 },
+  jobCardPdfButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 4,
+    borderWidth: 1,
+    borderColor: '#93c5fd',
+    borderRadius: 10,
+    backgroundColor: '#eff6ff',
+    paddingVertical: 10,
+  },
+  jobCardPdfButtonText: { color: '#1d4ed8', fontWeight: '700', fontSize: 14 },
   photoPlaceholder: {
     height: 80,
     borderRadius: 10,

@@ -23,6 +23,7 @@ import type {
 import { printInvoice } from '../../components/InvoicePDF';
 import type { OrgInfo } from '../../components/InvoicePDF';
 import { printEstimate } from '../../components/EstimatePDF';
+import { printJobCard } from '../../components/JobCardPDF';
 import { buildEstimatePdfFile, buildInvoicePdfFile } from '../../components/PdfShare';
 import { getAppPreferences } from '../../utils/appPreferences';
 import { allocatePreTaxDiscount, computeEstimateTotals, computePartyInvoice, splitGst } from '../../utils/gstDiscount';
@@ -688,9 +689,18 @@ export default function JobDetail() {
         subtitle={`${job.customer.name} · ${job.vehicle.registrationNo} ${job.vehicle.make} ${job.vehicle.model}${job.intakeMode === 'booking' && job.scheduledAt ? ` · Booked ${new Date(job.scheduledAt).toLocaleString()}` : ''}`}
         leading={<Link to="/app/jobs" className="btn btn-ghost btn-sm">← Jobs</Link>}
         actions={(
-          <span className={`badge badge-${job.stage === 'pending' ? 'pending' : job.stage === 'work_in_progress' ? 'progress' : 'delivered'}`} style={{ fontSize: '0.8125rem', padding: '4px 12px' }}>
-            {job.stage === 'work_in_progress' ? 'In Progress' : job.stage === 'delivered' ? 'Delivered' : 'Pending'}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary"
+              onClick={() => printJobCard(job, printOrg, estimate)}
+            >
+              📄 Download Job Card
+            </button>
+            <span className={`badge badge-${job.stage === 'pending' ? 'pending' : job.stage === 'work_in_progress' ? 'progress' : 'delivered'}`} style={{ fontSize: '0.8125rem', padding: '4px 12px' }}>
+              {job.stage === 'work_in_progress' ? 'In Progress' : job.stage === 'delivered' ? 'Delivered' : 'Pending'}
+            </span>
+          </div>
         )}
       />
 
