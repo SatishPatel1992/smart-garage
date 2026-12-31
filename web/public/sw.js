@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'smart-garage-app-shell-';
-const CACHE_NAME = `${CACHE_PREFIX}v13`;
+const CACHE_NAME = `${CACHE_PREFIX}v14`;
 const APP_SHELL = '/index.html';
 const PRECACHE_URLS = [
   APP_SHELL,

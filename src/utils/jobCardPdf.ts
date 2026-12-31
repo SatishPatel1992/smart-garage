@@ -29,7 +29,7 @@ export function buildJobCardHtml(
   const model = escapeHtml(job.vehicle.model);
   const odometer = escapeHtml(job.odometerReading.toLocaleString('en-IN'));
   const complaints = escapeHtml(job.complaints || '');
-  const rows = Array.from({ length: Math.max(12, lines.length) }, (_, index) => {
+  const rows = Array.from({ length: Math.max(18, lines.length) }, (_, index) => {
     const line = lines[index];
     if (!line) return '<tr><td></td><td></td></tr>';
     return `<tr><td>${escapeHtml(line.description)}</td><td>${escapeHtml(line.quantity)}</td></tr>`;
@@ -43,10 +43,10 @@ export function buildJobCardHtml(
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; background: #fff; color: #111; font-family: Arial, sans-serif; font-size: 12px; }
-  .page { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 8mm; }
-  .top { display: grid; grid-template-columns: 38mm 1fr 55mm; border: 2px solid #111; min-height: 34mm; }
-  .brand-title { border-right: 2px solid #111; display: flex; flex-direction: column; justify-content: center; padding: 5mm; font-size: 24px; font-weight: 900; line-height: 0.92; }
-  .brand-title small { display: block; margin-top: 3mm; font-size: 9px; font-weight: 500; }
+  .page { width: 210mm; height: 297mm; overflow: hidden; margin: 0 auto; padding: 7mm 8mm 6mm; display: flex; flex-direction: column; }
+  .top { display: grid; grid-template-columns: 38mm 1fr 55mm; border: 2px solid #111; height: 22mm; min-height: 22mm; }
+  .brand-title { border-right: 2px solid #111; display: flex; flex-direction: column; justify-content: center; padding: 3mm; font-size: 20px; font-weight: 900; line-height: 1; white-space: nowrap; }
+  .brand-title small { display: block; margin-top: 1.5mm; font-size: 8px; font-weight: 500; white-space: nowrap; }
   .garage { border-right: 2px solid #111; padding: 4mm; }
   .garage-name { font-size: 16px; font-weight: 800; }
   .garage-detail { margin-top: 2mm; line-height: 1.5; }
@@ -68,12 +68,12 @@ export function buildJobCardHtml(
   .complaints { margin-top: 3mm; border: 2px solid #111; }
   .complaints .label { display: block; padding: 2mm 3mm; border-bottom: 1px solid #111; }
   .complaints-value { min-height: 22mm; padding: 3mm; white-space: pre-wrap; }
-  .items { margin-top: 3mm; border: 2px solid #111; }
-  .items th, .items td { border-right: 1px solid #111; border-bottom: 1px solid #111; padding: 1.7mm 3mm; height: 7mm; }
+  .items { margin-top: 3mm; border: 2px solid #111; table-layout: fixed; flex: 1 1 auto; }
+  .items th, .items td { border-right: 1px solid #111; border-bottom: 1px solid #111; padding: 1mm 3mm; height: 5.8mm; }
   .items th { text-align: left; }
   .items th:last-child, .items td:last-child { border-right: none; width: 18mm; text-align: center; }
-  .signatures { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid #111; border-top: none; }
-  .signature { padding: 3mm; min-height: 28mm; }
+  .signatures { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid #111; border-top: none; margin-top: auto; }
+  .signature { padding: 2.5mm 3mm; min-height: 24mm; }
   .signature:first-child { border-right: 1px solid #111; }
   .signature-text { font-size: 10px; line-height: 1.5; min-height: 12mm; }
   .sigline { margin-top: 5mm; }
@@ -83,7 +83,7 @@ export function buildJobCardHtml(
 <body>
 <div class="page">
   <div class="top">
-    <div class="brand-title">JOB<br>CARD<small>Car services and repairs</small></div>
+    <div class="brand-title">JOB CARD<small>Car services and repairs</small></div>
     <div class="garage">
       <div class="label">Workshop</div>
       <div class="garage-name">${garageName}</div>
@@ -107,19 +107,6 @@ export function buildJobCardHtml(
       <td><span class="label">Odometer</span><span class="value">${odometer} km</span></td>
     </tr>
   </table>
-
-  <div class="checkin">
-    <div class="checkin-head"><span class="label">Check-in</span> Walk around the car with the customer before you take the keys.</div>
-    <div class="checkin-grid">
-      <div class="car-area"><span class="label">Damage when it came in</span><div class="car-outline">FRONT / LEFT / RIGHT / REAR</div></div>
-      <div class="right-check">
-        <div class="check-row"><span class="label">Fuel level</span><br>☐ E &nbsp; ☐ ¼ &nbsp; ☐ ½ &nbsp; ☐ ¾ &nbsp; ☐ F</div>
-        <div class="check-row"><span class="label">Warning lights on</span></div>
-        <div class="check-row"><span class="label">Left in the car</span></div>
-        <div class="check-row"><span class="label">Check-in photos taken?</span> ☐ Yes ☐ No</div>
-      </div>
-    </div>
-  </div>
 
   <div class="complaints">
     <span class="label">Customer Complains</span>
