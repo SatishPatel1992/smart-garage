@@ -24,10 +24,10 @@ for (const [source, destination] of assets) {
 const htmlPath = path.join(outputDir, 'index.html');
 let html = fs.readFileSync(htmlPath, 'utf8');
 const headTags = [
-  '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=11" />',
-  '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=11" />',
-  '<link rel="apple-touch-icon" sizes="192x192" href="/pwa-icon-192.png?v=11" />',
-  '<link rel="manifest" href="/manifest.webmanifest?v=11" />',
+  '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=12" />',
+  '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=12" />',
+  '<link rel="apple-touch-icon" sizes="192x192" href="/pwa-icon-192.png?v=12" />',
+  '<link rel="manifest" href="/manifest.webmanifest?v=12" />',
   '<meta name="application-name" content="Autocare" />',
   '<meta name="apple-mobile-web-app-title" content="Autocare" />',
   '<meta name="apple-mobile-web-app-capable" content="yes" />',
@@ -45,14 +45,14 @@ if (missingTags.length > 0) {
 const swRegistration = `<script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('/sw.js?v=11').catch(function (error) {
+      navigator.serviceWorker.register('/sw.js?v=12').catch(function (error) {
         console.error('Unable to register the app service worker:', error);
       });
     });
   }
 </script>`;
 
-if (!html.includes("navigator.serviceWorker.register('/sw.js?v=11')")) {
+if (!html.includes("navigator.serviceWorker.register('/sw.js?v=12')")) {
   if (!html.includes('</body>')) {
     throw new Error('Expo web export is missing its closing body tag.');
   }

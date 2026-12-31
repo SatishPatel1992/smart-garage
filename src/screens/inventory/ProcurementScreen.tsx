@@ -7,6 +7,13 @@ import { useBranch } from '../../context/BranchContext';
 
 type Tab = 'parts-to-buy' | 'reorder' | 'purchase-orders' | 'suppliers';
 
+type PoLine = {
+  partId: string;
+  quantityOrdered: number;
+  unitCost: number;
+  taxRatePercent: number;
+};
+
 function fmtCurrency(n: number) {
   return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
@@ -23,10 +30,11 @@ export default function ProcurementScreen() {
   const [activePo, setActivePo] = useState<PurchaseOrderDto | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [vendorId, setVendorId] = useState('');
-  const [partId, setPartId] = useState('');
-  const [qty, setQty] = useState('1');
-  const [unitCost, setUnitCost] = useState('0');
+  const [expectedDate, setExpectedDate] = useState('');
+  const [poNotes, setPoNotes] = useState('');
+  const [poLines, setPoLines] = useState<PoLine[]>([]);
   const [saving, setSaving] = useState(false);
+  const [importingParts, setImportingParts] = useState(false);
   const [showSupplier, setShowSupplier] = useState(false);
   const [supplierSaving, setSupplierSaving] = useState(false);
   const [supplierName, setSupplierName] = useState('');
@@ -52,10 +60,6 @@ export default function ProcurementScreen() {
       setSuggestions(reorderRes.suggestions);
       setBuyList((needsRes?.buyList ?? []).map((row) => ({ name: row.name, toBuy: row.toBuy, vendorName: row.vendorName })));
       if (!vendorId && supplierRes.suppliers[0]) setVendorId(supplierRes.suppliers[0].id);
-      if (!partId && partRes.parts[0]) {
-        setPartId(partRes.parts[0].id);
-        setUnitCost(String(partRes.parts[0].costPrice ?? partRes.parts[0].price ?? 0));
-      }
     } catch {
       Alert.alert('Error', 'Failed to load procurement.');
     } finally {
@@ -65,19 +69,77 @@ export default function ProcurementScreen() {
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  const selectedPart = useMemo(() => parts.find((p) => p.id === partId), [parts, partId]);
+  const poTotal = useMemo(
+    () => poLines.reduce((sum, line) => {
+      const quantity = Number(line.quantityOrdered) || 0;
+      const cost = Number(line.unitCost) || 0;
+      const tax = Number(line.taxRatePercent) || 0;
+      return sum + quantity * cost * (1 + tax / 100);
+    }, 0),
+    [poLines],
+  );
+
+  const openCreatePo = () => {
+    setVendorId(suppliers[0]?.id ?? '');
+    setExpectedDate('');
+    setPoNotes('');
+    setPoLines([{
+      partId: parts[0]?.id ?? '',
+      quantityOrdered: 1,
+      unitCost: parts[0]?.costPrice ?? parts[0]?.price ?? 0,
+      taxRatePercent: 18,
+    }]);
+    setShowCreate(true);
+  };
+
+  const addPoLine = () => {
+    setPoLines((lines) => [
+      ...lines,
+      {
+        partId: parts[0]?.id ?? '',
+        quantityOrdered: 1,
+        unitCost: parts[0]?.costPrice ?? parts[0]?.price ?? 0,
+        taxRatePercent: 18,
+      },
+    ]);
+  };
+
+  const updatePoLine = (index: number, patch: Partial<PoLine>) => {
+    setPoLines((lines) => lines.map((line, i) => i === index ? { ...line, ...patch } : line));
+  };
+
+  const removePoLine = (index: number) => {
+    setPoLines((lines) => lines.filter((_, i) => i !== index));
+  };
+
+  const importInventoryParts = async () => {
+    setImportingParts(true);
+    try {
+      await partsApi.importFromServiceItems();
+      await load();
+      Alert.alert('Inventory', 'Inventory parts imported successfully.');
+    } catch (e) {
+      Alert.alert('Error', e instanceof Error ? e.message : 'Failed to import inventory parts.');
+    } finally {
+      setImportingParts(false);
+    }
+  };
 
   const createPo = async () => {
     if (!vendorId) { Alert.alert('Supplier', 'Please select a supplier.'); return; }
-    if (!partId) { Alert.alert('Part', 'Please select a part.'); return; }
-    const quantityOrdered = parseFloat(qty);
-    const cost = parseFloat(unitCost);
-    if (isNaN(quantityOrdered) || quantityOrdered <= 0) { Alert.alert('Quantity', 'Enter a valid quantity.'); return; }
+    if (poLines.length === 0) { Alert.alert('Line items', 'Add at least one line item.'); return; }
+    if (poLines.some((line) => !line.partId)) { Alert.alert('Part', 'Select a part for every line item.'); return; }
+    if (poLines.some((line) => !Number.isFinite(line.quantityOrdered) || line.quantityOrdered <= 0)) {
+      Alert.alert('Quantity', 'Enter a valid quantity for every line item.');
+      return;
+    }
     setSaving(true);
     try {
       await poApi.create({
         vendorId,
-        lines: [{ partId, quantityOrdered, unitCost: isNaN(cost) ? 0 : cost, taxRatePercent: 18 }],
+        expectedDate: expectedDate || undefined,
+        notes: poNotes.trim() || undefined,
+        lines: poLines,
       });
       setShowCreate(false);
       await load();
@@ -161,7 +223,7 @@ export default function ProcurementScreen() {
         ))}
       </View>
       {tab === 'purchase-orders' ? (
-        <TouchableOpacity style={styles.primaryBtn} onPress={() => setShowCreate(true)}>
+        <TouchableOpacity style={styles.primaryBtn} onPress={openCreatePo}>
           <Text style={styles.primaryBtnText}>Create purchase order</Text>
         </TouchableOpacity>
       ) : null}
@@ -364,32 +426,164 @@ export default function ProcurementScreen() {
       </Modal>
 
       <Modal visible={showCreate} animationType="slide" onRequestClose={() => setShowCreate(false)}>
-        <ScrollView contentContainerStyle={styles.modalPage}>
-          <Text style={styles.modalTitle}>Create purchase order</Text>
-          <Text style={styles.label}>Supplier</Text>
-          {suppliers.map((s) => (
-            <TouchableOpacity key={s.id} style={[styles.choice, vendorId === s.id && styles.choiceOn]} onPress={() => setVendorId(s.id)}>
-              <Text>{s.name}</Text>
+        <ScrollView contentContainerStyle={styles.poModalPage}>
+          <View style={styles.poModalHeader}>
+            <View>
+              <Text style={styles.modalTitle}>Create Purchase Order</Text>
+              <Text style={styles.modalSubtitle}>Raise a new PO to a supplier</Text>
+            </View>
+            <TouchableOpacity style={styles.closeIconBtn} onPress={() => setShowCreate(false)}>
+              <Text style={styles.closeIconText}>×</Text>
             </TouchableOpacity>
-          ))}
-          <Text style={styles.label}>Part</Text>
-          {parts.map((p) => (
+          </View>
+
+          <View style={styles.importRow}>
+            <Text style={styles.importCount}>
+              {parts.length} inventory part{parts.length !== 1 ? 's' : ''} available for PO.
+            </Text>
             <TouchableOpacity
-              key={p.id}
-              style={[styles.choice, partId === p.id && styles.choiceOn]}
-              onPress={() => { setPartId(p.id); setUnitCost(String(p.costPrice ?? p.price ?? 0)); }}
+              style={styles.importBtn}
+              onPress={() => void importInventoryParts()}
+              disabled={importingParts}
             >
-              <Text>{p.name}</Text>
+              <Text style={styles.importBtnText}>{importingParts ? 'Importing…' : 'Import parts from Inventory'}</Text>
             </TouchableOpacity>
-          ))}
-          <Text style={styles.label}>Quantity</Text>
-          <TextInput style={styles.input} value={qty} onChangeText={setQty} keyboardType="decimal-pad" />
-          <Text style={styles.label}>Unit cost {selectedPart ? `(${selectedPart.name})` : ''}</Text>
-          <TextInput style={styles.input} value={unitCost} onChangeText={setUnitCost} keyboardType="decimal-pad" />
-          <TouchableOpacity style={styles.primaryBtn} onPress={() => void createPo()} disabled={saving}>
-            <Text style={styles.primaryBtnText}>{saving ? 'Saving…' : 'Create'}</Text>
+          </View>
+
+          <Text style={styles.label}>Supplier *</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.supplierChoiceRow}>
+            {suppliers.map((supplier) => (
+              <TouchableOpacity
+                key={supplier.id}
+                style={[styles.choice, vendorId === supplier.id && styles.choiceOn]}
+                onPress={() => setVendorId(supplier.id)}
+              >
+                <Text style={vendorId === supplier.id ? styles.choiceTextOn : styles.choiceText}>{supplier.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          <Text style={styles.label}>Expected Delivery</Text>
+          <TextInput
+            style={styles.input}
+            value={expectedDate}
+            onChangeText={setExpectedDate}
+            placeholder="YYYY-MM-DD"
+            autoCapitalize="none"
+          />
+
+          <Text style={styles.label}>Notes</Text>
+          <TextInput
+            style={[styles.input, styles.poNotesInput]}
+            value={poNotes}
+            onChangeText={setPoNotes}
+            placeholder="Internal notes…"
+            multiline
+            numberOfLines={3}
+            textAlignVertical="top"
+          />
+
+          <View style={styles.lineItemsHeader}>
+            <Text style={styles.lineItemsTitle}>Line Items</Text>
+          </View>
+
+          {poLines.map((line, index) => {
+            const part = parts.find((item) => item.id === line.partId);
+            const lineTotal = (Number(line.quantityOrdered) || 0)
+              * (Number(line.unitCost) || 0)
+              * (1 + (Number(line.taxRatePercent) || 0) / 100);
+
+            return (
+              <View key={index} style={styles.poLineCard}>
+                <View style={styles.poLineCardHeader}>
+                  <Text style={styles.poLineLabel}>Part</Text>
+                  <TouchableOpacity
+                    style={styles.removeLineBtn}
+                    onPress={() => removePoLine(index)}
+                    disabled={poLines.length === 1}
+                  >
+                    <Text style={poLines.length === 1 ? styles.removeLineTextDisabled : styles.removeLineText}>Remove</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.partChoiceRow}>
+                  {parts.map((item) => (
+                    <TouchableOpacity
+                      key={item.id}
+                      style={[styles.partChoice, line.partId === item.id && styles.partChoiceOn]}
+                      onPress={() => updatePoLine(index, {
+                        partId: item.id,
+                        unitCost: item.costPrice ?? item.price ?? 0,
+                      })}
+                    >
+                      <Text style={line.partId === item.id ? styles.choiceTextOn : styles.choiceText}>
+                        {item.code} – {item.name}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+                {part ? <Text style={styles.selectedPartMeta}>Selected: {part.code} – {part.name}</Text> : null}
+
+                <View style={styles.poLineFields}>
+                  <View style={styles.poLineField}>
+                    <Text style={styles.lineFieldLabel}>Qty</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={String(line.quantityOrdered)}
+                      onChangeText={(value) => updatePoLine(index, { quantityOrdered: Number(value) || 0 })}
+                      keyboardType="decimal-pad"
+                    />
+                  </View>
+                  <View style={styles.poLineField}>
+                    <Text style={styles.lineFieldLabel}>Unit Cost (₹)</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={String(line.unitCost)}
+                      onChangeText={(value) => updatePoLine(index, { unitCost: Number(value) || 0 })}
+                      keyboardType="decimal-pad"
+                    />
+                  </View>
+                  <View style={styles.poLineField}>
+                    <Text style={styles.lineFieldLabel}>GST %</Text>
+                    <View style={styles.gstChoiceRow}>
+                      {[0, 5, 12, 18, 28].map((rate) => (
+                        <TouchableOpacity
+                          key={rate}
+                          style={[styles.gstChoice, line.taxRatePercent === rate && styles.gstChoiceOn]}
+                          onPress={() => updatePoLine(index, { taxRatePercent: rate })}
+                        >
+                          <Text style={line.taxRatePercent === rate ? styles.gstChoiceTextOn : styles.gstChoiceText}>{rate}%</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+                </View>
+
+                <View style={styles.lineTotalRow}>
+                  <Text style={styles.lineTotalLabel}>Line Total</Text>
+                  <Text style={styles.lineTotalValue}>{fmtCurrency(lineTotal)}</Text>
+                </View>
+              </View>
+            );
+          })}
+
+          <TouchableOpacity style={styles.addLineBtn} onPress={addPoLine}>
+            <Text style={styles.addLineText}>+ Add Line</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => setShowCreate(false)}><Text style={styles.link}>Cancel</Text></TouchableOpacity>
+
+          <View style={styles.poTotalCard}>
+            <Text style={styles.poTotalLabel}>PO Total (incl. GST)</Text>
+            <Text style={styles.poTotalValue}>{fmtCurrency(poTotal)}</Text>
+          </View>
+
+          <View style={styles.poModalActions}>
+            <TouchableOpacity style={styles.secondaryBtn} onPress={() => setShowCreate(false)} disabled={saving}>
+              <Text style={styles.secondaryBtnText}>Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.primaryBtnInline} onPress={() => void createPo()} disabled={saving}>
+              <Text style={styles.primaryBtnText}>{saving ? 'Creating…' : 'Create Purchase Order'}</Text>
+            </TouchableOpacity>
+          </View>
         </ScrollView>
       </Modal>
     </View>
@@ -417,7 +611,46 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 17, fontWeight: '700', color: '#1e293b', marginBottom: 8 },
   modalSubtitle: { fontSize: 13, color: '#64748b', marginTop: 2 },
   supplierModalPage: { flexGrow: 1, padding: 20, paddingTop: 36, backgroundColor: '#fff' },
+  poModalPage: { flexGrow: 1, padding: 20, paddingTop: 36, paddingBottom: 30, backgroundColor: '#fff' },
   supplierModalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 },
+  poModalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 },
+  importRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8, flexWrap: 'wrap' },
+  importCount: { fontSize: 12, color: '#64748b' },
+  importBtn: { borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: '#fff' },
+  importBtnText: { color: '#475569', fontSize: 12, fontWeight: '700' },
+  supplierChoiceRow: { gap: 8, paddingBottom: 4 },
+  choiceText: { color: '#475569', fontWeight: '600' },
+  choiceTextOn: { color: '#1d4ed8', fontWeight: '700' },
+  poNotesInput: { minHeight: 82 },
+  lineItemsHeader: { marginTop: 18, marginBottom: 8 },
+  lineItemsTitle: { fontSize: 16, fontWeight: '700', color: '#334155' },
+  poLineCard: { borderWidth: 1, borderColor: '#dbe3ec', borderRadius: 12, padding: 12, marginBottom: 10, backgroundColor: '#fff' },
+  poLineCardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
+  poLineLabel: { fontSize: 12, fontWeight: '700', color: '#64748b', textTransform: 'uppercase' },
+  removeLineBtn: { paddingHorizontal: 8, paddingVertical: 4 },
+  removeLineText: { color: '#dc2626', fontWeight: '700', fontSize: 12 },
+  removeLineTextDisabled: { color: '#94a3b8', fontWeight: '700', fontSize: 12 },
+  partChoiceRow: { gap: 8, paddingBottom: 6 },
+  partChoice: { borderWidth: 1, borderColor: '#dbe3ec', borderRadius: 8, backgroundColor: '#f8fafc', paddingHorizontal: 10, paddingVertical: 9 },
+  partChoiceOn: { borderColor: '#3b82f6', backgroundColor: '#eff6ff' },
+  selectedPartMeta: { fontSize: 11, color: '#64748b', marginBottom: 4 },
+  poLineFields: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start' },
+  poLineField: { flex: 1, minWidth: 90 },
+  lineFieldLabel: { fontSize: 12, color: '#64748b', fontWeight: '600', marginBottom: 6 },
+  gstChoiceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  gstChoice: { borderWidth: 1, borderColor: '#dbe3ec', borderRadius: 7, paddingHorizontal: 7, paddingVertical: 8, backgroundColor: '#f8fafc' },
+  gstChoiceOn: { borderColor: '#3b82f6', backgroundColor: '#eff6ff' },
+  gstChoiceText: { color: '#64748b', fontSize: 12 },
+  gstChoiceTextOn: { color: '#1d4ed8', fontSize: 12, fontWeight: '700' },
+  lineTotalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#e2e8f0' },
+  lineTotalLabel: { color: '#64748b', fontWeight: '600' },
+  lineTotalValue: { color: '#1e293b', fontSize: 16, fontWeight: '800' },
+  addLineBtn: { alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 4, marginBottom: 10 },
+  addLineText: { color: '#2563eb', fontWeight: '700' },
+  poTotalCard: { alignSelf: 'flex-end', width: 220, maxWidth: '70%', borderWidth: 1, borderColor: '#dbe3ec', borderRadius: 10, padding: 12, alignItems: 'flex-end', backgroundColor: '#fff' },
+  poTotalLabel: { color: '#64748b', fontSize: 12 },
+  poTotalValue: { color: '#2563eb', fontSize: 22, fontWeight: '800', marginTop: 4 },
+  poModalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 18 },
   closeIconBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f1f5f9' },
   closeIconText: { fontSize: 24, lineHeight: 26, color: '#64748b' },
   formRow: { flexDirection: 'row', gap: 10 },
