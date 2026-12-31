@@ -775,5 +775,5 @@ ${autoPrint ? `<script>
 
 export function printEstimate(params: PrintEstimateParams) {
   const html = buildEstimateHtml(params, false);
-  showPdfPreview(html, `Estimate ${params.estimate.estimateNumber}`, `${params.estimate.estimateNumber || 'estimate'}.pdf`);
+  void showPdfPreview(html, `Estimate ${params.estimate.estimateNumber}`, `${params.estimate.estimateNumber || 'estimate'}.pdf`);
 }

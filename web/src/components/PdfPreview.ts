@@ -66,100 +66,34 @@ async function createPdfBlob(html: string, title: string): Promise<Blob> {
   }
 }
 
-export function showPdfPreview(html: string, title: string, fileName: string): void {
-  const existing = document.getElementById('smart-garage-pdf-preview');
-  existing?.remove();
+export async function showPdfPreview(html: string, title: string, fileName: string): Promise<void> {
+  const viewer = window.open('', '_blank');
 
-  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  let pdfUrl: string | null = null;
+  if (viewer) {
+    viewer.document.open();
+    viewer.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title.replace(/[<>&"]/g, '')}</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;display:grid;place-items:center;min-height:100vh;font:16px Arial,sans-serif;color:#334155">Preparing PDF…</body></html>`);
+    viewer.document.close();
+  }
 
-  const overlay = document.createElement('div');
-  overlay.id = 'smart-garage-pdf-preview';
-  overlay.setAttribute('role', 'dialog');
-  overlay.setAttribute('aria-modal', 'true');
-  overlay.setAttribute('aria-label', title);
-  overlay.style.cssText =
-    'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;' +
-    'box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);' +
-    'padding-bottom:env(safe-area-inset-bottom,0px);background:#fff';
+  try {
+    const blob = await createPdfBlob(html, title);
+    const pdfUrl = URL.createObjectURL(blob);
 
-  const toolbar = document.createElement('div');
-  toolbar.style.cssText =
-    'display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;' +
-    'gap:8px;min-height:60px;padding:8px 12px;border-bottom:1px solid #dbe3ec;' +
-    'background:#fff;font:600 14px Arial,sans-serif';
-
-  const makeButton = (label: string) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = label;
-    button.style.cssText =
-      'min-height:44px;padding:0 12px;border:0;border-radius:8px;' +
-      'background:#eff6ff;color:#1d4ed8;font:600 14px Arial,sans-serif;' +
-      'white-space:nowrap;touch-action:manipulation';
-    return button;
-  };
-
-  const closeButton = makeButton('Close');
-  closeButton.addEventListener('click', () => {
-    overlay.remove();
-    if (pdfUrl) window.setTimeout(() => URL.revokeObjectURL(pdfUrl!), 60000);
-    if (previousFocus?.isConnected) previousFocus.focus();
-  });
-
-  const titleElement = document.createElement('div');
-  titleElement.textContent = title;
-  titleElement.style.cssText =
-    'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center';
-
-  const actions = document.createElement('div');
-  actions.style.cssText = 'display:flex;gap:8px';
-
-  const printButton = makeButton('Print');
-  printButton.addEventListener('click', () => {
-    const printFrame = document.createElement('iframe');
-    printFrame.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0';
-    printFrame.onload = () => {
-      printFrame.contentWindow?.print();
-      window.setTimeout(() => printFrame.remove(), 60000);
-    };
-    printFrame.srcdoc = html;
-    document.body.appendChild(printFrame);
-  });
-
-  const downloadButton = makeButton('Download PDF');
-  downloadButton.addEventListener('click', async () => {
-    downloadButton.disabled = true;
-    downloadButton.textContent = 'Preparing…';
-    try {
-      const blob = await createPdfBlob(html, title);
-      pdfUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = pdfUrl;
-      link.download = fileName.endsWith('.pdf') ? fileName : `${fileName}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-    } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'Could not create the PDF.');
-      downloadButton.disabled = false;
-      downloadButton.textContent = 'Try Again';
+    if (viewer && !viewer.closed) {
+      viewer.location.replace(pdfUrl);
+      window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 5 * 60 * 1000);
       return;
     }
-    downloadButton.disabled = false;
-    downloadButton.textContent = 'Download PDF';
-  });
 
-  actions.append(printButton, downloadButton);
-  toolbar.append(closeButton, titleElement, actions);
-
-  const preview = document.createElement('iframe');
-  preview.title = title;
-  preview.style.cssText =
-    'display:block;width:100%;min-height:0;flex:1 1 auto;border:0;background:#f3f4f6';
-  preview.srcdoc = html;
-
-  overlay.append(toolbar, preview);
-  document.body.appendChild(overlay);
-  closeButton.focus();
+    const downloadLink = document.createElement('a');
+    downloadLink.href = pdfUrl;
+    downloadLink.download = fileName.endsWith('.pdf') ? fileName : `${fileName}.pdf`;
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+    downloadLink.remove();
+    window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60000);
+  } catch (error) {
+    if (viewer && !viewer.closed) viewer.close();
+    window.alert(error instanceof Error ? error.message : 'Could not open the PDF.');
+  }
 }

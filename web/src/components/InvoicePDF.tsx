@@ -425,5 +425,5 @@ ${includePrintScript ? '<script>window.onload = function(){ window.print(); };</
 export function printInvoice(params: PrintInvoiceParams) {
   const html = buildInvoiceHtml(params, false);
   const suffix = params.mode === 'insurance' ? '-insurance' : '-customer';
-  showPdfPreview(html, `Tax Invoice ${params.inv.invoiceNumber}`, `${params.inv.invoiceNumber}${suffix}.pdf`);
+  void showPdfPreview(html, `Tax Invoice ${params.inv.invoiceNumber}`, `${params.inv.invoiceNumber}${suffix}.pdf`);
 }
