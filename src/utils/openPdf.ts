@@ -81,7 +81,6 @@ async function showWebPdfPreview(html: string, dialogTitle: string): Promise<voi
     const blob = await createPdfBlob(html, dialogTitle);
     const fileName = `${dialogTitle.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ') || 'AutoCare'}.pdf`;
     const file = new File([blob], fileName, { type: 'application/pdf' });
-    const pdfUrl = URL.createObjectURL(blob);
     const existingPreview = document.getElementById('autocare-pdf-preview');
     existingPreview?.remove();
 
@@ -134,14 +133,8 @@ async function showWebPdfPreview(html: string, dialogTitle: string): Promise<voi
     shareButton.textContent = 'Share PDF';
     shareButton.style.cssText = 'min-height:44px;padding:0 12px;border:0;border-radius:8px;background:#2563eb;color:#fff;font:600 14px Arial,sans-serif;white-space:nowrap';
 
-    const downloadButton = document.createElement('button');
-    downloadButton.type = 'button';
-    downloadButton.textContent = 'Download';
-    downloadButton.style.cssText = 'min-height:44px;padding:0 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#334155;font:600 14px Arial,sans-serif';
-
     closeButton.addEventListener('click', () => {
       overlay.remove();
-      window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60000);
       if (previousFocus?.isConnected) previousFocus.focus();
     });
 
@@ -154,33 +147,38 @@ async function showWebPdfPreview(html: string, dialogTitle: string): Promise<voi
           if (error instanceof DOMException && error.name === 'AbortError') return;
         }
       }
-
-      const downloadLink = document.createElement('a');
-      downloadLink.href = pdfUrl;
-      downloadLink.download = fileName;
-      document.body.appendChild(downloadLink);
-      downloadLink.click();
-      downloadLink.remove();
     });
 
-    downloadButton.addEventListener('click', () => {
-      const downloadLink = document.createElement('a');
-      downloadLink.href = pdfUrl;
-      downloadLink.download = fileName;
-      document.body.appendChild(downloadLink);
-      downloadLink.click();
-      downloadLink.remove();
-    });
-
-    actions.append(downloadButton, shareButton);
+    actions.append(shareButton);
     toolbar.append(closeButton, title, actions);
+
+    const previewViewport = document.createElement('div');
+    previewViewport.style.cssText =
+      'position:relative;display:block;width:100%;min-height:0;flex:1 1 auto;' +
+      'overflow:hidden;background:#f3f4f6';
 
     const preview = document.createElement('iframe');
     preview.title = dialogTitle;
-    preview.src = pdfUrl;
-    preview.style.cssText = 'display:block;width:100%;min-height:0;flex:1 1 auto;border:0;background:#f3f4f6';
+    preview.setAttribute('scrolling', 'no');
+    preview.srcdoc = html;
+    preview.style.cssText =
+      'position:absolute;top:0;left:0;width:794px;height:1123px;border:0;' +
+      'background:#fff;transform-origin:top left';
 
-    overlay.append(toolbar, preview);
+    const fitPreview = () => {
+      const viewportWidth = previewViewport.clientWidth;
+      const viewportHeight = previewViewport.clientHeight;
+      const scale = Math.min(viewportWidth / 794, viewportHeight / 1123);
+      preview.style.transform = `scale(${scale})`;
+      preview.style.left = `${Math.max(0, (viewportWidth - 794 * scale) / 2)}px`;
+      preview.style.top = `${Math.max(0, (viewportHeight - 1123 * scale) / 2)}px`;
+    };
+    preview.onload = fitPreview;
+    window.addEventListener('resize', fitPreview);
+    closeButton.addEventListener('click', () => window.removeEventListener('resize', fitPreview), { once: true });
+
+    previewViewport.appendChild(preview);
+    overlay.append(toolbar, previewViewport);
     document.body.appendChild(overlay);
     closeButton.focus();
   } catch (error) {
