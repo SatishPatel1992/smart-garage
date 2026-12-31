@@ -80,16 +80,7 @@ async function showWebPdfPreview(html: string, dialogTitle: string): Promise<voi
   try {
     const blob = await createPdfBlob(html, dialogTitle);
     const pdfUrl = URL.createObjectURL(blob);
-    const fileName = `${dialogTitle.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ') || 'AutoCare'}.pdf`;
-
-    const downloadLink = document.createElement('a');
-    downloadLink.href = pdfUrl;
-    downloadLink.download = fileName;
-    document.body.appendChild(downloadLink);
-    downloadLink.click();
-    downloadLink.remove();
-
-    window.setTimeout(() => window.location.assign(pdfUrl), 250);
+    window.location.assign(pdfUrl);
     window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 5 * 60 * 1000);
   } catch (error) {
     throw error;
