@@ -27,7 +27,7 @@ export function buildJobCardHtml(
   const registrationNo = escapeHtml(job.vehicle.registrationNo);
   const make = escapeHtml(job.vehicle.make);
   const model = escapeHtml(job.vehicle.model);
-  const odometer = escapeHtml(job.odometerReading.toLocaleString('en-IN'));
+  const odometer = escapeHtml(job.odometerReading);
   const complaints = escapeHtml(job.complaints || '');
   const rows = Array.from({ length: Math.max(18, lines.length) }, (_, index) => {
     const line = lines[index];
@@ -44,17 +44,17 @@ export function buildJobCardHtml(
   * { box-sizing: border-box; }
   body { margin: 0; background: #fff; color: #111; font-family: Arial, sans-serif; font-size: 12px; }
   .page { width: 210mm; height: 297mm; overflow: hidden; margin: 0 auto; padding: 7mm 8mm 6mm; display: flex; flex-direction: column; }
-  .top { display: grid; grid-template-columns: 38mm 1fr 55mm; border: 2px solid #111; height: 22mm; min-height: 22mm; }
-  .brand-title { border-right: 2px solid #111; display: flex; flex-direction: column; justify-content: center; padding: 3mm; font-size: 20px; font-weight: 900; line-height: 1; white-space: nowrap; }
+  .top { display: grid; grid-template-columns: 38mm 1fr 55mm; border: 1px solid #111; height: 22mm; min-height: 22mm; overflow: hidden; }
+  .brand-title { border-right: 1px solid #111; display: flex; flex-direction: column; justify-content: center; padding: 3mm; font-size: 20px; font-weight: 900; line-height: 1; white-space: nowrap; }
   .brand-title small { display: block; margin-top: 1.5mm; font-size: 8px; font-weight: 500; white-space: nowrap; }
-  .garage { border-right: 2px solid #111; padding: 4mm; }
+  .garage { border-right: 1px solid #111; padding: 4mm; min-width: 0; overflow: hidden; }
   .garage-name { font-size: 16px; font-weight: 800; }
   .garage-detail { margin-top: 2mm; line-height: 1.5; }
   .jobno { padding: 4mm; }
   .label { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
   .jobno-value { margin-top: 4mm; font-size: 18px; font-weight: 800; }
-  table { width: 100%; border-collapse: collapse; }
-  .customer-table { margin-top: 3mm; border: 2px solid #111; }
+  table { width: 100%; border-collapse: collapse; border-spacing: 0; }
+  .customer-table { margin-top: 3mm; border: 1px solid #111; border-collapse: collapse; }
   .customer-table td { border-right: 1px solid #111; border-bottom: 1px solid #111; padding: 3mm; height: 15mm; vertical-align: top; }
   .customer-table td:last-child { border-right: none; }
   .value { display: block; margin-top: 2mm; font-size: 13px; font-weight: 700; }
@@ -65,18 +65,18 @@ export function buildJobCardHtml(
   .car-outline { height: 38mm; border: 2px solid #111; border-radius: 45%; position: relative; margin-top: 3mm; display: grid; place-items: center; color: #777; }
   .right-check { padding: 3mm; }
   .check-row { border-bottom: 1px solid #111; padding: 2mm 0; min-height: 11mm; }
-  .complaints { margin-top: 3mm; border: 2px solid #111; }
+  .complaints { margin-top: 3mm; border: 1px solid #111; }
   .complaints .label { display: block; padding: 2mm 3mm; border-bottom: 1px solid #111; }
   .complaints-value { min-height: 22mm; padding: 3mm; white-space: pre-wrap; }
-  .items { margin-top: 3mm; border: 2px solid #111; table-layout: fixed; flex: 1 1 auto; }
+  .items { margin-top: 3mm; border: 1px solid #111; border-collapse: collapse; table-layout: fixed; flex: 1 1 auto; }
   .items th, .items td { border-right: 1px solid #111; border-bottom: 1px solid #111; padding: 1mm 3mm; height: 5.8mm; }
   .items th { text-align: left; }
   .items th:last-child, .items td:last-child { border-right: none; width: 18mm; text-align: center; }
-  .signatures { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid #111; border-top: none; margin-top: auto; }
-  .signature { padding: 2.5mm 3mm; min-height: 24mm; }
+  .signatures { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #111; border-top: none; margin-top: auto; }
+  .signature { padding: 2mm 3mm; min-height: 19mm; }
   .signature:first-child { border-right: 1px solid #111; }
-  .signature-text { font-size: 10px; line-height: 1.5; min-height: 12mm; }
-  .sigline { margin-top: 5mm; }
+  .signature-text { font-size: 9px; line-height: 1.35; min-height: 7mm; }
+  .sigline { margin-top: 3mm; }
   @media print { body { width: 210mm; } .page { margin: 0; } }
 </style>
 </head>
