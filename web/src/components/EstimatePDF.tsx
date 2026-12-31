@@ -2,7 +2,7 @@
  * EstimatePDF.tsx
  *
  * Generates a print-ready HTML Service Estimate (Quotation) to share with the customer.
- * Opens window.print() in a new tab — user can Save as PDF from the browser print dialog.
+ * Opens an in-app PDF preview with print and download actions.
  *
  * Usage:
  *   printEstimate({ estimate, job, org })
@@ -11,6 +11,7 @@
 import { publicEstimateUrl, type EstimateDto, type JobCardDto } from '../api/client';
 import type { OrgInfo } from './InvoicePDF';
 import { computeEstimateTotals, splitGst } from '../utils/gstDiscount';
+import { showPdfPreview } from './PdfPreview';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -773,12 +774,6 @@ ${autoPrint ? `<script>
 }
 
 export function printEstimate(params: PrintEstimateParams) {
-  const html = buildEstimateHtml(params, true);
-  const win = window.open('', '_blank');
-  if (!win) {
-    alert('Pop-up blocked. Please allow pop-ups for this site to print the estimate.');
-    return;
-  }
-  win.document.write(html);
-  win.document.close();
+  const html = buildEstimateHtml(params, false);
+  showPdfPreview(html, `Estimate ${params.estimate.estimateNumber}`, `${params.estimate.estimateNumber || 'estimate'}.pdf`);
 }

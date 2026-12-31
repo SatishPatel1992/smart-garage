@@ -11,6 +11,7 @@
 
 import type { InvoiceDto, EstimateDto, JobCardDto } from '../api/client';
 import { computePartyInvoice, round2, splitGst } from '../utils/gstDiscount';
+import { showPdfPreview } from './PdfPreview';
 
 export type OrgInfo = {
   name: string;
@@ -422,9 +423,7 @@ ${includePrintScript ? '<script>window.onload = function(){ window.print(); };</
 }
 
 export function printInvoice(params: PrintInvoiceParams) {
-  const html = buildInvoiceHtml(params, true);
-  const win = window.open('', '_blank');
-  if (!win) { alert('Pop-up blocked. Please allow pop-ups to print invoices.'); return; }
-  win.document.write(html);
-  win.document.close();
+  const html = buildInvoiceHtml(params, false);
+  const suffix = params.mode === 'insurance' ? '-insurance' : '-customer';
+  showPdfPreview(html, `Tax Invoice ${params.inv.invoiceNumber}`, `${params.inv.invoiceNumber}${suffix}.pdf`);
 }
