@@ -76,126 +76,43 @@ async function createPdfBlob(html: string, title: string): Promise<Blob> {
   }
 }
 
-function showWebPdfPreview(html: string, dialogTitle: string): void {
-  const existingPreview = document.getElementById('autocare-pdf-preview');
-  existingPreview?.remove();
+async function showWebPdfPreview(html: string, dialogTitle: string): Promise<void> {
+  const viewer = window.open('', '_blank');
+  if (viewer) {
+    viewer.document.open();
+    viewer.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${dialogTitle.replace(/[<>&"]/g, '')}</title></head><body style="margin:0;display:grid;place-items:center;min-height:100vh;font:16px Arial,sans-serif;color:#334155">Preparing PDF…</body></html>`);
+    viewer.document.close();
+  }
 
-  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  let pdfUrl: string | null = null;
-  const overlay = document.createElement('div');
-  overlay.id = 'autocare-pdf-preview';
-  overlay.setAttribute('role', 'dialog');
-  overlay.setAttribute('aria-modal', 'true');
-  overlay.setAttribute('aria-label', dialogTitle);
-  overlay.style.cssText = [
-    'position:fixed',
-    'inset:0',
-    'z-index:2147483647',
-    'display:flex',
-    'flex-direction:column',
-    'box-sizing:border-box',
-    'padding-top:env(safe-area-inset-top, 0px)',
-    'padding-bottom:env(safe-area-inset-bottom, 0px)',
-    'background:#fff',
-  ].join(';');
+  try {
+    const blob = await createPdfBlob(html, dialogTitle);
+    const pdfUrl = URL.createObjectURL(blob);
+    const fileName = `${dialogTitle.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ') || 'AutoCare'}.pdf`;
 
-  const toolbar = document.createElement('div');
-  toolbar.style.cssText = [
-    'display:grid',
-    'grid-template-columns:auto minmax(0, 1fr) auto',
-    'align-items:center',
-    'gap:8px',
-    'flex:0 0 auto',
-    'padding:8px 12px',
-    'border-bottom:1px solid #dbe3ec',
-    'background:#fff',
-    'font:600 14px Arial, sans-serif',
-  ].join(';');
-
-  const makeButton = (label: string) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = label;
-    button.style.cssText = [
-      'min-height:44px',
-      'padding:0 12px',
-      'border:0',
-      'border-radius:8px',
-      'background:#eff6ff',
-      'color:#1d4ed8',
-      'font:inherit',
-      'white-space:nowrap',
-      'touch-action:manipulation',
-    ].join(';');
-    return button;
-  };
-  const actionStyles = [
-    'min-height:44px',
-    'padding:0 12px',
-    'border:0',
-    'border-radius:8px',
-    'background:#eff6ff',
-    'color:#1d4ed8',
-    'font:600 14px Arial, sans-serif',
-    'white-space:nowrap',
-    'touch-action:manipulation',
-  ].join(';');
-
-  const closeButton = makeButton('Close');
-  closeButton.setAttribute('aria-label', 'Close PDF preview');
-  closeButton.addEventListener('click', () => {
-    overlay.remove();
-    if (pdfUrl) window.setTimeout(() => URL.revokeObjectURL(pdfUrl!), 60000);
-    if (previousFocus?.isConnected) previousFocus.focus();
-  });
-
-  const title = document.createElement('div');
-  title.textContent = dialogTitle;
-  title.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center';
-
-  const downloadButton = makeButton('Download PDF');
-  const status = document.createElement('div');
-  status.setAttribute('role', 'status');
-  status.style.cssText = 'padding:8px 12px;color:#334155;font:13px Arial,sans-serif';
-  status.hidden = true;
-
-  const preview = document.createElement('iframe');
-  preview.title = dialogTitle;
-  preview.style.cssText = 'display:block;width:100%;min-height:0;flex:1 1 auto;border:0;background:#f3f4f6';
-  downloadButton.addEventListener('click', async () => {
-    downloadButton.disabled = true;
-    downloadButton.textContent = 'Preparing…';
-    status.hidden = false;
-    status.textContent = 'Preparing your PDF…';
-    try {
-      const blob = await createPdfBlob(html, dialogTitle);
-      pdfUrl = URL.createObjectURL(blob);
-      const saveLink = document.createElement('a');
-      saveLink.href = pdfUrl;
-      saveLink.download = `${dialogTitle.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ') || 'AutoCare'}.pdf`;
-      saveLink.textContent = 'Save PDF';
-      saveLink.style.cssText = actionStyles;
-      toolbar.replaceChild(saveLink, downloadButton);
-      status.textContent = 'PDF ready. Tap Save PDF to download it.';
-      saveLink.focus();
-    } catch (error) {
-      downloadButton.disabled = false;
-      downloadButton.textContent = 'Try Again';
-      status.textContent = error instanceof Error ? `Could not create the PDF: ${error.message}` : 'Could not create the PDF.';
+    if (viewer && !viewer.closed) {
+      viewer.location.replace(pdfUrl);
+    } else {
+      window.location.assign(pdfUrl);
     }
-  });
 
-  toolbar.append(closeButton, title, downloadButton);
-  overlay.append(toolbar, status, preview);
-  document.body.appendChild(overlay);
-  preview.srcdoc = html;
-  closeButton.focus();
+    const downloadLink = document.createElement('a');
+    downloadLink.href = pdfUrl;
+    downloadLink.download = fileName;
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+    downloadLink.remove();
+
+    window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 5 * 60 * 1000);
+  } catch (error) {
+    if (viewer && !viewer.closed) viewer.close();
+    throw error;
+  }
 }
 
 /** Build a PDF from HTML and open it so the invoice can be viewed or sent. */
 export async function openHtmlAsPdf(html: string, dialogTitle: string): Promise<void> {
   if (Platform.OS === 'web') {
-    showWebPdfPreview(html, dialogTitle);
+    await showWebPdfPreview(html, dialogTitle);
     return;
   }
 
