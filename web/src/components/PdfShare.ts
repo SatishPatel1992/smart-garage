@@ -3,6 +3,7 @@ import type { EstimateDto, InvoiceDto, JobCardDto } from '../api/client';
 import { buildEstimateHtml } from './EstimatePDF';
 import { buildInvoiceHtml } from './InvoicePDF';
 import type { OrgInfo, PrintMode } from './InvoicePDF';
+import { buildJobCardHtml } from './JobCardPDF';
 
 async function htmlToPdfFile(fullHtml: string, name: string, timeoutMessage: string): Promise<File> {
   const A4_WIDTH_PX  = 794;
@@ -103,5 +104,15 @@ export async function buildInvoicePdfFile(params: {
   const fullHtml = buildInvoiceHtml({ inv, estimate, job, org, mode }, false);
   const name = `${inv.invoiceNumber}${isInsurance ? '-insurance' : '-customer'}.pdf`;
   return htmlToPdfFile(fullHtml, name, 'Invoice iframe load timeout');
+}
+
+export async function buildJobCardPdfFile(params: {
+  job: JobCardDto;
+  org: OrgInfo;
+  estimate?: EstimateDto | null;
+}): Promise<File> {
+  const html = buildJobCardHtml(params.job, params.org, params.estimate);
+  const name = `${params.job.jobNumber || 'job-card'}.pdf`;
+  return htmlToPdfFile(html, name, 'Job card iframe load timeout');
 }
 

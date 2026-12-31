@@ -1,0 +1,116 @@
+import type { EstimateDto, JobCardDto } from '../api/client';
+import type { OrgInfo } from './InvoicePDF';
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function buildJobCardHtml(job: JobCardDto, org: OrgInfo, estimate?: EstimateDto | null): string {
+  const garageName = escapeHtml(org.name || 'Workshop');
+  const garageAddress = escapeHtml(job.branch?.address || org.address || '');
+  const garagePhone = escapeHtml(job.branch?.phone || org.phone || '');
+  const lines = estimate?.lines ?? [];
+  const rows = Array.from({ length: Math.max(18, lines.length) }, (_, index) => {
+    const line = lines[index];
+    return line
+      ? `<tr><td>${escapeHtml(line.description)}</td><td>${escapeHtml(line.quantity)}</td></tr>`
+      : '<tr><td></td><td></td></tr>';
+  }).join('');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>Job Card ${escapeHtml(job.jobNumber)}</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#fff; color:#111; font-family:Arial,sans-serif; font-size:12px; }
+  .page { width:210mm; height:297mm; overflow:hidden; margin:0 auto; padding:7mm 8mm 6mm; display:flex; flex-direction:column; }
+  .top { display:grid; grid-template-columns:38mm 1fr 55mm; border:1px solid #111; height:22mm; min-height:22mm; overflow:hidden; }
+  .brand-title { border-right:1px solid #111; display:flex; flex-direction:column; justify-content:center; padding:3mm; font-size:20px; font-weight:900; line-height:1; white-space:nowrap; }
+  .brand-title small { display:block; margin-top:1.5mm; font-size:8px; font-weight:500; white-space:nowrap; }
+  .garage { border-right:1px solid #111; padding:4mm; min-width:0; overflow:hidden; }
+  .garage-name { font-size:16px; font-weight:800; }
+  .garage-detail { margin-top:2mm; line-height:1.5; }
+  .jobno { padding:4mm; }
+  .label { font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:.04em; }
+  .jobno-value { margin-top:4mm; font-size:18px; font-weight:800; }
+  table { width:100%; border-collapse:collapse; border-spacing:0; }
+  .customer-table { margin-top:3mm; border:1px solid #111; }
+  .customer-table td { border-right:1px solid #111; border-bottom:1px solid #111; padding:3mm; height:15mm; vertical-align:top; }
+  .customer-table td:last-child { border-right:none; }
+  .value { display:block; margin-top:2mm; font-size:13px; font-weight:700; }
+  .complaints { margin-top:3mm; border:1px solid #111; }
+  .complaints .label { display:block; padding:2mm 3mm; border-bottom:1px solid #111; }
+  .complaints-value { min-height:22mm; padding:3mm; white-space:pre-wrap; }
+  .items { margin-top:3mm; border:1px solid #111; table-layout:fixed; flex:1 1 auto; }
+  .items th,.items td { border-right:1px solid #111; border-bottom:1px solid #111; padding:1mm 3mm; height:5.8mm; }
+  .items th { text-align:left; }
+  .items th:last-child,.items td:last-child { border-right:none; width:18mm; text-align:center; }
+  .signatures { display:grid; grid-template-columns:1fr 1fr; border:1px solid #111; border-top:none; margin-top:auto; }
+  .signature { padding:2mm 3mm; min-height:19mm; }
+  .signature:first-child { border-right:1px solid #111; }
+  .signature-text { font-size:9px; line-height:1.35; min-height:7mm; }
+  .sigline { margin-top:3mm; }
+  @media print { body { width:210mm; } .page { margin:0; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top">
+    <div class="brand-title">JOB CARD<small>Car services and repairs</small></div>
+    <div class="garage">
+      <div class="label">Workshop</div>
+      <div class="garage-name">${garageName}</div>
+      <div class="garage-detail">${garageAddress}${garageAddress && garagePhone ? '<br>' : ''}${garagePhone}</div>
+    </div>
+    <div class="jobno"><div class="label">Job Card No.</div><div class="jobno-value">${escapeHtml(job.jobNumber)}</div></div>
+  </div>
+
+  <table class="customer-table">
+    <tr>
+      <td style="width:35%"><span class="label">Customer's Name</span><span class="value">${escapeHtml(job.customer.name)}</span></td>
+      <td style="width:30%"><span class="label">Mobile Number</span><span class="value">${escapeHtml(job.customer.phone)}</span></td>
+      <td><span class="label">Address</span><span class="value">${escapeHtml(job.customer.address || '—')}</span></td>
+    </tr>
+  </table>
+
+  <table class="customer-table" style="margin-top:0">
+    <tr>
+      <td style="width:25%"><span class="label">Vehicle No.</span><span class="value">${escapeHtml(job.vehicle.registrationNo)}</span></td>
+      <td style="width:25%"><span class="label">Make</span><span class="value">${escapeHtml(job.vehicle.make)}</span></td>
+      <td style="width:25%"><span class="label">Model</span><span class="value">${escapeHtml(job.vehicle.model)}</span></td>
+      <td><span class="label">Odometer</span><span class="value">${escapeHtml(job.odometerReading)} km</span></td>
+    </tr>
+  </table>
+
+  <div class="complaints">
+    <span class="label">Customer Complains</span>
+    <div class="complaints-value">${escapeHtml(job.complaints || '—')}</div>
+  </div>
+
+  <table class="items">
+    <thead><tr><th>Parts and Labour</th><th>Qty</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+
+  <div class="signatures">
+    <div class="signature">
+      <span class="label">Customer at drop-off</span>
+      <div class="signature-text">I agree to the go-ahead above and the terms on the back.</div>
+      <div class="sigline">Signature ____________________ &nbsp;&nbsp; Date __________</div>
+    </div>
+    <div class="signature">
+      <span class="label">Customer at collection</span>
+      <div class="signature-text">I've collected the car and my old parts if requested.</div>
+      <div class="sigline">Signature ____________________ &nbsp;&nbsp; Date __________</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>`;
+}

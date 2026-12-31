@@ -22,7 +22,7 @@ import type {
 import { printInvoice } from '../../components/InvoicePDF';
 import type { OrgInfo } from '../../components/InvoicePDF';
 import { printEstimate } from '../../components/EstimatePDF';
-import { buildEstimatePdfFile, buildInvoicePdfFile } from '../../components/PdfShare';
+import { buildEstimatePdfFile, buildInvoicePdfFile, buildJobCardPdfFile } from '../../components/PdfShare';
 import { getAppPreferences } from '../../utils/appPreferences';
 import { allocatePreTaxDiscount, computeEstimateTotals, computePartyInvoice, splitGst } from '../../utils/gstDiscount';
 import PageHeader from '../../components/PageHeader';
@@ -326,6 +326,23 @@ export default function JobDetail() {
     estimateTerms: orgSettings.estimateTerms,
   };
   const { sgst, cgst } = splitGst(totalTax);
+
+  const downloadJobCard = async () => {
+    if (!job) return;
+    try {
+      const file = await buildJobCardPdfFile({ job, org: printOrg, estimate });
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = file.name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to download job card PDF.');
+    }
+  };
 
   const moneyLines = useMemo(() => estimateLines.map((l) => ({
     description: l.description,
@@ -690,9 +707,14 @@ export default function JobDetail() {
         subtitle={`${job.customer.name} · ${job.vehicle.registrationNo} ${job.vehicle.make} ${job.vehicle.model}${job.intakeMode === 'booking' && job.scheduledAt ? ` · Booked ${new Date(job.scheduledAt).toLocaleString()}` : ''}`}
         leading={<Link to="/app/jobs" className="btn btn-ghost btn-sm">← Jobs</Link>}
         actions={(
-          <span className={`badge badge-${job.stage === 'pending' ? 'pending' : job.stage === 'work_in_progress' ? 'progress' : 'delivered'}`} style={{ fontSize: '0.8125rem', padding: '4px 12px' }}>
-            {job.stage === 'work_in_progress' ? 'In Progress' : job.stage === 'delivered' ? 'Delivered' : 'Pending'}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <button type="button" className="btn btn-sm btn-secondary" onClick={() => void downloadJobCard()}>
+              📄 Download Job Card
+            </button>
+            <span className={`badge badge-${job.stage === 'pending' ? 'pending' : job.stage === 'work_in_progress' ? 'progress' : 'delivered'}`} style={{ fontSize: '0.8125rem', padding: '4px 12px' }}>
+              {job.stage === 'work_in_progress' ? 'In Progress' : job.stage === 'delivered' ? 'Delivered' : 'Pending'}
+            </span>
+          </div>
         )}
       />
 
