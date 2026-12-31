@@ -77,23 +77,10 @@ async function createPdfBlob(html: string, title: string): Promise<Blob> {
 }
 
 async function showWebPdfPreview(html: string, dialogTitle: string): Promise<void> {
-  const viewer = window.open('', '_blank');
-  if (viewer) {
-    viewer.document.open();
-    viewer.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${dialogTitle.replace(/[<>&"]/g, '')}</title></head><body style="margin:0;display:grid;place-items:center;min-height:100vh;font:16px Arial,sans-serif;color:#334155">Preparing PDF…</body></html>`);
-    viewer.document.close();
-  }
-
   try {
     const blob = await createPdfBlob(html, dialogTitle);
     const pdfUrl = URL.createObjectURL(blob);
     const fileName = `${dialogTitle.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ') || 'AutoCare'}.pdf`;
-
-    if (viewer && !viewer.closed) {
-      viewer.location.replace(pdfUrl);
-    } else {
-      window.location.assign(pdfUrl);
-    }
 
     const downloadLink = document.createElement('a');
     downloadLink.href = pdfUrl;
@@ -102,9 +89,9 @@ async function showWebPdfPreview(html: string, dialogTitle: string): Promise<voi
     downloadLink.click();
     downloadLink.remove();
 
+    window.setTimeout(() => window.location.assign(pdfUrl), 250);
     window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 5 * 60 * 1000);
   } catch (error) {
-    if (viewer && !viewer.closed) viewer.close();
     throw error;
   }
 }
