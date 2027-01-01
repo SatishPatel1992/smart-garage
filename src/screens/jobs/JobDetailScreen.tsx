@@ -457,7 +457,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
 
   const estimateTotalAmount = round2(taxableValue + estimateTotalTax);
   const { sgst: estimateSgst, cgst: estimateCgst } = splitGst(estimateTotalTax);
-  const discountEditable = !delivered && (!jobEstimate || jobEstimate.status === 'draft' || jobEstimate.status === 'sent');
+  const discountEditable = false;
 
   const persistDiscount = async () => {
     if (!jobEstimate || (jobEstimate.status !== 'draft' && jobEstimate.status !== 'sent')) return jobEstimate;

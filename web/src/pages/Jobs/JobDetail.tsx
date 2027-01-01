@@ -942,9 +942,7 @@ export default function JobDetail() {
                     taxableValue={taxableValue}
                     balanceAmount={estimate ? balanceAmount : totalAmount}
                     showFinancials={!!estimate}
-                    discountEditable={!estimate || estimate.status === 'draft' || estimate.status === 'sent'}
-                    discountInput={discountInput}
-                    onDiscountChange={setDiscountInput}
+                    discountEditable={false}
                   />
 
                   {!estimate && (
