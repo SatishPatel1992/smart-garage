@@ -1760,13 +1760,17 @@ function EstimateView({
           <button type="button" className="btn btn-secondary" onClick={onPrintEstimate}>
             🖨️ PDF / Share
           </button>
+        </div>
+        {!locked && (estimate.status === 'draft' || estimate.status === 'sent') && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <button type="button" className="btn btn-success" onClick={onMarkApproved}>
               ✓ Approve
             </button>
             <button type="button" className="btn btn-danger" onClick={onMarkRejected}>
               ✕ Reject
             </button>
-        </div>
+          </div>
+        )}
         {!locked && (
         <button type="button" className="btn btn-secondary" onClick={onSaveRevision}>
           ✏️ Save as revision
