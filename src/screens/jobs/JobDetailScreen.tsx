@@ -624,16 +624,9 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         setSendEstimateFeedback('Add a customer phone number before sending via WhatsApp.');
         return;
       }
-      const opened = window.open(
-        `https://wa.me/${phone}?text=${encodeURIComponent(message)}`,
-        '_blank',
-      );
-      if (!opened) {
-        setSendEstimateFeedback('Your browser blocked the WhatsApp window. Allow pop-ups and try again.');
-        return;
-      }
-      opened.opener = null;
-      setSendEstimateFeedback('WhatsApp opened. Review and send the estimate there.');
+      setSendEstimateFeedback('');
+      setShowSendEstimateModal(false);
+      window.location.assign(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`);
     } else if (target === 'email') {
       if (!job.customer.email) {
         setSendEstimateFeedback('Add a customer email address before sending by email.');
@@ -1490,6 +1483,16 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                       <Ionicons name="document-attach" size={20} color="#3b82f6" />
                       <Text style={styles.flowPdfButtonText}>PDF / Share</Text>
                     </TouchableOpacity>
+                    {!delivered && (jobEstimate.status === 'draft' || jobEstimate.status === 'sent') && (
+                      <TouchableOpacity style={styles.flowApproveBtn} onPress={markEstimateApproved}>
+                        <Text style={styles.flowApproveBtnText}>Approve</Text>
+                      </TouchableOpacity>
+                    )}
+                    {!delivered && (jobEstimate.status === 'draft' || jobEstimate.status === 'sent') && (
+                      <TouchableOpacity style={styles.flowRejectBtn} onPress={markEstimateRejected}>
+                        <Text style={styles.flowRejectBtnText}>Reject</Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                   {!delivered ? (
                     <TouchableOpacity style={styles.flowRevisionButton} onPress={saveAsNewRevision}>
@@ -1519,19 +1522,6 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                         </View>
                       )}
                     </>
-                  )}
-                  {!delivered && jobEstimate.status === 'sent' && (
-                    <View style={styles.flowDemoRow}>
-                      <Text style={styles.flowHint}>Client can view link and approve/reject. For demo:</Text>
-                      <View style={styles.flowDemoButtons}>
-                        <TouchableOpacity style={styles.flowApproveBtn} onPress={markEstimateApproved}>
-                          <Text style={styles.flowApproveBtnText}>Mark approved</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={styles.flowRejectBtn} onPress={markEstimateRejected}>
-                          <Text style={styles.flowRejectBtnText}>Mark rejected</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
                   )}
                   {jobEstimate.status === 'approved' && (
                     <Text style={styles.flowSuccessText}>✓ Client approved. Create invoice below.</Text>

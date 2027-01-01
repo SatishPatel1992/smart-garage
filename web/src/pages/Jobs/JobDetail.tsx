@@ -580,9 +580,13 @@ export default function JobDetail() {
     const link    = getViewEstimateLink(estimate.id);
     const message = `Hi${job?.customer.name ? ' ' + job.customer.name : ''}, your vehicle service estimate is ready.\n\nEstimate: ${estimate.estimateNumber}\nAmount: ₹${totalAmount.toLocaleString('en-IN')}\nValid until: ${fmtDate(estimate.validUntil)}\n\nView & approve: ${link}`;
     const phone = normalizeIndianPhone(job?.customer.phone);
-    window.open(`https://web.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(message)}`, '_blank');
+    if (!phone) {
+      setError('Add a customer phone number before sending via WhatsApp.');
+      return;
+    }
     markStatus('sent');
     setShowSendModal(false);
+    window.location.assign(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`);
   };
 
   const handleSendEmail = () => {
@@ -992,7 +996,6 @@ export default function JobDetail() {
                   hasInsurance={hasInsurance}
                   insuranceTotal={insuranceTotal}
                   customerTotal={customerTotal}
-                  onMarkSent={() => markStatus('sent')}
                   onMarkApproved={() => markStatus('approved')}
                   onMarkRejected={() => markStatus('rejected')}
                   onUndoRejection={() => markStatus('draft')}
@@ -1634,7 +1637,7 @@ function SummaryRow({ label, value, bold, accent, valueColor }: {
 function EstimateView({
   estimate, job, invoices, totalTax, paidAmount, discountAmount, balanceAmount,
   updating, isExpired, includeGST, hasInsurance, insuranceTotal, customerTotal,
-  onMarkSent, onMarkApproved, onMarkRejected, onUndoRejection, onSendToClient,
+  onMarkApproved, onMarkRejected, onUndoRejection, onSendToClient,
   onPrintEstimate, onSaveRevision, onToggleVersionHistory, showVersionHistory,
   onCreateInvoice, onRecordPayment, onDeleteInvoice, locked,
   org: _org, onPrintInvoice, onShareInvoiceWhatsApp, whatsappLoadingKey,
@@ -1653,7 +1656,6 @@ function EstimateView({
   hasInsurance: boolean;
   insuranceTotal: number;
   customerTotal: number;
-  onMarkSent: () => void;
   onMarkApproved: () => void;
   onMarkRejected: () => void;
   onUndoRejection: () => void;
@@ -1763,23 +1765,18 @@ function EstimateView({
             📤 Send to client
           </button>
         )}
-        {!locked && estimate.status === 'draft' && (
-          <button type="button" className="btn btn-primary" onClick={onMarkSent}>
-            ✉ Mark as sent
-          </button>
-        )}
         {!locked && (estimate.status === 'draft' || estimate.status === 'sent') && (
           <button type="button" className="btn btn-success" onClick={onMarkApproved}>
-            ✓ Mark approved
+            ✓ Approve
           </button>
         )}
         {!locked && (estimate.status === 'draft' || estimate.status === 'sent') && (
           <button type="button" className="btn btn-danger" onClick={onMarkRejected}>
-            ✕ Mark rejected
+            ✕ Reject
           </button>
         )}
         <button type="button" className="btn btn-secondary" onClick={onPrintEstimate}>
-          🖨️ Print Estimate
+          🖨️ PDF / Share
         </button>
         {!locked && (
         <button type="button" className="btn btn-secondary" onClick={onSaveRevision}>
