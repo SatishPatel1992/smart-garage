@@ -184,7 +184,6 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   const [showItemsDropdown, setShowItemsDropdown] = useState(false);
   const [includeGST, setIncludeGST] = useState(true);
   const [estimateLines, setEstimateLines] = useState<EstimateItemLine[]>([]);
-  const [discountInput, setDiscountInput] = useState('0');
   const [selectedInsuranceId, setSelectedInsuranceId] = useState<string | null>(null);
   const [showInsuranceDropdown, setShowInsuranceDropdown] = useState(false);
   const [jobEstimate, setJobEstimate] = useState<Estimate | null>(null);
@@ -268,7 +267,6 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         if (cancelled) return;
         const est = mapDtoToEstimate(d);
         setJobEstimate(est);
-        setDiscountInput(String(d.discountAmount ?? 0));
         setEstimateLines(
           est.lines.map((l, i) => {
             const subtotal = l.quantity * l.unitPrice;
@@ -317,9 +315,9 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         taxable: round2(l.quantity * l.unitPrice),
         taxPct: gstOn ? l.taxRatePercent : 0,
       })),
-      Number(discountInput) || 0,
+      0,
     ),
-    [estimateLines, discountInput, gstOn],
+    [estimateLines, gstOn],
   );
   const estimateSubtotal = useMemo(
     () => round2(allocatedLines.reduce((sum, l) => sum + l.taxable, 0)),
@@ -448,16 +446,8 @@ export default function JobDetailScreen({ route, navigation }: Props) {
 
   const estimateTotalAmount = round2(taxableValue + estimateTotalTax);
   const { sgst: estimateSgst, cgst: estimateCgst } = splitGst(estimateTotalTax);
-  const discountEditable = !delivered && (!jobEstimate || jobEstimate.status === 'draft' || jobEstimate.status === 'sent');
-
   const persistDiscount = async () => {
-    if (!jobEstimate || (jobEstimate.status !== 'draft' && jobEstimate.status !== 'sent')) return jobEstimate;
-    if (round2(jobEstimate.discountAmount ?? 0) === estimateDiscount) return jobEstimate;
-    const d = await estimatesApi.updateDiscount(jobEstimate.id, estimateDiscount);
-    const next = mapDtoToEstimate(d);
-    setJobEstimate(next);
-    setDiscountInput(String(d.discountAmount ?? estimateDiscount));
-    return next;
+    return jobEstimate;
   };
 
   const createEstimate = async () => {
@@ -483,12 +473,11 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         jobCardId: job.id,
         lines,
         totalAmount: estimateTotalAmount,
-        discountAmount: estimateDiscount,
+        discountAmount: 0,
         validUntil: validUntilStr,
       });
       const estimate = mapDtoToEstimate(d);
       setJobEstimate(estimate);
-      setDiscountInput(String(d.discountAmount ?? estimateDiscount));
       setJob((current) => current.stage === 'pending' ? { ...current, stage: 'work_in_progress' } : current);
       setEstimateLines(
         estimate.lines.map((l, i) => {
@@ -666,11 +655,10 @@ export default function JobDetailScreen({ route, navigation }: Props) {
       const d = await estimatesApi.addRevision(jobEstimate.id, {
         lines,
         totalAmount: estimateTotalAmount,
-        discountAmount: estimateDiscount,
+        discountAmount: 0,
         note: 'Revision after customer request',
       });
       setJobEstimate(mapDtoToEstimate(d));
-      setDiscountInput(String(d.discountAmount ?? estimateDiscount));
       Alert.alert('Revision saved', 'New version added to history.');
     } catch (err) {
       Alert.alert('Error', err instanceof Error ? err.message : 'Failed to save revision.');
@@ -711,7 +699,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         partsAmount: round2(partsTotal),
         labourAmount: round2(labourTotal),
         taxAmount: round2(taxTotal),
-        discountAmount: estimateDiscount,
+        discountAmount: 0,
         totalAmount: estimateTotalAmount,
         lines: jobEstimate.lines.map((l) => ({
           description: l.description,
@@ -1264,19 +1252,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                 <Text style={styles.estimateSummaryLabel}>Sub total</Text>
                 <Text style={styles.estimateSummaryValue}>₹{estimateSubtotal.toLocaleString('en-IN')}</Text>
               </View>
-              {discountEditable ? (
-                <View style={styles.estimateSummaryRow}>
-                  <Text style={styles.estimateSummaryLabel}>Discount (₹)</Text>
-                  <TextInput
-                    style={styles.discountInput}
-                    value={discountInput}
-                    onChangeText={setDiscountInput}
-                    onBlur={() => { void persistDiscount().catch(() => undefined); }}
-                    keyboardType="decimal-pad"
-                    editable={discountEditable}
-                  />
-                </View>
-              ) : estimateDiscount > 0 ? (
+              {estimateDiscount > 0 ? (
                 <View style={styles.estimateSummaryRow}>
                   <Text style={styles.estimateSummaryLabel}>Discount</Text>
                   <Text style={styles.estimateSummaryValue}>- ₹{estimateDiscount.toLocaleString('en-IN')}</Text>
@@ -1336,16 +1312,28 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                     </Text>
                   )}
                   <View style={styles.flowActionRow}>
-                    {!delivered && (jobEstimate.status === 'draft' || jobEstimate.status === 'sent') && (
-                      <TouchableOpacity style={[styles.flowPrimaryButton, styles.flowPrimaryButtonWide]} onPress={sendEstimateToClient} activeOpacity={0.8}>
-                        <Ionicons name="send" size={20} color="#fff" />
-                        <Text style={styles.flowPrimaryButtonText}>Send to client</Text>
+                    <View style={styles.flowPrimaryActionRow}>
+                      {!delivered && (jobEstimate.status === 'draft' || jobEstimate.status === 'sent') && (
+                        <TouchableOpacity style={[styles.flowPrimaryButton, styles.flowPrimaryButtonWide]} onPress={sendEstimateToClient} activeOpacity={0.8}>
+                          <Ionicons name="send" size={20} color="#fff" />
+                          <Text style={styles.flowPrimaryButtonText}>Send to client</Text>
+                        </TouchableOpacity>
+                      )}
+                      <TouchableOpacity style={styles.flowPdfButton} onPress={shareEstimateAsPdf}>
+                        <Ionicons name="document-attach" size={20} color="#3b82f6" />
+                        <Text style={styles.flowPdfButtonText}>PDF / Share</Text>
                       </TouchableOpacity>
+                    </View>
+                    {!delivered && (jobEstimate.status === 'draft' || jobEstimate.status === 'sent') && (
+                      <View style={styles.flowDecisionRow}>
+                        <TouchableOpacity style={styles.flowApproveBtn} onPress={markEstimateApproved}>
+                          <Text style={styles.flowApproveBtnText}>Approve</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity style={styles.flowRejectBtn} onPress={markEstimateRejected}>
+                          <Text style={styles.flowRejectBtnText}>Reject</Text>
+                        </TouchableOpacity>
+                      </View>
                     )}
-                    <TouchableOpacity style={styles.flowPdfButton} onPress={shareEstimateAsPdf}>
-                      <Ionicons name="document-attach" size={20} color="#3b82f6" />
-                      <Text style={styles.flowPdfButtonText}>PDF / Share</Text>
-                    </TouchableOpacity>
                   </View>
                   {!delivered ? (
                     <TouchableOpacity style={styles.flowRevisionButton} onPress={saveAsNewRevision}>
@@ -1375,19 +1363,6 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                         </View>
                       )}
                     </>
-                  )}
-                  {!delivered && jobEstimate.status === 'sent' && (
-                    <View style={styles.flowDemoRow}>
-                      <Text style={styles.flowHint}>Client can view link and approve/reject. For demo:</Text>
-                      <View style={styles.flowDemoButtons}>
-                        <TouchableOpacity style={styles.flowApproveBtn} onPress={markEstimateApproved}>
-                          <Text style={styles.flowApproveBtnText}>Mark approved</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={styles.flowRejectBtn} onPress={markEstimateRejected}>
-                          <Text style={styles.flowRejectBtnText}>Mark rejected</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
                   )}
                   {jobEstimate.status === 'approved' && (
                     <Text style={styles.flowSuccessText}>✓ Client approved. Create invoice below.</Text>
@@ -1890,18 +1865,6 @@ const styles = StyleSheet.create({
   estimateSummaryRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   estimateSummaryLabel: { fontSize: 14, color: '#64748b' },
   estimateSummaryValue: { fontSize: 14, color: '#1e293b', fontWeight: '500' },
-  discountInput: {
-    minWidth: 90,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#99f6e4',
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    fontSize: 14,
-    color: '#1e293b',
-    textAlign: 'right',
-  },
   estimateSummaryTotalRow: {
     marginTop: 8,
     paddingTop: 10,
@@ -1948,10 +1911,17 @@ const styles = StyleSheet.create({
   flowBadgeExpiredText: { fontSize: 10, fontWeight: '700', color: '#dc2626' },
   flowValidUntil: { fontSize: 13, color: '#64748b', marginTop: 2, marginBottom: 8 },
   flowActionRow: {
+    flexDirection: 'column',
+    marginBottom: 8,
+  },
+  flowPrimaryActionRow: {
     flexDirection: 'row',
     gap: 10,
-    marginBottom: 8,
-    flexWrap: 'wrap',
+  },
+  flowDecisionRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 10,
   },
   flowPdfButton: {
     flex: 1,
@@ -1977,8 +1947,6 @@ const styles = StyleSheet.create({
   flowRevisionVersion: { fontSize: 13, fontWeight: '600', color: '#1e293b' },
   flowRevisionMeta: { fontSize: 12, color: '#64748b', marginTop: 2 },
   flowRevisionNote: { fontSize: 11, color: '#94a3b8', marginTop: 2 },
-  flowDemoRow: { marginTop: 8 },
-  flowDemoButtons: { flexDirection: 'row', gap: 10 },
   flowApproveBtn: {
     flex: 1,
     backgroundColor: '#22c55e',

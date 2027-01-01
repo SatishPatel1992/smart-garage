@@ -124,7 +124,6 @@ export default function JobDetail() {
 
   // estimate builder
   const [estimateLines,     setEstimateLines]     = useState<EstimateLineEdit[]>([]);
-  const [discountInput,     setDiscountInput]     = useState('0');
   const [includeGST,        setIncludeGST]        = useState(() => getAppPreferences().estimateIncludeGSTByDefault);
   const [itemSearch,        setItemSearch]        = useState('');
   const [itemSearchOpen,    setItemSearchOpen]    = useState(false);
@@ -190,7 +189,6 @@ export default function JobDetail() {
     estimatesApi.getByJobId(jobId)
       .then((d) => {
         setEstimate(d);
-        setDiscountInput(String(d.discountAmount ?? 0));
         // Infer GST toggle from stored lines — if any line has tax, GST is on
         const hasTax = d.lines.some(l => l.amount > l.quantity * l.unitPrice);
         setIncludeGST(hasTax);
@@ -306,8 +304,8 @@ export default function JobDetail() {
       taxable: round2(l.quantity * l.unitPrice),
       taxPct: includeGST ? l.taxRatePercent : 0,
     })),
-    Number(discountInput) || 0,
-  ), [estimateLines, discountInput, includeGST]);
+    0,
+  ), [estimateLines, includeGST]);
   const estimateDiscount = useMemo(
     () => round2(allocatedLines.reduce((s, l) => s + l.discount, 0)),
     [allocatedLines],
@@ -424,11 +422,10 @@ export default function JobDetail() {
           insurancePayableValue: l.insurancePayableValue || undefined,
         })),
         totalAmount,
-        discountAmount: estimateDiscount,
+        discountAmount: 0,
         validUntil: validUntil.toISOString().split('T')[0],
       });
       setEstimate(d);
-      setDiscountInput(String(d.discountAmount ?? estimateDiscount));
       refreshLinesFromDto(d);
       setJob((current) => current && current.stage === 'pending' ? { ...current, stage: 'work_in_progress' } : current);
     } catch (e) {
@@ -464,11 +461,10 @@ export default function JobDetail() {
           insurancePayableValue: l.insurancePayableValue || undefined,
         })),
         totalAmount,
-        discountAmount: estimateDiscount,
+        discountAmount: 0,
         note: revisionNote.trim() || 'Revision after customer request',
       });
       setEstimate(d);
-      setDiscountInput(String(d.discountAmount ?? estimateDiscount));
       setShowRevisionModal(false);
       setRevisionNote('');
     } catch (e) {
@@ -477,12 +473,7 @@ export default function JobDetail() {
   };
 
   const persistDiscount = async () => {
-    if (!estimate || (estimate.status !== 'draft' && estimate.status !== 'sent')) return estimate;
-    if (round2(estimate.discountAmount ?? 0) === estimateDiscount) return estimate;
-    const d = await estimatesApi.updateDiscount(estimate.id, estimateDiscount);
-    setEstimate(d);
-    setDiscountInput(String(d.discountAmount ?? estimateDiscount));
-    return d;
+    return estimate;
   };
 
   const markStatus = async (status: 'draft' | 'sent' | 'approved' | 'rejected') => {
@@ -585,9 +576,13 @@ export default function JobDetail() {
     const link    = getViewEstimateLink(estimate.id);
     const message = `Hi${job?.customer.name ? ' ' + job.customer.name : ''}, your vehicle service estimate is ready.\n\nEstimate: ${estimate.estimateNumber}\nAmount: ₹${totalAmount.toLocaleString('en-IN')}\nValid until: ${fmtDate(estimate.validUntil)}\n\nView & approve: ${link}`;
     const phone = normalizeIndianPhone(job?.customer.phone);
-    window.open(`https://web.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(message)}`, '_blank');
+    if (!phone) {
+      setError('Add a customer phone number before sending via WhatsApp.');
+      return;
+    }
     markStatus('sent');
     setShowSendModal(false);
+    window.location.assign(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`);
   };
 
   const handleSendEmail = () => {
@@ -636,7 +631,7 @@ export default function JobDetail() {
     URL.revokeObjectURL(url);
 
     const msg = `${text}\n\nPlease find the attached PDF invoice.`;
-    window.open(`https://web.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(msg)}`, '_blank');
+    window.location.assign(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`);
   };
 
   const handleSendInvoicePdfWhatsApp = async (inv: InvoiceDto, mode: 'customer' | 'insurance') => {
@@ -952,9 +947,7 @@ export default function JobDetail() {
                     taxableValue={taxableValue}
                     balanceAmount={estimate ? balanceAmount : totalAmount}
                     showFinancials={!!estimate}
-                    discountEditable={!estimate || estimate.status === 'draft' || estimate.status === 'sent'}
-                    discountInput={discountInput}
-                    onDiscountChange={setDiscountInput}
+                    discountEditable={false}
                   />
 
                   {!estimate && (
@@ -1006,7 +999,6 @@ export default function JobDetail() {
                   hasInsurance={hasInsurance}
                   insuranceTotal={insuranceTotal}
                   customerTotal={customerTotal}
-                  onMarkSent={() => markStatus('sent')}
                   onMarkApproved={() => markStatus('approved')}
                   onMarkRejected={() => markStatus('rejected')}
                   onUndoRejection={() => markStatus('draft')}
@@ -1385,6 +1377,7 @@ function LineTable({
             <Cell right>
               <input type="number" min={0} step={0.01} value={line.unitPrice}
                 onChange={e => { const n = e.target.value === '' ? 0 : parseFloat(e.target.value); if (!isNaN(n) && n >= 0) onUpdate(line.id, { unitPrice: n }); }}
+                onFocus={e => e.currentTarget.select()}
                 style={{ ...compactInputStyle, textAlign: 'right' }} />
             </Cell>
 
@@ -1569,12 +1562,12 @@ function EstimateSummary({
   subtotal, totalTax, sgst, cgst, totalAmount, includeGST,
   hasInsurance, insuranceTotal, customerTotal,
   paidAmount, discountAmount, taxableValue, balanceAmount, showFinancials,
-  discountEditable, discountInput, onDiscountChange,
+  discountEditable,
 }: {
   subtotal: number; totalTax: number; sgst: number; cgst: number; totalAmount: number;
   includeGST: boolean; hasInsurance: boolean; insuranceTotal: number; customerTotal: number;
   paidAmount: number; discountAmount: number; taxableValue?: number; balanceAmount: number; showFinancials: boolean;
-  discountEditable?: boolean; discountInput?: string; onDiscountChange?: (value: string) => void;
+  discountEditable?: boolean;
 }) {
   return (
     <div style={{
@@ -1586,20 +1579,7 @@ function EstimateSummary({
         Estimate Summary
       </div>
       <SummaryRow label="Sub total"     value={`₹${subtotal.toLocaleString('en-IN')}`} />
-      {discountEditable && onDiscountChange ? (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', gap: 12 }}>
-          <span style={{ color: '#4b5563' }}>Discount (₹)</span>
-          <input
-            type="number"
-            min={0}
-            step={0.01}
-            className="form-control"
-            value={discountInput ?? '0'}
-            onChange={(e) => onDiscountChange(e.target.value)}
-            style={{ width: 120, textAlign: 'right' }}
-          />
-        </div>
-      ) : discountAmount > 0 ? (
+      {discountAmount > 0 ? (
         <SummaryRow label="Discount" value={`- ₹${discountAmount.toLocaleString('en-IN')}`} valueColor="#d97706" />
       ) : null}
       {discountAmount > 0 && taxableValue != null ? (
@@ -1648,7 +1628,7 @@ function SummaryRow({ label, value, bold, accent, valueColor }: {
 function EstimateView({
   estimate, job, invoices, totalTax, paidAmount, discountAmount, balanceAmount,
   updating, isExpired, includeGST, hasInsurance, insuranceTotal, customerTotal,
-  onMarkSent, onMarkApproved, onMarkRejected, onUndoRejection, onSendToClient,
+  onMarkApproved, onMarkRejected, onUndoRejection, onSendToClient,
   onPrintEstimate, onSaveRevision, onToggleVersionHistory, showVersionHistory,
   onCreateInvoice, onRecordPayment, onDeleteInvoice, locked,
   org: _org, onPrintInvoice, onShareInvoiceWhatsApp, whatsappLoadingKey,
@@ -1667,7 +1647,6 @@ function EstimateView({
   hasInsurance: boolean;
   insuranceTotal: number;
   customerTotal: number;
-  onMarkSent: () => void;
   onMarkApproved: () => void;
   onMarkRejected: () => void;
   onUndoRejection: () => void;
@@ -1771,30 +1750,27 @@ function EstimateView({
       />
 
       {/* Action buttons — visible for all non-approved statuses */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {!locked && (estimate.status === 'draft' || estimate.status === 'sent') && (
+            <button type="button" className="btn" style={{ background: '#0d9488', color: '#fff' }} onClick={onSendToClient}>
+              📤 Send to client
+            </button>
+          )}
+          <button type="button" className="btn btn-secondary" onClick={onPrintEstimate}>
+            🖨️ PDF / Share
+          </button>
+        </div>
         {!locked && (estimate.status === 'draft' || estimate.status === 'sent') && (
-          <button type="button" className="btn" style={{ background: '#0d9488', color: '#fff' }} onClick={onSendToClient}>
-            📤 Send to client
-          </button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <button type="button" className="btn btn-success" onClick={onMarkApproved}>
+              ✓ Approve
+            </button>
+            <button type="button" className="btn btn-danger" onClick={onMarkRejected}>
+              ✕ Reject
+            </button>
+          </div>
         )}
-        {!locked && estimate.status === 'draft' && (
-          <button type="button" className="btn btn-primary" onClick={onMarkSent}>
-            ✉ Mark as sent
-          </button>
-        )}
-        {!locked && (estimate.status === 'draft' || estimate.status === 'sent') && (
-          <button type="button" className="btn btn-success" onClick={onMarkApproved}>
-            ✓ Mark approved
-          </button>
-        )}
-        {!locked && (estimate.status === 'draft' || estimate.status === 'sent') && (
-          <button type="button" className="btn btn-danger" onClick={onMarkRejected}>
-            ✕ Mark rejected
-          </button>
-        )}
-        <button type="button" className="btn btn-secondary" onClick={onPrintEstimate}>
-          🖨️ Print Estimate
-        </button>
         {!locked && (
         <button type="button" className="btn btn-secondary" onClick={onSaveRevision}>
           ✏️ Save as revision
