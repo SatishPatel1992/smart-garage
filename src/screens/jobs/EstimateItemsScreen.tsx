@@ -42,6 +42,7 @@ export default function EstimateItemsScreen({ route }: Props) {
   const [showDropdown, setShowDropdown] = useState(false);
   const [includeGST, setIncludeGST] = useState(true);
   const [lines, setLines] = useState<EstimateItemLine[]>([]);
+  const [unitPriceDrafts, setUnitPriceDrafts] = useState<Record<string, string>>({});
   const [paidAmount, setPaidAmount] = useState(0);
   const [searchResults, setSearchResults] = useState<PartOrLabourItem[]>([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -95,6 +96,11 @@ export default function EstimateItemsScreen({ route }: Props) {
 
   const removeLine = (id: string) => {
     setLines((prev) => prev.filter((l) => l.id !== id));
+    setUnitPriceDrafts((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
   };
 
   const handleCreatePartOrLabour = async () => {
@@ -323,12 +329,25 @@ export default function EstimateItemsScreen({ route }: Props) {
                     <Text style={styles.lineLabel}>Unit price (₹)</Text>
                     <TextInput
                       style={styles.lineInput}
-                      value={String(line.unitPrice)}
+                      value={unitPriceDrafts[line.id] ?? String(line.unitPrice)}
                       onChangeText={(t) => {
+                        setUnitPriceDrafts((prev) => ({ ...prev, [line.id]: t }));
                         const n = parseFloat(t);
                         if (!isNaN(n) && n >= 0) updateLine(line.id, { unitPrice: n });
                       }}
+                      onBlur={() => {
+                        const draft = unitPriceDrafts[line.id];
+                        if (draft !== undefined && draft.trim() === '') {
+                          updateLine(line.id, { unitPrice: 0 });
+                        }
+                        setUnitPriceDrafts((prev) => {
+                          const next = { ...prev };
+                          delete next[line.id];
+                          return next;
+                        });
+                      }}
                       keyboardType="decimal-pad"
+                      selectTextOnFocus
                     />
                   </View>
                 </View>

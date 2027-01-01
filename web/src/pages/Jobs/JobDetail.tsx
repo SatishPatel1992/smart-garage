@@ -1374,6 +1374,7 @@ function LineTable({
             <Cell right>
               <input type="number" min={0} step={0.01} value={line.unitPrice}
                 onChange={e => { const n = e.target.value === '' ? 0 : parseFloat(e.target.value); if (!isNaN(n) && n >= 0) onUpdate(line.id, { unitPrice: n }); }}
+                onFocus={e => e.currentTarget.select()}
                 style={{ ...compactInputStyle, textAlign: 'right' }} />
             </Cell>
 

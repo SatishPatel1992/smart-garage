@@ -185,6 +185,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   const [showItemsDropdown, setShowItemsDropdown] = useState(false);
   const [includeGST, setIncludeGST] = useState(true);
   const [estimateLines, setEstimateLines] = useState<EstimateItemLine[]>([]);
+  const [estimateUnitPriceDrafts, setEstimateUnitPriceDrafts] = useState<Record<string, string>>({});
   const [discountInput, setDiscountInput] = useState('0');
   const [selectedInsuranceId, setSelectedInsuranceId] = useState<string | null>(null);
   const [showInsuranceDropdown, setShowInsuranceDropdown] = useState(false);
@@ -447,6 +448,11 @@ export default function JobDetailScreen({ route, navigation }: Props) {
 
   const removeEstimateLine = (id: string) => {
     setEstimateLines((prev) => prev.filter((l) => l.id !== id));
+    setEstimateUnitPriceDrafts((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
   };
 
   const estimateTotalAmount = round2(taxableValue + estimateTotalTax);
@@ -1294,12 +1300,25 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                     <TextInput
                       style={styles.estimateLineInput}
                       editable={!delivered}
-                      value={String(line.unitPrice)}
+                      value={estimateUnitPriceDrafts[line.id] ?? String(line.unitPrice)}
                       onChangeText={(t) => {
+                        setEstimateUnitPriceDrafts((prev) => ({ ...prev, [line.id]: t }));
                         const n = parseFloat(t);
                         if (!isNaN(n) && n >= 0) updateEstimateLine(line.id, { unitPrice: n });
                       }}
+                      onBlur={() => {
+                        const draft = estimateUnitPriceDrafts[line.id];
+                        if (draft !== undefined && draft.trim() === '') {
+                          updateEstimateLine(line.id, { unitPrice: 0 });
+                        }
+                        setEstimateUnitPriceDrafts((prev) => {
+                          const next = { ...prev };
+                          delete next[line.id];
+                          return next;
+                        });
+                      }}
                       keyboardType="decimal-pad"
+                      selectTextOnFocus
                     />
                   </View>
                 </View>
@@ -1473,25 +1492,27 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                     </Text>
                   )}
                   <View style={styles.flowActionRow}>
-                    {!delivered && (jobEstimate.status === 'draft' || jobEstimate.status === 'sent') && (
-                      <TouchableOpacity style={[styles.flowPrimaryButton, styles.flowPrimaryButtonWide]} onPress={sendEstimateToClient} activeOpacity={0.8}>
-                        <Ionicons name="send" size={20} color="#fff" />
-                        <Text style={styles.flowPrimaryButtonText}>Send to client</Text>
+                    <View style={styles.flowPrimaryActionRow}>
+                      {!delivered && (jobEstimate.status === 'draft' || jobEstimate.status === 'sent') && (
+                        <TouchableOpacity style={[styles.flowPrimaryButton, styles.flowPrimaryButtonWide]} onPress={sendEstimateToClient} activeOpacity={0.8}>
+                          <Ionicons name="send" size={20} color="#fff" />
+                          <Text style={styles.flowPrimaryButtonText}>Send to client</Text>
+                        </TouchableOpacity>
+                      )}
+                      <TouchableOpacity style={styles.flowPdfButton} onPress={shareEstimateAsPdf}>
+                        <Ionicons name="document-attach" size={20} color="#3b82f6" />
+                        <Text style={styles.flowPdfButtonText}>PDF / Share</Text>
                       </TouchableOpacity>
-                    )}
-                    <TouchableOpacity style={styles.flowPdfButton} onPress={shareEstimateAsPdf}>
-                      <Ionicons name="document-attach" size={20} color="#3b82f6" />
-                      <Text style={styles.flowPdfButtonText}>PDF / Share</Text>
-                    </TouchableOpacity>
+                    </View>
                     {!delivered && (jobEstimate.status === 'draft' || jobEstimate.status === 'sent') && (
-                      <TouchableOpacity style={styles.flowApproveBtn} onPress={markEstimateApproved}>
-                        <Text style={styles.flowApproveBtnText}>Approve</Text>
-                      </TouchableOpacity>
-                    )}
-                    {!delivered && (jobEstimate.status === 'draft' || jobEstimate.status === 'sent') && (
-                      <TouchableOpacity style={styles.flowRejectBtn} onPress={markEstimateRejected}>
-                        <Text style={styles.flowRejectBtnText}>Reject</Text>
-                      </TouchableOpacity>
+                      <View style={styles.flowDecisionRow}>
+                        <TouchableOpacity style={styles.flowApproveBtn} onPress={markEstimateApproved}>
+                          <Text style={styles.flowApproveBtnText}>Approve</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity style={styles.flowRejectBtn} onPress={markEstimateRejected}>
+                          <Text style={styles.flowRejectBtnText}>Reject</Text>
+                        </TouchableOpacity>
+                      </View>
                     )}
                   </View>
                   {!delivered ? (
@@ -2109,10 +2130,17 @@ const styles = StyleSheet.create({
   flowBadgeExpiredText: { fontSize: 10, fontWeight: '700', color: '#dc2626' },
   flowValidUntil: { fontSize: 13, color: '#64748b', marginTop: 2, marginBottom: 8 },
   flowActionRow: {
+    flexDirection: 'column',
+    marginBottom: 8,
+  },
+  flowPrimaryActionRow: {
     flexDirection: 'row',
     gap: 10,
-    marginBottom: 8,
-    flexWrap: 'wrap',
+  },
+  flowDecisionRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 10,
   },
   flowPdfButton: {
     flex: 1,
