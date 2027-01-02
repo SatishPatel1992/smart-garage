@@ -508,8 +508,8 @@ export default function JobDetail() {
 
   const creatingInvoiceRef = React.useRef(false);
   const handleCreateInvoice = async () => {
-    if (!jobId || !estimate) return null;
-    if (creatingInvoiceRef.current) return null; // prevent double-call
+    if (!jobId || !estimate) return;
+    if (creatingInvoiceRef.current) return; // prevent double-call
     creatingInvoiceRef.current = true;
     const partsTotal  = estimate.lines.filter(l => l.type === 'part').reduce((s, l) => s + l.amount, 0);
     const labourTotal = estimate.lines.filter(l => l.type === 'labour').reduce((s, l) => s + l.amount, 0);
@@ -527,10 +527,8 @@ export default function JobDetail() {
         })),
       });
       setInvoices(res.invoices ?? []);
-      return res.invoices ?? [];
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to create invoice');
-      return null;
     } finally {
       setUpdating(false);
       creatingInvoiceRef.current = false;
@@ -653,14 +651,8 @@ export default function JobDetail() {
   };
 
   const handleSendInvoiceToClient = async () => {
-    if (!estimate || !job) return;
-    let invoiceList = invoices;
-    if (invoiceList.length === 0) {
-      invoiceList = await handleCreateInvoice() ?? [];
-    }
-    if (invoiceList.length === 0) return;
-
-    const inv = invoiceList.find((item) => item.billToType !== 'insurance') ?? invoiceList[0];
+    if (!estimate || !job || invoices.length === 0) return;
+    const inv = invoices.find((item) => item.billToType !== 'insurance') ?? invoices[0];
     const mode: 'customer' | 'insurance' = inv.billToType === 'insurance' ? 'insurance' : 'customer';
     await handleSendInvoicePdfWhatsApp(inv, mode);
   };
@@ -1771,15 +1763,6 @@ function EstimateView({
           <button type="button" className="btn" style={{ background: '#0d9488', color: '#fff' }} onClick={onSendToClient}>
             📤 Send estimate
           </button>
-          <button
-            type="button"
-            className="btn"
-            style={{ background: '#25d366', color: '#fff' }}
-            onClick={onSendInvoiceToClient}
-            disabled={updating}
-          >
-            🧾 {updating ? 'Preparing invoice…' : 'Send invoice'}
-          </button>
           <button type="button" className="btn btn-secondary" onClick={onPrintEstimate}>
             🖨️ PDF / Share
           </button>
@@ -1847,15 +1830,28 @@ function EstimateView({
         </div>
       )}
 
-      {/* Create invoice (approved only) */}
-      {!locked && estimate.status === 'approved' && (
-        <div style={{ marginBottom: 20 }}>
-          <button type="button" className="btn btn-success btn-lg"
-            onClick={onCreateInvoice}
-            disabled={updating || invoices.length > 0}
-            style={{ width: '100%' }}>
-            {updating ? 'Creating…' : invoices.length > 0 ? '✓ Invoice created' : '🧾 Create invoice'}
-          </button>
+      {/* Create and send invoice (approved only) */}
+      {estimate.status === 'approved' && (
+        <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
+          {!locked && (
+            <button type="button" className="btn btn-success btn-lg"
+              onClick={onCreateInvoice}
+              disabled={updating || invoices.length > 0}
+              style={{ flex: invoices.length > 0 ? '0 1 auto' : 1 }}>
+              {updating ? 'Creating…' : invoices.length > 0 ? '✓ Invoice created' : '🧾 Create invoice'}
+            </button>
+          )}
+          {invoices.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-lg"
+              style={{ flex: locked ? 1 : '0 1 auto', background: '#25d366', color: '#fff' }}
+              onClick={onSendInvoiceToClient}
+              disabled={updating}
+            >
+              🧾 Send invoice
+            </button>
+          )}
         </div>
       )}
 
