@@ -456,6 +456,12 @@ export function publicEstimateUrl(estimateId: string): string {
   return `${origin}/public/estimate/${estimateId}`;
 }
 
+export function publicInvoiceUrl(invoiceId: string): string {
+  const configured = String(import.meta.env.VITE_PUBLIC_WEB_URL ?? '').trim().replace(/\/$/, '');
+  const origin = configured || (typeof window !== 'undefined' ? window.location.origin : 'https://autocare.sptechsolution.com');
+  return `${origin}/public/invoice/${invoiceId}`;
+}
+
 export const serviceItems = {
   list: (query?: string, type?: 'part' | 'labour') =>
     request<{ items: ServiceItemDto[] }>(
@@ -699,6 +705,19 @@ export type CreateInvoiceBody = {
 
 export type InvoiceListItemDto = InvoiceDto & { jobNumber?: string };
 
+export type PublicInvoiceDto = InvoiceDto & {
+  estimate: EstimateDto | null;
+  job: JobCardDto;
+  organization: OrgInfoDto;
+};
+
+export type OrgInfoDto = {
+  name: string;
+  address?: string | null;
+  phone?: string | null;
+  gstin?: string | null;
+};
+
 export type DayCloseDto = {
   date: string;
   cash: number;
@@ -725,6 +744,8 @@ export const invoices = {
   create: (body: CreateInvoiceBody) => request<{ invoices: InvoiceDto[] }>('/invoices', { method: 'POST', body }),
   getByJobId: (jobCardId: string) =>
     request<{ invoices: InvoiceDto[] }>(`/invoices?jobCardId=${encodeURIComponent(jobCardId)}`),
+  getPublic: (id: string) =>
+    request<PublicInvoiceDto>(`/invoices/public/${id}`),
   updatePaidAmount: (id: string, paidAmount: number, method?: 'cash' | 'upi' | 'card' | 'bank_transfer', amount?: number) =>
     request<InvoiceDto>(`/invoices/${id}`, { method: 'PATCH', body: { paidAmount, method, amount } }),
   delete: (id: string) => request<void>(`/invoices/${id}`, { method: 'DELETE' }),

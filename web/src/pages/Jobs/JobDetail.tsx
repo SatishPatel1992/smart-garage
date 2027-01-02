@@ -6,6 +6,7 @@ import {
   invoices as invoicesApi,
   serviceItems as serviceItemsApi,
   publicEstimateUrl,
+  publicInvoiceUrl,
   insurance as insuranceApi,
   me as meApi,
   parts as partsApi,
@@ -666,7 +667,8 @@ export default function JobDetail() {
       setError('Add a customer phone number before sending via WhatsApp.');
       return;
     }
-    const message = `${mode === 'insurance' ? 'Insurance' : 'Customer'} invoice ${inv.invoiceNumber} is ready.\n\nVehicle: ${job.vehicle.registrationNo}\nTotal: ₹${inv.totalAmount.toLocaleString('en-IN')}\nDue: ₹${round2(inv.totalAmount - (inv.paidAmount ?? 0)).toLocaleString('en-IN')}`;
+    const link = publicInvoiceUrl(inv.id);
+    const message = `${mode === 'insurance' ? 'Insurance' : 'Customer'} invoice ${inv.invoiceNumber} is ready.\n\nVehicle: ${job.vehicle.registrationNo}\nTotal: ₹${inv.totalAmount.toLocaleString('en-IN')}\nDue: ₹${round2(inv.totalAmount - (inv.paidAmount ?? 0)).toLocaleString('en-IN')}\n\nView invoice: ${link}`;
     setSendInvoice(null);
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
   };
@@ -674,13 +676,14 @@ export default function JobDetail() {
   const handleSendInvoiceEmail = (inv: InvoiceDto) => {
     if (!job?.customer.email) return;
     const subject = `Invoice ${inv.invoiceNumber}`;
-    const body = `Dear ${job.customer.name ?? 'Customer'},\n\nInvoice ${inv.invoiceNumber} is ready.\nVehicle: ${job.vehicle.registrationNo}\nTotal: ₹${inv.totalAmount.toLocaleString('en-IN')}\nDue: ₹${round2(inv.totalAmount - (inv.paidAmount ?? 0)).toLocaleString('en-IN')}\n\nThank you.`;
+    const link = publicInvoiceUrl(inv.id);
+    const body = `Dear ${job.customer.name ?? 'Customer'},\n\nInvoice ${inv.invoiceNumber} is ready.\nVehicle: ${job.vehicle.registrationNo}\nTotal: ₹${inv.totalAmount.toLocaleString('en-IN')}\nDue: ₹${round2(inv.totalAmount - (inv.paidAmount ?? 0)).toLocaleString('en-IN')}\n\nView invoice: ${link}\n\nThank you.`;
     setSendInvoice(null);
     window.open(`mailto:${job.customer.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
   };
 
-  const handleCopyInvoiceLink = async (_inv: InvoiceDto) => {
-    await navigator.clipboard.writeText(window.location.href);
+  const handleCopyInvoiceLink = async (inv: InvoiceDto) => {
+    await navigator.clipboard.writeText(publicInvoiceUrl(inv.id));
     setSendInvoice(null);
   };
 
@@ -1212,8 +1215,21 @@ export default function JobDetail() {
               onClick={() => void handleCopyInvoiceLink(sendInvoice)}>
               <span style={{ fontSize: 20 }}>🔗</span>
               <span>
-                <div style={{ fontWeight: 700 }}>Copy link</div>
-                <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 400 }}>Copies the invoice page link</div>
+                <div style={{ fontWeight: 700 }}>Copy invoice link</div>
+                <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 400 }}>Copies the public invoice view link</div>
+              </span>
+            </button>
+            <button type="button" className="btn btn-lg btn-secondary" style={{ justifyContent: 'flex-start', gap: 12 }}
+              onClick={() => {
+                if (!estimate) return;
+                const mode: 'customer' | 'insurance' = sendInvoice.billToType === 'insurance' ? 'insurance' : 'customer';
+                printInvoice({ inv: sendInvoice, estimate, job, org: printOrg, mode });
+                setSendInvoice(null);
+              }}>
+              <span style={{ fontSize: 20 }}>🖨️</span>
+              <span>
+                <div style={{ fontWeight: 700 }}>Print / Download PDF</div>
+                <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 400 }}>Opens the print-ready invoice PDF</div>
               </span>
             </button>
           </div>

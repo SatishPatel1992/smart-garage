@@ -2,7 +2,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { loadEntitlements, hasFeature, type EntitlementView } from '../lib/entitlements.js';
 import type { FeatureCode } from '../lib/planCatalog.js';
 
-const EXEMPT_PREFIXES = ['/auth', '/health', '/me', '/organizations', '/subscriptions', '/estimates/public', '/webhooks'];
+const EXEMPT_PREFIXES = ['/auth', '/health', '/me', '/organizations', '/subscriptions', '/estimates/public', '/invoices/public', '/webhooks'];
 
 const FEATURE_ROUTES: Array<{ prefix: string; feature: FeatureCode }> = [
   { prefix: '/purchase-orders', feature: 'PURCHASE_ORDERS' },

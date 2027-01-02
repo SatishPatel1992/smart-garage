@@ -25,6 +25,7 @@ import ServiceReminders from './pages/ServiceReminders';
 import VehicleMakes from './pages/VehicleMakes';
 import InsuranceCompanies from './pages/InsuranceCompanies';
 import PublicEstimate from './pages/PublicEstimate';
+import PublicInvoice from './pages/PublicInvoice';
 import SignupGarage from './pages/SignupGarage';
 import Subscription from './pages/Subscription';
 import Landing from './pages/Landing';
@@ -83,6 +84,7 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<SignupGarage />} />
       <Route path="/public/estimate/:estimateId" element={<PublicEstimate />} />
+      <Route path="/public/invoice/:invoiceId" element={<PublicInvoice />} />
       <Route
         path="/app"
         element={
