@@ -138,6 +138,7 @@ export default function JobDetail() {
   const [createItemTax,     setCreateItemTax]     = useState('18');
 
   const [showSendModal,     setShowSendModal]     = useState(false);
+  const [sendInvoice,       setSendInvoice]       = useState<InvoiceDto | null>(null);
   const [showRevisionModal, setShowRevisionModal] = useState(false);
   const [revisionNote,      setRevisionNote]      = useState('');
   const [showVersionHistory,setShowVersionHistory]= useState(false);
@@ -588,7 +589,7 @@ export default function JobDetail() {
     }
     markEstimateSent();
     setShowSendModal(false);
-    window.location.assign(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`);
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
   };
 
   const handleSendEmail = () => {
@@ -637,7 +638,7 @@ export default function JobDetail() {
     URL.revokeObjectURL(url);
 
     const msg = `${text}\n\nPlease find the attached PDF invoice.`;
-    window.location.assign(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`);
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   };
 
   const handleSendInvoicePdfWhatsApp = async (inv: InvoiceDto, mode: 'customer' | 'insurance') => {
@@ -649,6 +650,7 @@ export default function JobDetail() {
       const phone = normalizeIndianPhone(job.customer.phone);
       const text = `${mode === 'insurance' ? 'Insurance' : 'Customer'} Invoice ${inv.invoiceNumber} for vehicle ${job.vehicle.registrationNo}`;
       await sharePdfViaWhatsApp(file, phone, text);
+      setSendInvoice(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to prepare invoice PDF for WhatsApp.');
     } finally {
@@ -656,11 +658,30 @@ export default function JobDetail() {
     }
   };
 
-  const handleSendInvoiceToClient = async () => {
-    if (!estimate || !job || invoices.length === 0) return;
-    const inv = invoices.find((item) => item.billToType !== 'insurance') ?? invoices[0];
+  const handleSendInvoiceWhatsApp = (inv: InvoiceDto) => {
+    if (!job) return;
     const mode: 'customer' | 'insurance' = inv.billToType === 'insurance' ? 'insurance' : 'customer';
-    await handleSendInvoicePdfWhatsApp(inv, mode);
+    const phone = normalizeIndianPhone(job.customer.phone);
+    if (!phone) {
+      setError('Add a customer phone number before sending via WhatsApp.');
+      return;
+    }
+    const message = `${mode === 'insurance' ? 'Insurance' : 'Customer'} invoice ${inv.invoiceNumber} is ready.\n\nVehicle: ${job.vehicle.registrationNo}\nTotal: ₹${inv.totalAmount.toLocaleString('en-IN')}\nDue: ₹${round2(inv.totalAmount - (inv.paidAmount ?? 0)).toLocaleString('en-IN')}`;
+    setSendInvoice(null);
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleSendInvoiceEmail = (inv: InvoiceDto) => {
+    if (!job?.customer.email) return;
+    const subject = `Invoice ${inv.invoiceNumber}`;
+    const body = `Dear ${job.customer.name ?? 'Customer'},\n\nInvoice ${inv.invoiceNumber} is ready.\nVehicle: ${job.vehicle.registrationNo}\nTotal: ₹${inv.totalAmount.toLocaleString('en-IN')}\nDue: ₹${round2(inv.totalAmount - (inv.paidAmount ?? 0)).toLocaleString('en-IN')}\n\nThank you.`;
+    setSendInvoice(null);
+    window.open(`mailto:${job.customer.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
+  };
+
+  const handleCopyInvoiceLink = async (_inv: InvoiceDto) => {
+    await navigator.clipboard.writeText(window.location.href);
+    setSendInvoice(null);
   };
 
   const handleSendEstimatePdfWhatsApp = async () => {
@@ -1016,7 +1037,6 @@ export default function JobDetail() {
                   onMarkRejected={() => markStatus('rejected')}
                   onUndoRejection={() => markStatus('draft')}
                   onSendToClient={() => setShowSendModal(true)}
-                  onSendInvoiceToClient={handleSendInvoiceToClient}
                   onPrintEstimate={() => printEstimate({ estimate, job, org: printOrg })}
                   onSaveRevision={() => setShowRevisionModal(true)}
                   onToggleVersionHistory={() => setShowVersionHistory(v => !v)}
@@ -1031,7 +1051,7 @@ export default function JobDetail() {
                   org={org}
                   locked={job.stage === 'delivered'}
                   onPrintInvoice={(inv, mode) => printInvoice({ inv, estimate, job, org: printOrg, mode })}
-                  onShareInvoiceWhatsApp={handleSendInvoicePdfWhatsApp}
+                  onShareInvoiceWhatsApp={(inv) => setSendInvoice(inv)}
                   whatsappLoadingKey={whatsappLoading}
                   // pass computed lines for summary when viewing
                   subtotal={subtotal}
@@ -1125,40 +1145,6 @@ export default function JobDetail() {
               </span>
             </button>
 
-            {/* Divider */}
-            <div style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
-
-            {invoices.length > 0 && (
-              <>
-                <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginBottom: 4 }}>
-                  Share invoice PDF to customer WhatsApp
-                </div>
-                {invoices.map((inv) => {
-                  const mode: 'customer' | 'insurance' = inv.billToType === 'insurance' ? 'insurance' : 'customer';
-                  return (
-                    <button
-                      key={`wa-invoice-${inv.id}`}
-                      type="button"
-                      className="btn btn-lg"
-                      style={{ background: '#25d366', color: '#fff', justifyContent: 'flex-start', gap: 12 }}
-                      onClick={() => handleSendInvoicePdfWhatsApp(inv, mode)}
-                    >
-                      <span style={{ fontSize: 20 }}>🧾</span>
-                      <span>
-                        <div style={{ fontWeight: 700 }}>
-                          Send {mode === 'insurance' ? 'Insurance' : 'Customer'} Invoice PDF via WhatsApp
-                        </div>
-                        <div style={{ fontSize: '0.8125rem', fontWeight: 400, opacity: 0.9 }}>
-                          {inv.invoiceNumber}
-                        </div>
-                      </span>
-                    </button>
-                  );
-                })}
-                <div style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
-              </>
-            )}
-
             {/* Print / PDF estimate */}
             <button
               type="button"
@@ -1175,6 +1161,59 @@ export default function JobDetail() {
                 <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 400 }}>
                   Opens print-ready estimate — save as PDF from browser
                 </div>
+              </span>
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {/* Send invoice to client modal */}
+      {sendInvoice && job && (
+        <Modal title="Send invoice to client" onClose={() => setSendInvoice(null)}>
+          <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginBottom: 16 }}>
+            Choose how to share invoice <strong>{sendInvoice.invoiceNumber}</strong> (₹{sendInvoice.totalAmount.toLocaleString('en-IN')}) with the customer.
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <button type="button" className="btn btn-lg" style={{ background: '#25d366', color: '#fff', justifyContent: 'flex-start', gap: 12 }}
+              onClick={() => handleSendInvoiceWhatsApp(sendInvoice)}>
+              <span style={{ fontSize: 20 }}>💬</span>
+              <span>
+                <div style={{ fontWeight: 700 }}>Send via WhatsApp</div>
+                <div style={{ fontSize: '0.8125rem', fontWeight: 400, opacity: 0.85 }}>Opens WhatsApp with prefilled message</div>
+              </span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-lg"
+              style={{ background: '#128c7e', color: '#fff', justifyContent: 'flex-start', gap: 12 }}
+              onClick={() => {
+                const mode: 'customer' | 'insurance' = sendInvoice.billToType === 'insurance' ? 'insurance' : 'customer';
+                void handleSendInvoicePdfWhatsApp(sendInvoice, mode);
+              }}
+              disabled={whatsappLoading === `${sendInvoice.id}-${sendInvoice.billToType === 'insurance' ? 'insurance' : 'customer'}`}
+            >
+              <span style={{ fontSize: 20 }}>📄</span>
+              <span>
+                <div style={{ fontWeight: 700 }}>Send Invoice PDF via WhatsApp</div>
+                <div style={{ fontSize: '0.8125rem', fontWeight: 400, opacity: 0.9 }}>Shares PDF file directly when supported</div>
+              </span>
+            </button>
+            <button type="button" className="btn btn-lg btn-secondary" style={{ justifyContent: 'flex-start', gap: 12 }}
+              onClick={() => handleSendInvoiceEmail(sendInvoice)} disabled={!job.customer.email}>
+              <span style={{ fontSize: 20 }}>📧</span>
+              <span>
+                <div style={{ fontWeight: 700 }}>Send via Email</div>
+                <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 400 }}>
+                  {job.customer.email ?? 'No email on file'}
+                </div>
+              </span>
+            </button>
+            <button type="button" className="btn btn-lg btn-secondary" style={{ justifyContent: 'flex-start', gap: 12 }}
+              onClick={() => void handleCopyInvoiceLink(sendInvoice)}>
+              <span style={{ fontSize: 20 }}>🔗</span>
+              <span>
+                <div style={{ fontWeight: 700 }}>Copy link</div>
+                <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 400 }}>Copies the invoice page link</div>
               </span>
             </button>
           </div>
@@ -1643,7 +1682,7 @@ function EstimateView({
   estimate, job, invoices, totalTax, paidAmount, discountAmount, balanceAmount,
   updating, isExpired, includeGST, hasInsurance, insuranceTotal, customerTotal,
   onMarkApproved, onMarkRejected, onUndoRejection, onSendToClient,
-  onSendInvoiceToClient, onPrintEstimate, onSaveRevision, onToggleVersionHistory, showVersionHistory,
+  onPrintEstimate, onSaveRevision, onToggleVersionHistory, showVersionHistory,
   onCreateInvoice, onRecordPayment, onDeleteInvoice, locked,
   org: _org, onPrintInvoice, onShareInvoiceWhatsApp, whatsappLoadingKey,
   subtotal, taxableValue, sgst, cgst, totalAmount,
@@ -1665,7 +1704,6 @@ function EstimateView({
   onMarkRejected: () => void;
   onUndoRejection: () => void;
   onSendToClient: () => void;
-  onSendInvoiceToClient: () => void;
   onPrintEstimate: () => void;
   onSaveRevision: () => void;
   onToggleVersionHistory: () => void;
@@ -1836,28 +1874,15 @@ function EstimateView({
         </div>
       )}
 
-      {/* Create and send invoice (approved only) */}
-      {estimate.status === 'approved' && (
-        <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
-          {!locked && (
-            <button type="button" className="btn btn-success btn-lg"
-              onClick={onCreateInvoice}
-              disabled={updating || invoices.length > 0}
-              style={{ flex: invoices.length > 0 ? '0 1 auto' : 1 }}>
-              {updating ? 'Creating…' : invoices.length > 0 ? '✓ Invoice created' : '🧾 Create invoice'}
-            </button>
-          )}
-          {invoices.length > 0 && (
-            <button
-              type="button"
-              className="btn btn-lg"
-              style={{ flex: locked ? 1 : '0 1 auto', background: '#25d366', color: '#fff' }}
-              onClick={onSendInvoiceToClient}
-              disabled={updating}
-            >
-              🧾 Send invoice
-            </button>
-          )}
+      {/* Create invoice (approved only) */}
+      {!locked && estimate.status === 'approved' && invoices.length === 0 && (
+        <div style={{ marginBottom: 20 }}>
+          <button type="button" className="btn btn-success btn-lg"
+            onClick={onCreateInvoice}
+            disabled={updating}
+            style={{ width: '100%' }}>
+            {updating ? 'Creating…' : '🧾 Create invoice'}
+          </button>
         </div>
       )}
 
@@ -1978,7 +2003,7 @@ function EstimateView({
                         Preparing PDF…
                       </>
                     ) : (
-                      <>💬 WhatsApp PDF</>
+                      <>💬 Send Invoice</>
                     )}
                   </button>
 
