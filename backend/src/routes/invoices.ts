@@ -9,7 +9,6 @@ import { branchWhere, resolveBranchScope } from '../lib/branches.js';
 import { computePartyInvoice, toEstimateMoneyLines } from '../lib/gstDiscount.js';
 
 const router = Router();
-router.use(requireAuth);
 
 const invoiceLineBody = z.object({
   description: z.string().min(1).max(2000),
@@ -131,6 +130,87 @@ function mapInvoiceToDto(inv: {
     })),
   };
 }
+
+router.get('/public/:id', asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  const invoice = await prisma.invoice.findUnique({
+    where: { id: req.params.id },
+    include: {
+      lines: { orderBy: { sortOrder: 'asc' } },
+      estimate: { include: { lines: { orderBy: { sortOrder: 'asc' } } } },
+      jobCard: {
+        include: {
+          customer: true,
+          vehicle: true,
+          insuranceCompany: true,
+          organization: true,
+          branch: true,
+        },
+      },
+    },
+  });
+
+  if (!invoice || invoice.jobCard.deletedAt) {
+    res.status(404).json({ error: 'Not found', message: 'Invoice not found.' });
+    return;
+  }
+
+  res.json({
+    ...mapInvoiceToDto(invoice),
+    estimate: invoice.estimate ? {
+      id: invoice.estimate.id,
+      estimateNumber: invoice.estimate.estimateNumber,
+      jobCardId: invoice.estimate.jobCardId,
+      status: invoice.estimate.status,
+      totalAmount: toNum(invoice.estimate.totalAmount),
+      discountAmount: toNum(invoice.estimate.discountAmount),
+      validUntil: invoice.estimate.validUntil?.toISOString().split('T')[0],
+      sentAt: invoice.estimate.sentAt?.toISOString(),
+      approvedAt: invoice.estimate.approvedAt?.toISOString(),
+      rejectedAt: invoice.estimate.rejectedAt?.toISOString(),
+      createdAt: invoice.estimate.createdAt.toISOString(),
+      updatedAt: invoice.estimate.updatedAt.toISOString(),
+      revisions: [],
+      lines: invoice.estimate.lines.map((line) => ({
+        id: line.id,
+        description: line.description,
+        type: line.type,
+        quantity: toNum(line.quantity),
+        unitPrice: toNum(line.unitPrice),
+        amount: toNum(line.amount),
+        insurancePayableMode: line.insurancePayableMode as 'percent' | 'rupees' | undefined,
+        insurancePayableValue: line.insurancePayableValue == null ? undefined : toNum(line.insurancePayableValue),
+      })),
+    } : null,
+    job: {
+      id: invoice.jobCard.id,
+      jobNumber: invoice.jobCard.jobNumber,
+      customer: invoice.jobCard.customer,
+      vehicle: invoice.jobCard.vehicle,
+      insuranceCompanyId: invoice.jobCard.insuranceCompanyId ?? undefined,
+      insuranceCompany: invoice.jobCard.insuranceCompany
+        ? { id: invoice.jobCard.insuranceCompany.id, name: invoice.jobCard.insuranceCompany.name }
+        : undefined,
+      branch: invoice.jobCard.branch,
+      complaints: invoice.jobCard.complaints,
+      odometerReading: invoice.jobCard.odometerReading,
+      photos: [],
+      stage: invoice.jobCard.stage,
+      intakeMode: invoice.jobCard.intakeMode,
+      scheduledAt: invoice.jobCard.scheduledAt?.toISOString(),
+      assignedMechanicId: invoice.jobCard.assignedMechanicId ?? undefined,
+      createdAt: invoice.jobCard.createdAt.toISOString(),
+      updatedAt: invoice.jobCard.updatedAt.toISOString(),
+    },
+    organization: {
+      name: invoice.jobCard.organization?.name ?? 'AutoCare',
+      address: invoice.jobCard.organization?.address,
+      phone: invoice.jobCard.organization?.phone,
+      gstin: invoice.jobCard.organization?.gstin,
+    },
+  });
+}));
+
+router.use(requireAuth);
 
 /** POST /invoices – create invoice from approved estimate */
 router.post('/', asyncHandler(async (req: Request, res: Response): Promise<void> => {

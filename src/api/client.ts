@@ -438,6 +438,12 @@ export type EstimateDto = {
   updatedAt: string;
 };
 
+export type PublicEstimateDto = EstimateDto & {
+  customer: { name: string; phone: string };
+  vehicle: { registrationNo: string; make: string; model: string };
+  complaints?: string;
+};
+
 export type CreateEstimateBody = {
   jobCardId: string;
   lines: Array<{
@@ -488,6 +494,10 @@ export const estimates = {
   create: (body: CreateEstimateBody) => request<EstimateDto>('/estimates', { method: 'POST', body }),
   getByJobId: (jobCardId: string) =>
     request<EstimateDto>(`/estimates?jobCardId=${encodeURIComponent(jobCardId)}`),
+  getPublic: (id: string) =>
+    request<PublicEstimateDto>(`/estimates/public/${id}`),
+  approvePublic: (id: string) =>
+    request<{ ok: boolean; id: string; status: string; approvedAt?: string }>(`/estimates/public/${id}/approve`, { method: 'POST', body: {} }),
   updateStatus: (id: string, status: 'draft' | 'sent' | 'approved' | 'rejected') =>
     request<EstimateDto>(`/estimates/${id}`, { method: 'PATCH', body: { status } }),
   updateDiscount: (id: string, discountAmount: number) =>
@@ -538,6 +548,17 @@ export type CreateInvoiceBody = {
 
 export type InvoiceListItemDto = InvoiceDto & { jobNumber?: string };
 
+export type PublicInvoiceDto = InvoiceDto & {
+  estimate: EstimateDto | null;
+  job: JobCardDto;
+  organization: {
+    name: string;
+    address?: string | null;
+    phone?: string | null;
+    gstin?: string | null;
+  };
+};
+
 export type DayCloseDto = {
   date: string;
   cash: number;
@@ -564,6 +585,8 @@ export const invoices = {
   create: (body: CreateInvoiceBody) => request<{ invoices: InvoiceDto[] }>('/invoices', { method: 'POST', body }),
   getByJobId: (jobCardId: string) =>
     request<{ invoices: InvoiceDto[] }>(`/invoices?jobCardId=${encodeURIComponent(jobCardId)}`),
+  getPublic: (id: string) =>
+    request<PublicInvoiceDto>(`/invoices/public/${id}`),
   updatePaidAmount: (id: string, paidAmount: number, method?: 'cash' | 'upi' | 'card' | 'bank_transfer', amount?: number) =>
     request<InvoiceDto>(`/invoices/${id}`, { method: 'PATCH', body: { paidAmount, method, amount } }),
   delete: (id: string) =>
@@ -901,4 +924,9 @@ export const reminders = {
 export function publicEstimateUrl(estimateId: string): string {
   const base = (process.env.EXPO_PUBLIC_WEB_URL || 'https://autocare.sptechsolution.com').trim().replace(/\/$/, '');
   return `${base}/public/estimate/${estimateId}`;
+}
+
+export function publicInvoiceUrl(invoiceId: string): string {
+  const base = (process.env.EXPO_PUBLIC_WEB_URL || 'https://autocare.sptechsolution.com').trim().replace(/\/$/, '');
+  return `${base}/public/invoice/${invoiceId}`;
 }

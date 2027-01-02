@@ -31,7 +31,7 @@ import type {
   InvoiceFormat,
   PaymentMethod,
 } from '../../types/models';
-import { jobs as jobsApi, serviceItems as serviceItemsApi, insurance as insuranceApi, estimates as estimatesApi, invoices as invoicesApi, users as usersApi, publicEstimateUrl, parts as partsApi } from '../../api/client';
+import { jobs as jobsApi, serviceItems as serviceItemsApi, insurance as insuranceApi, estimates as estimatesApi, invoices as invoicesApi, users as usersApi, publicEstimateUrl, publicInvoiceUrl, parts as partsApi } from '../../api/client';
 import type { ServiceItemDto, InsuranceCompanyDto, EstimateDto, InvoiceDto, JobCardDto, UserDto, JobPartNeedsDto } from '../../api/client';
 import { useSettings } from '../../context/SettingsContext';
 import { buildInvoiceHtml as buildInvoiceHtmlPdf } from '../../utils/invoicePdf';
@@ -198,6 +198,8 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [showSendEstimateModal, setShowSendEstimateModal] = useState(false);
   const [sendEstimateFeedback, setSendEstimateFeedback] = useState('');
+  const [showSendInvoiceModal, setShowSendInvoiceModal] = useState(false);
+  const [sendInvoiceTarget, setSendInvoiceTarget] = useState<Invoice | null>(null);
   const [showRevisions, setShowRevisions] = useState(false);
   const [searchResults, setSearchResults] = useState<PartOrLabourItem[]>([]);
   const [catalogueReady, setCatalogueReady] = useState(true);
@@ -529,6 +531,13 @@ export default function JobDetailScreen({ route, navigation }: Props) {
     return digits.startsWith('91') ? digits : digits;
   }
 
+  const markEstimateSent = () => {
+    if (!jobEstimate || (jobEstimate.status !== 'draft' && jobEstimate.status !== 'sent')) return;
+    estimatesApi.updateStatus(jobEstimate.id, 'sent')
+      .then((d) => setJobEstimate(mapDtoToEstimate(d)))
+      .catch(() => Alert.alert('Error', 'Failed to update estimate status.'));
+  };
+
   const sendEstimateToClient = () => {
     if (!jobEstimate) return;
     if (estimateExpired) {
@@ -576,9 +585,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
             Share.share({ message: link, title: 'Estimate link' });
           }
           if (i !== cancelButtonIndex && i < 3) {
-            estimatesApi.updateStatus(jobEstimate.id, 'sent')
-              .then((d) => setJobEstimate(mapDtoToEstimate(d)))
-              .catch(() => Alert.alert('Error', 'Failed to update estimate status.'));
+            markEstimateSent();
           }
         }
       );
@@ -595,9 +602,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
               Linking.openURL(`whatsapp://send?phone=${num}&text=${encodeURIComponent(message)}`).catch(() =>
                 Alert.alert('Error', 'Could not open WhatsApp.')
               );
-              estimatesApi.updateStatus(jobEstimate.id, 'sent')
-                .then((d) => setJobEstimate(mapDtoToEstimate(d)))
-                .catch(() => Alert.alert('Error', 'Failed to update estimate status.'));
+              markEstimateSent();
             },
           },
           {
@@ -608,9 +613,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                   `mailto:${job.customer.email}?subject=Estimate ${jobEstimate.estimateNumber}&body=${encodeURIComponent(message)}`
                 ).catch(() => Alert.alert('Error', 'Could not open mail.'));
               } else Alert.alert('No email', 'Customer has no email on file.');
-              estimatesApi.updateStatus(jobEstimate.id, 'sent')
-                .then((d) => setJobEstimate(mapDtoToEstimate(d)))
-                .catch(() => Alert.alert('Error', 'Failed to update estimate status.'));
+              markEstimateSent();
             },
           },
           { text: 'Copy link', onPress: () => Share.share({ message: link, title: 'Estimate link' }) },
@@ -619,7 +622,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
     }
   };
 
-  const sendEstimateFromWeb = async (target: 'whatsapp' | 'email' | 'copy') => {
+  const sendEstimateFromWeb = async (target: 'whatsapp' | 'pdf' | 'email' | 'copy' | 'download') => {
     if (!jobEstimate || !job) return;
 
     const link = publicEstimateUrl(jobEstimate.id);
@@ -632,7 +635,13 @@ export default function JobDetailScreen({ route, navigation }: Props) {
       }
       setSendEstimateFeedback('');
       setShowSendEstimateModal(false);
-      window.location.assign(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`);
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+    } else if (target === 'pdf') {
+      await shareEstimateAsPdf();
+      setShowSendEstimateModal(false);
+    } else if (target === 'download') {
+      await shareEstimateAsPdf();
+      setShowSendEstimateModal(false);
     } else if (target === 'email') {
       if (!job.customer.email) {
         setSendEstimateFeedback('Add a customer email address before sending by email.');
@@ -659,12 +668,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
       }
     }
 
-    try {
-      const updated = await estimatesApi.updateStatus(jobEstimate.id, 'sent');
-      setJobEstimate(mapDtoToEstimate(updated));
-    } catch {
-      setSendEstimateFeedback('The link was opened, but the estimate status could not be updated.');
-    }
+    markEstimateSent();
   };
 
   const showPdfError = (message: string) => {
@@ -723,6 +727,42 @@ export default function JobDetailScreen({ route, navigation }: Props) {
     } catch (e) {
       showPdfError(e instanceof Error ? e.message : 'Could not open the tax invoice PDF.');
     }
+  };
+
+  const sendInvoiceFromWeb = async (inv: Invoice, target: 'whatsapp' | 'pdf' | 'email' | 'copy' | 'download') => {
+    if (!job) return;
+    const link = publicInvoiceUrl(inv.id);
+    const message = `Hi, here is your invoice ${inv.invoiceNumber}.\n\nVehicle: ${job.vehicle.registrationNo}\nTotal: ₹${inv.totalAmount.toLocaleString('en-IN')}\nDue: ₹${round2(inv.totalAmount - (inv.paidAmount ?? 0)).toLocaleString('en-IN')}\n\nView invoice: ${link}`;
+
+    if (target === 'whatsapp' || target === 'pdf') {
+      const phone = phoneForWhatsApp(job.customer.phone);
+      if (!phone) {
+        Alert.alert('Phone required', 'Add a customer phone number before sending via WhatsApp.');
+        return;
+      }
+      if (target === 'pdf') {
+        await shareInvoiceAsPdf(inv);
+      }
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+    } else if (target === 'email') {
+      if (!job.customer.email) {
+        Alert.alert('Email required', 'Customer has no email on file.');
+        return;
+      }
+      const subject = encodeURIComponent(`Invoice ${inv.invoiceNumber}`);
+      const body = encodeURIComponent(`${message}\n\nThank you.`);
+      window.open(`mailto:${job.customer.email}?subject=${subject}&body=${body}`, '_blank');
+    } else if (target === 'copy') {
+      try {
+        await navigator.clipboard.writeText(link);
+        Alert.alert('Copied', 'Invoice link copied.');
+      } catch {
+        Alert.alert('Error', 'Could not copy the invoice link.');
+      }
+    } else {
+      await shareInvoiceAsPdf(inv);
+    }
+    setShowSendInvoiceModal(false);
   };
 
   function buildInvoiceHtml(
@@ -1164,6 +1204,13 @@ export default function JobDetailScreen({ route, navigation }: Props) {
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.sendEstimateOption}
+                onPress={() => { void sendEstimateFromWeb('pdf'); }}
+              >
+                <Ionicons name="document-text" size={20} color="#128c7e" />
+                <Text style={styles.sendEstimateOptionText}>Send Estimate PDF via WhatsApp</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.sendEstimateOption}
                 onPress={() => { void sendEstimateFromWeb('email'); }}
               >
                 <Ionicons name="mail-outline" size={20} color="#3b82f6" />
@@ -1176,12 +1223,59 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                 <Ionicons name="copy-outline" size={20} color="#475569" />
                 <Text style={styles.sendEstimateOptionText}>Copy estimate link</Text>
               </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.sendEstimateOption}
+                onPress={() => { void sendEstimateFromWeb('download'); }}
+              >
+                <Ionicons name="print-outline" size={20} color="#1e293b" />
+                <Text style={styles.sendEstimateOptionText}>Print / Download PDF</Text>
+              </TouchableOpacity>
               {sendEstimateFeedback ? (
                 <Text style={styles.sendEstimateFeedback}>{sendEstimateFeedback}</Text>
               ) : null}
               <TouchableOpacity
                 style={styles.modalCancelBtn}
                 onPress={() => setShowSendEstimateModal(false)}
+              >
+                <Text style={styles.modalCancelBtnText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+
+        <Modal
+          visible={Platform.OS === 'web' && showSendInvoiceModal && !!sendInvoiceTarget}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setShowSendInvoiceModal(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalContent}>
+              <Text style={styles.modalTitle}>Send invoice to client</Text>
+              <Text style={styles.sendEstimateHint}>
+                Share invoice {sendInvoiceTarget?.invoiceNumber ?? ''} with {job?.customer.name ?? 'your customer'}.
+              </Text>
+              {([
+                ['whatsapp', 'logo-whatsapp', 'WhatsApp', '#16a34a'],
+                ['pdf', 'document-text', 'Send Invoice PDF via WhatsApp', '#128c7e'],
+                ['email', 'mail-outline', 'Email', '#3b82f6'],
+                ['copy', 'copy-outline', 'Copy invoice link', '#475569'],
+                ['download', 'print-outline', 'Print / Download PDF', '#1e293b'],
+              ] as const).map(([target, icon, label, color]) => (
+                <TouchableOpacity
+                  key={target}
+                  style={styles.sendEstimateOption}
+                  onPress={() => {
+                    if (sendInvoiceTarget) void sendInvoiceFromWeb(sendInvoiceTarget, target);
+                  }}
+                >
+                  <Ionicons name={icon as any} size={20} color={color} />
+                  <Text style={styles.sendEstimateOptionText}>{label}</Text>
+                </TouchableOpacity>
+              ))}
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setShowSendInvoiceModal(false)}
               >
                 <Text style={styles.modalCancelBtnText}>Close</Text>
               </TouchableOpacity>
@@ -1493,7 +1587,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                   )}
                   <View style={styles.flowActionRow}>
                     <View style={styles.flowPrimaryActionRow}>
-                      {!delivered && (jobEstimate.status === 'draft' || jobEstimate.status === 'sent') && (
+                      {!delivered && (
                         <TouchableOpacity style={[styles.flowPrimaryButton, styles.flowPrimaryButtonWide]} onPress={sendEstimateToClient} activeOpacity={0.8}>
                           <Ionicons name="send" size={20} color="#fff" />
                           <Text style={styles.flowPrimaryButtonText}>Send to client</Text>
@@ -1592,9 +1686,15 @@ export default function JobDetailScreen({ route, navigation }: Props) {
                           <Text style={styles.flowSummaryValue}>₹{(inv.paidAmount ?? 0).toLocaleString('en-IN')}</Text>
                         </View>
                         <View style={styles.flowActionRow}>
-                          <TouchableOpacity style={styles.flowPdfButton} onPress={() => shareInvoiceAsPdf(inv)}>
+                          <TouchableOpacity
+                            style={styles.flowPdfButton}
+                            onPress={() => {
+                              setSendInvoiceTarget(inv);
+                              setShowSendInvoiceModal(true);
+                            }}
+                          >
                             <Ionicons name="document-text" size={18} color="#3b82f6" />
-                            <Text style={styles.flowPdfButtonText}>Tax invoice</Text>
+                            <Text style={styles.flowPdfButtonText}>Send Invoice</Text>
                           </TouchableOpacity>
                         </View>
                         {inv.billToType !== 'insurance' && (
