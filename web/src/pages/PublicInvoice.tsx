@@ -40,7 +40,16 @@ export default function PublicInvoice() {
     job: data.job,
     org: data.organization,
     mode: data.billToType ?? 'customer',
-  }, false);
+  }, false).replace(
+    'body { font-family: \'Segoe UI\', Arial, sans-serif; font-size: 12px; color: #111; background: #fff; }',
+    'body { font-family: \'Segoe UI\', Arial, sans-serif; font-size: 12px; color: #111; background: #eef2f7; }',
+  ).replace(
+    '.page { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 8mm 10mm 10mm; }',
+    '.page { width: min(210mm, calc(100vw - 32px)); min-height: 297mm; margin: 16px auto; padding: 8mm 10mm 10mm; background: #fff; box-shadow: 0 2px 12px rgba(15,23,42,0.12); }',
+  ).replace(
+    '@media print {',
+    '@media screen and (max-width: 900px) { body { background: #fff; } .page { width: 100%; min-height: auto; margin: 0; padding: 5mm; box-shadow: none; } } @media print {',
+  );
 
   return (
     <div style={{ minHeight: '100vh', background: '#eef2f7' }}>
@@ -66,7 +75,7 @@ export default function PublicInvoice() {
       <iframe
         title={`Invoice ${data.invoiceNumber}`}
         srcDoc={html}
-        style={{ width: '100%', minHeight: '100vh', border: 0, background: '#fff' }}
+        style={{ width: '100%', height: '100vh', border: 0, display: 'block', background: '#eef2f7' }}
       />
     </div>
   );
