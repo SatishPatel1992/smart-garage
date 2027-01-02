@@ -508,8 +508,8 @@ export default function JobDetail() {
 
   const creatingInvoiceRef = React.useRef(false);
   const handleCreateInvoice = async () => {
-    if (!jobId || !estimate) return;
-    if (creatingInvoiceRef.current) return; // prevent double-call
+    if (!jobId || !estimate) return null;
+    if (creatingInvoiceRef.current) return null; // prevent double-call
     creatingInvoiceRef.current = true;
     const partsTotal  = estimate.lines.filter(l => l.type === 'part').reduce((s, l) => s + l.amount, 0);
     const labourTotal = estimate.lines.filter(l => l.type === 'labour').reduce((s, l) => s + l.amount, 0);
@@ -527,8 +527,10 @@ export default function JobDetail() {
         })),
       });
       setInvoices(res.invoices ?? []);
+      return res.invoices ?? [];
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to create invoice');
+      return null;
     } finally {
       setUpdating(false);
       creatingInvoiceRef.current = false;
@@ -648,6 +650,19 @@ export default function JobDetail() {
     } finally {
       setWhatsappLoading(null);
     }
+  };
+
+  const handleSendInvoiceToClient = async () => {
+    if (!estimate || !job) return;
+    let invoiceList = invoices;
+    if (invoiceList.length === 0) {
+      invoiceList = await handleCreateInvoice() ?? [];
+    }
+    if (invoiceList.length === 0) return;
+
+    const inv = invoiceList.find((item) => item.billToType !== 'insurance') ?? invoiceList[0];
+    const mode: 'customer' | 'insurance' = inv.billToType === 'insurance' ? 'insurance' : 'customer';
+    await handleSendInvoicePdfWhatsApp(inv, mode);
   };
 
   const handleSendEstimatePdfWhatsApp = async () => {
@@ -1003,6 +1018,7 @@ export default function JobDetail() {
                   onMarkRejected={() => markStatus('rejected')}
                   onUndoRejection={() => markStatus('draft')}
                   onSendToClient={() => setShowSendModal(true)}
+                  onSendInvoiceToClient={handleSendInvoiceToClient}
                   onPrintEstimate={() => printEstimate({ estimate, job, org: printOrg })}
                   onSaveRevision={() => setShowRevisionModal(true)}
                   onToggleVersionHistory={() => setShowVersionHistory(v => !v)}
@@ -1059,7 +1075,7 @@ export default function JobDetail() {
 
       {/* Send to client modal */}
       {showSendModal && estimate && (
-        <Modal title="Send estimate to client" onClose={() => setShowSendModal(false)}>
+        <Modal title="Send estimate or invoice to client" onClose={() => setShowSendModal(false)}>
           {isExpired && (
             <div className="alert alert-warning" style={{ marginBottom: 12 }}>
               <div className="alert-icon">⚠️</div>
@@ -1629,7 +1645,7 @@ function EstimateView({
   estimate, job, invoices, totalTax, paidAmount, discountAmount, balanceAmount,
   updating, isExpired, includeGST, hasInsurance, insuranceTotal, customerTotal,
   onMarkApproved, onMarkRejected, onUndoRejection, onSendToClient,
-  onPrintEstimate, onSaveRevision, onToggleVersionHistory, showVersionHistory,
+  onSendInvoiceToClient, onPrintEstimate, onSaveRevision, onToggleVersionHistory, showVersionHistory,
   onCreateInvoice, onRecordPayment, onDeleteInvoice, locked,
   org: _org, onPrintInvoice, onShareInvoiceWhatsApp, whatsappLoadingKey,
   subtotal, taxableValue, sgst, cgst, totalAmount,
@@ -1651,6 +1667,7 @@ function EstimateView({
   onMarkRejected: () => void;
   onUndoRejection: () => void;
   onSendToClient: () => void;
+  onSendInvoiceToClient: () => void;
   onPrintEstimate: () => void;
   onSaveRevision: () => void;
   onToggleVersionHistory: () => void;
@@ -1669,7 +1686,6 @@ function EstimateView({
   cgst: number;
   totalAmount: number;
 }) {
-  const isSendable = estimate.status === 'draft' || estimate.status === 'sent';
   const discounted = computeEstimateTotals(estimate.lines, estimate.discountAmount ?? 0);
 
   return (
@@ -1749,14 +1765,21 @@ function EstimateView({
         showFinancials={invoices.length > 0}
       />
 
-      {/* Action buttons — visible for all non-approved statuses */}
+      {/* Send and document actions remain available for every estimate status */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {!locked && (estimate.status === 'draft' || estimate.status === 'sent') && (
-            <button type="button" className="btn" style={{ background: '#0d9488', color: '#fff' }} onClick={onSendToClient}>
-              📤 Send to client
-            </button>
-          )}
+          <button type="button" className="btn" style={{ background: '#0d9488', color: '#fff' }} onClick={onSendToClient}>
+            📤 Send estimate
+          </button>
+          <button
+            type="button"
+            className="btn"
+            style={{ background: '#25d366', color: '#fff' }}
+            onClick={onSendInvoiceToClient}
+            disabled={updating}
+          >
+            🧾 {updating ? 'Preparing invoice…' : 'Send invoice'}
+          </button>
           <button type="button" className="btn btn-secondary" onClick={onPrintEstimate}>
             🖨️ PDF / Share
           </button>
