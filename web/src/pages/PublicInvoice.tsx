@@ -40,16 +40,7 @@ export default function PublicInvoice() {
     job: data.job,
     org: data.organization,
     mode: data.billToType ?? 'customer',
-  }, false).replace(
-    'body { font-family: \'Segoe UI\', Arial, sans-serif; font-size: 12px; color: #111; background: #fff; }',
-    'body { font-family: \'Segoe UI\', Arial, sans-serif; font-size: 12px; color: #111; background: #fff; }',
-  ).replace(
-    '.page { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 8mm 10mm 10mm; }',
-    '.page { width: 100%; max-width: none; min-height: 100vh; margin: 0; padding: 24px 32px; background: #fff; }',
-  ).replace(
-    '@media print {',
-    '@media print {',
-  );
+  }, false);
 
   return (
     <div style={{ minHeight: '100vh', background: '#fff' }}>

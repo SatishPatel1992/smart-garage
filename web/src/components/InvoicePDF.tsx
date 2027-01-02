@@ -140,11 +140,14 @@ export function buildInvoiceHtml(
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Tax Invoice ${invLabel}</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px; color: #111; background: #fff; }
-  .page { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 8mm 10mm 10mm; }
+  ${includePrintScript
+    ? '.page { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 8mm 10mm 10mm; }'
+    : '.page { width: 100%; max-width: none; min-height: 100vh; margin: 0; padding: 24px 32px; }'}
 
   /* Top header — dark navy banner */
   .header-band {
