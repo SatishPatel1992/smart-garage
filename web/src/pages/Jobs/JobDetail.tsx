@@ -487,6 +487,12 @@ export default function JobDetail() {
     }
   };
 
+  const markEstimateSent = () => {
+    if (estimate?.status === 'draft' || estimate?.status === 'sent') {
+      void markStatus('sent');
+    }
+  };
+
   const handleCreateItem = async () => {
     const name  = createItemName.trim();
     const price = parseFloat(createItemPrice);
@@ -580,7 +586,7 @@ export default function JobDetail() {
       setError('Add a customer phone number before sending via WhatsApp.');
       return;
     }
-    markStatus('sent');
+    markEstimateSent();
     setShowSendModal(false);
     window.location.assign(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`);
   };
@@ -591,14 +597,14 @@ export default function JobDetail() {
     const subject = `Service Estimate ${estimate.estimateNumber}`;
     const body    = `Dear ${job.customer.name ?? 'Customer'},\n\nYour service estimate is ready.\n\nEstimate No: ${estimate.estimateNumber}\nTotal: ₹${totalAmount.toLocaleString('en-IN')}\nValid until: ${fmtDate(estimate.validUntil)}\n\nView & approve online: ${link}\n\nThank you.`;
     window.open(`mailto:${job.customer.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
-    markStatus('sent');
+    markEstimateSent();
     setShowSendModal(false);
   };
 
   const handleCopyLink = async () => {
     if (!estimate) return;
     await navigator.clipboard.writeText(getViewEstimateLink(estimate.id));
-    markStatus('sent');
+    markEstimateSent();
     setShowSendModal(false);
   };
 
@@ -665,7 +671,7 @@ export default function JobDetail() {
       const phone = normalizeIndianPhone(job.customer.phone);
       const text = `Estimate ${estimate.estimateNumber} for vehicle ${job.vehicle.registrationNo}`;
       await sharePdfViaWhatsApp(file, phone, text);
-      markStatus('sent');
+      markEstimateSent();
       setShowSendModal(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to prepare estimate PDF for WhatsApp.');
