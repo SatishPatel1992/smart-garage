@@ -248,6 +248,50 @@ export function buildInvoiceHtml(
     .page { padding: 5mm 7mm; }
     @page { size: A4 portrait; margin: 0; }
   }
+
+  @media screen and (max-width: 700px) {
+    body { background: #fff; overflow-x: hidden; }
+    .page { width: 100%; max-width: 100%; min-height: 100vh; margin: 0; padding: 10px 8px 16px; }
+    .header-band { padding: 12px 10px; gap: 8px; }
+    .org-name { font-size: 15px; }
+    .org-detail { font-size: 8.5px; }
+    .inv-type { font-size: 8.5px; }
+    .inv-num-big { font-size: 12px; }
+
+    .meta-strip { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    .meta-strip > div { border-bottom: 1px solid #999; }
+    .bill-row { grid-template-columns: 1fr; }
+    .bill-cell:first-child { border-right: none; border-bottom: 1px solid #999; }
+
+    .items-table th,
+    .items-table td { font-size: 9.5px; padding: 4px 3px; }
+    ${showLineDiscount
+      ? `.items-table th:nth-child(3), .items-table td:nth-child(3),
+         .items-table th:nth-child(5), .items-table td:nth-child(5),
+         .items-table th:nth-child(6), .items-table td:nth-child(6),
+         .items-table th:nth-child(7), .items-table td:nth-child(7),
+         .items-table th:nth-child(8), .items-table td:nth-child(8) { display: none; }`
+      : `.items-table th:nth-child(3), .items-table td:nth-child(3),
+         .items-table th:nth-child(5), .items-table td:nth-child(5),
+         .items-table th:nth-child(6), .items-table td:nth-child(6),
+         .items-table th:nth-child(7), .items-table td:nth-child(7) { display: none; }`}
+
+    .totals-wrap { grid-template-columns: 1fr; }
+    .tax-block { border-right: none; border-bottom: 1px solid #999; padding: 8px 6px; }
+    .tax-tbl { display: block; overflow-x: hidden; }
+    .tax-tbl th, .tax-tbl td { padding: 2px 3px; font-size: 8px; }
+    .tax-tbl th:nth-child(3), .tax-tbl td:nth-child(3),
+    .tax-tbl th:nth-child(5), .tax-tbl td:nth-child(5),
+    .tax-tbl th:nth-child(7), .tax-tbl td:nth-child(7) { display: none; }
+    .sum-block { padding: 8px 6px; }
+    .sub-line { gap: 6px; }
+
+    .words { align-items: flex-start; }
+    .words i { font-size: 9.5px; }
+    .footer { grid-template-columns: 1fr; }
+    .footer-note { font-size: 8px; }
+    .sig { margin-top: 6px; }
+  }
 </style>
 </head>
 <body>
@@ -270,7 +314,7 @@ export function buildInvoiceHtml(
   </div>
 
   <!-- Meta strip below header -->
-  <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;border:1px solid #999;border-top:none;">
+  <div class="meta-strip" style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;border:1px solid #999;border-top:none;">
     <div style="padding:6px 10px;border-right:1px solid #999;">
       <div style="font-size:8.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#666;margin-bottom:2px">Invoice No</div>
       <div style="font-size:11.5px;font-weight:800;font-family:'Courier New',monospace">${invLabel}</div>
