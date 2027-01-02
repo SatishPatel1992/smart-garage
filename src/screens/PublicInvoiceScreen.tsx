@@ -34,6 +34,96 @@ export default function PublicInvoiceScreen({ route }: Props) {
     ? data.job.insuranceCompany?.name ?? 'Insurance Company'
     : data.job.customer.name;
 
+  if (Platform.OS === 'web') {
+    const webStyle = `
+      * { box-sizing: border-box; }
+      html, body, #root { width: 100%; min-width: 0; max-width: none; margin: 0; }
+      body { background: #f6f8fb; font-family: Arial, sans-serif; color: #0f172a; }
+      .public-invoice-page { width: 100%; min-height: 100vh; background: #f6f8fb; padding: 24px 14px; }
+      .public-invoice-card { width: 100%; max-width: 900px; margin: 0 auto; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px; overflow: hidden; }
+      .public-invoice-title { margin: 0 0 16px; font-size: 20px; }
+      .public-invoice-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin-bottom: 16px; }
+      .public-invoice-meta div { min-width: 0; overflow-wrap: anywhere; }
+      .public-invoice-table { width: 100%; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; }
+      .public-invoice-row { display: grid; grid-template-columns: minmax(0, 1fr) 70px 110px; align-items: center; border-bottom: 1px solid #eef2f7; }
+      .public-invoice-row:last-child { border-bottom: 0; }
+      .public-invoice-row.header { background: #f9fafb; font-weight: 700; }
+      .public-invoice-cell { min-width: 0; padding: 10px; overflow-wrap: anywhere; }
+      .public-invoice-cell.qty, .public-invoice-cell.amount { text-align: right; }
+      .public-invoice-totals { width: 320px; max-width: 100%; margin: 16px 0 0 auto; }
+      .public-invoice-total-row { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid #eef2f7; }
+      .public-invoice-grand { border-top: 2px solid #0f172a; border-bottom: 0; margin-top: 6px; padding-top: 10px; font-size: 18px; font-weight: 800; }
+      .public-invoice-due { color: #b91c1c; font-weight: 800; }
+      @media (max-width: 600px) {
+        .public-invoice-page { padding: 10px 8px 24px; }
+        .public-invoice-card { border-radius: 8px; padding: 14px 10px; }
+        .public-invoice-meta { grid-template-columns: 1fr; }
+        .public-invoice-row { grid-template-columns: minmax(0, 1fr) 44px 92px; }
+        .public-invoice-cell { padding: 8px 6px; font-size: 12px; }
+        .public-invoice-totals { width: 100%; }
+      }
+    `;
+
+    const children: React.ReactNode[] = [
+      React.createElement('style', { key: 'style' }, webStyle),
+      React.createElement('h1', { key: 'title', className: 'public-invoice-title' }, `Invoice ${data.invoiceNumber}`),
+      React.createElement('div', { key: 'meta', className: 'public-invoice-meta' },
+        React.createElement('div', { key: 'org' }, React.createElement('strong', null, 'Garage: '), data.organization.name),
+        React.createElement('div', { key: 'date' }, React.createElement('strong', null, 'Date: '), invoiceDate),
+        React.createElement('div', { key: 'customer' },
+          React.createElement('strong', null, isInsurance ? 'Insurance: ' : 'Customer: '),
+          billToName,
+        ),
+        React.createElement('div', { key: 'vehicle' },
+          React.createElement('strong', null, 'Vehicle: '),
+          `${data.job.vehicle.registrationNo} · ${data.job.vehicle.make} ${data.job.vehicle.model}`,
+        ),
+        React.createElement('div', { key: 'job' }, React.createElement('strong', null, 'Job: '), data.job.jobNumber),
+        React.createElement('div', { key: 'status' },
+          React.createElement('strong', null, 'Status: '),
+          due > 0 ? 'Outstanding' : 'Paid',
+        ),
+      ),
+      React.createElement('div', { key: 'table', className: 'public-invoice-table' },
+        React.createElement('div', { key: 'header', className: 'public-invoice-row header' },
+          React.createElement('div', { className: 'public-invoice-cell' }, 'Description'),
+          React.createElement('div', { className: 'public-invoice-cell qty' }, 'Qty'),
+          React.createElement('div', { className: 'public-invoice-cell amount' }, 'Amount'),
+        ),
+        ...data.lines.map((line, index) =>
+          React.createElement('div', { key: `${line.description}-${index}`, className: 'public-invoice-row' },
+            React.createElement('div', { className: 'public-invoice-cell' }, `${line.type.toUpperCase()} - ${line.description}`),
+            React.createElement('div', { className: 'public-invoice-cell qty' }, String(line.quantity)),
+            React.createElement('div', { className: 'public-invoice-cell amount' }, `₹${line.amount.toLocaleString('en-IN')}`),
+          ),
+        ),
+      ),
+      React.createElement('div', { key: 'totals', className: 'public-invoice-totals' },
+        data.partsAmount > 0
+          ? React.createElement('div', { key: 'parts', className: 'public-invoice-total-row' }, React.createElement('span', null, 'Parts'), React.createElement('span', null, `₹${data.partsAmount.toLocaleString('en-IN')}`))
+          : null,
+        data.labourAmount > 0
+          ? React.createElement('div', { key: 'labour', className: 'public-invoice-total-row' }, React.createElement('span', null, 'Labour'), React.createElement('span', null, `₹${data.labourAmount.toLocaleString('en-IN')}`))
+          : null,
+        data.discountAmount > 0
+          ? React.createElement('div', { key: 'discount', className: 'public-invoice-total-row' }, React.createElement('span', null, 'Discount'), React.createElement('span', null, `- ₹${data.discountAmount.toLocaleString('en-IN')}`))
+          : null,
+        data.taxAmount > 0
+          ? React.createElement('div', { key: 'tax', className: 'public-invoice-total-row' }, React.createElement('span', null, 'Tax'), React.createElement('span', null, `₹${data.taxAmount.toLocaleString('en-IN')}`))
+          : null,
+        React.createElement('div', { key: 'grand', className: 'public-invoice-total-row public-invoice-grand' }, React.createElement('span', null, 'Grand Total'), React.createElement('span', null, `₹${data.totalAmount.toLocaleString('en-IN')}`)),
+        React.createElement('div', { key: 'paid', className: 'public-invoice-total-row' }, React.createElement('span', null, 'Paid'), React.createElement('span', null, `₹${(data.paidAmount ?? 0).toLocaleString('en-IN')}`)),
+        React.createElement('div', { key: 'due', className: 'public-invoice-total-row' }, React.createElement('span', null, 'Balance'), React.createElement('span', { className: 'public-invoice-due' }, `₹${due.toLocaleString('en-IN')}`)),
+      ),
+    ];
+
+    return React.createElement(
+      'main',
+      { className: 'public-invoice-page' },
+      React.createElement('div', { className: 'public-invoice-card' }, ...children),
+    );
+  }
+
   return (
     <ScrollView
       style={styles.page}
